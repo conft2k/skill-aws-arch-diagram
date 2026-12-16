@@ -55,8 +55,9 @@ draft. The engine does not count them; you do.
   width, taller → the height). For example, stack accounts as rows rather
   than side by side, or put a box under the one it hangs from. This run is outside the
   budget, and it is where the one-page goal is usually won: a hybrid DNS request with
-  three accounts went from 1648px and 9.5px to 1542px and 10.1px by moving the TGW
-  route table out of a column of its own into the TGW's column. If it still
+  three accounts reached 1542px and 10.1px by putting the TGW route table in the TGW's
+  column rather than a column of its own, and dropping a line label that set a
+  column's width. If it still
   misses, deliver it when it meets every condition of "The document floor exception"
   below; otherwise split or ask. Split by Region, or by flow when the flows use different parts
   of the topology. A split that keeps every box in each drawing keeps the width too.
