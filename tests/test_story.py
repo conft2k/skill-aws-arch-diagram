@@ -159,7 +159,8 @@ def test_request_flow_passes_on_a_path_with_a_round_trip():
         ("2: eu Dev EC2 → Internet (send-to)",
          ["ec2d_eu", "segd_eu", "edge_eu", "nfw_eu", "nat_eu", "igw_eu", "inet_eu"], (6, 8)),
     ])
-    assert S.request_check(spec) == ([], "request: 0/0 items drawn; flows 2/2 follow their paths")
+    assert S.request_check(spec) == ([], "request: 0/0 items drawn; flows 2/2 follow their paths; "
+                                         "flow 1: ec2p_us → ec2d_eu, steps 1–5; flow 2: ec2d_eu → inet_eu, steps 6–8")
 
 
 def test_request_flow_catches_ticket_05_and_the_line_two_flows_share():
@@ -174,14 +175,14 @@ def test_request_flow_catches_ticket_05_and_the_line_two_flows_share():
             "not on a line of this path") in problems[0]
     assert ("edges[7] (development (Region eu-west-1) – EC2 (Region eu-west-1, Development VPC)): "
             "line carries step 6 of another flow; one line holds one badge") in problems[0]
-    assert line == "request: 0/0 items drawn; flows 0/1 follow their paths"
+    assert line == "request: 0/0 items drawn; flows 0/1 follow their paths; flow 1: ec2pu → ec2de, steps 1–5"
 
 
 def test_request_flow_reports_a_missing_hop_badge_and_order():
     spec = chain([{"e": "a -> b", "step": 2}, {"e": "b -> c", "step": 1}], steps=[1, 2])
     problems, _ = S.request_check(request(spec, flows=[("f", "abcd", (1, 3))]))
-    assert problems == ['REQUEST FLOW request.flows[0] "f": no line c – d (C – D); '
-                        "badge 2 on edges[0] (A → B) comes before badge 1 on the path; no badge 3"]
+    assert problems == ['REQUEST FLOW request.flows[0] "f": no line c – d (C – D); no badge 3; '
+                        "badge 2 on edges[0] (A → B) comes before badge 1 on the path"]
     problems, _ = S.request_check(request(spec, flows=[("f", "abx", (2, 2))]))
     assert problems == ["REQUEST FLOW request.flows[0] \"f\": 'x' is not in the spec"]
 
@@ -198,3 +199,80 @@ def test_request_medium():
     problems, _ = S.request_check(request(spec, medium="document"))
     assert problems == ["REQUEST MEDIUM request.medium: the request is a document, this run draws a slide "
                         "(mode / --mode) — draw it as a document; a document request stays a document"]
+
+
+# ---- review round 1 (docs/dev: v1.2 review) and the v1.2 check runs
+
+BOX = [{"id": "g", "type": "generic", "label": "Box", "_holds": "c"}]
+
+
+def test_request_flow_wants_every_line_of_a_shared_number_on_the_path():
+    """step_each puts badge 1 on a → b and on a → c: a path over a → b alone does not hold it."""
+    edges = [{"e": "a -> b, c", "step": 1, "step_each": True}]
+    problems, _ = S.request_check(request(chain(edges, steps=[1]), flows=[("f", "ab", (1, 1))]))
+    assert problems == ['REQUEST FLOW request.flows[0] "f": badge 1 is on edges[0] (A → C), '
+                        "not on a line of this path"]
+    assert S.request_check(request(chain(edges, steps=[1]), flows=[("f", "abac", (1, 1))]))[0] == []
+
+
+def test_request_names_a_split_overlay_by_the_id_the_spec_gave():
+    """The loader draws the overlay `og` as boxes og and og.2 and ends `acm ..> og` on og.2."""
+    data = layout_spec._read(ROOT / "tests/corpus/flowcol/r2-overlay-mixed.layout.yaml")[0]
+    data["edges"] = list(data.get("edges") or []) + ["acm ..> og"]
+    spec = layout_spec.load(data)
+    assert spec.groups["og.2"].part_of == "og" and spec.groups["og"].part_of is None
+    assert (spec.edges[-1].a, spec.edges[-1].b) == ("acm", "og.2")
+    request(spec, items=[("ACM reports to the group", ["acm -- og"])],
+            flows=[("f", ["acm", "og"], (1, 1))])
+    problems, _ = S.request_check(spec)
+    assert not any("no line" in p for p in problems), problems
+
+
+def test_request_flow_reports_missing_badges_as_ranges_not_one_by_one():
+    spec = chain([{"e": "a -> b", "step": 1}, {"e": "b -> c", "step": 2}], steps=[1, 2], nodes="abcd")
+    spec.edges[1].step = 4                      # badges 1 and 4 drawn: 2–3 and everything after 4 are not
+    problems, _ = S.request_check(request(spec, flows=[("f", "abc", (1, 1000000000))]))
+    assert problems == ['REQUEST FLOW request.flows[0] "f": steps 2–3 have no badge; '
+                        "steps 5–1000000000 have no badge"]
+    problems, _ = S.request_check(request(spec, flows=[("f", "abc", (1, 5))]))
+    assert problems == ['REQUEST FLOW request.flows[0] "f": steps 2–3 have no badge; no badge 5']
+
+
+def test_story_follows_a_line_into_a_box_on_a_middle_hop():
+    """1 on a → b, 2 on d → e, joined by b → Box and c → d with c inside the Box."""
+    edges = [{"e": "a -> b", "step": 1}, "b -> g", "c -> d", {"e": "d -> e", "step": 2}]
+    assert S.step_breaks(chain(edges, steps=[1, 2], nodes="abcde", groups=[dict(BOX[0])])) == []
+    # without the box holding c the steps do not meet
+    loose = chain(edges, steps=[1, 2], nodes="abcde", groups=[dict(BOX[0], _holds="")])
+    assert [line.split(" do not meet")[0] for line in S.step_breaks(loose)] == ["story: steps 1 → 2"]
+
+
+def test_story_keeps_a_break_inside_a_flow_another_flow_starts_at():
+    spec = chain([{"e": "a -> b", "step": 1}, {"e": "c -> d", "step": 2}], steps=[1, 2])
+    request(spec, flows=[("one", "abcd", (1, 2)), ("two", "cd", (2, 2))])
+    assert [line.split(" do not meet")[0] for line in S.step_breaks(spec)] == ["story: steps 1 → 2"]
+
+
+def test_request_flow_passes_from_a_node_to_the_box_that_holds_it():
+    """The v1.2 check run: the attachment line ends on the VPC box, and the path names the
+    EC2 in it first — [ec_pu, pu, ed_u, …]. A neighbour pair where one holds the other is
+    joined without a line, either way round."""
+    spec = layout_spec.load(ROOT / "docs/examples/specs/cloudwan-service-insertion.layout.yaml")
+    request(spec, flows=[("1: us Production EC2 → eu Development EC2 (dual-hop)",
+                          ["ec_pu", "pu", "ed_u", "fw_u", "ed_u", "ed_e", "fw_e", "ed_e", "de", "ec_de"], (1, 5))])
+    assert S.request_check(spec) == ([], "request: 0/0 items drawn; flows 1/1 follow their paths; "
+                                         "flow 1: ec_pu → ec_de, steps 1–5")
+    # a box that does not hold the node is still a hop that needs its line
+    request(spec, flows=[("wrong VPC", ["ec_pu", "du", "ed_u"], (1, 1))])
+    assert S.request_check(spec)[0] == [
+        'REQUEST FLOW request.flows[0] "wrong VPC": no line ec_pu – du (Production EC2 (Region us-east-1) – '
+        "Development VPC (Region us-east-1)); badge 1 is on edges[0] (Production VPC (Region us-east-1) – "
+        "Core network edge (Region us-east-1)), not on a line of this path"]
+
+
+def test_request_line_shows_each_flows_ends_and_steps():
+    """A path cut short to pass shows on the request: line."""
+    spec = chain([{"e": "a -> b", "step": 1}, {"e": "b -> c", "step": 2}, "c -> d"], steps=[1, 2])
+    _, line = S.request_check(request(spec, flows=[("f", "abcd", (1, 2)), ("g", "bc", (2, 2))]))
+    assert line == ("request: 0/0 items drawn; flows 2/2 follow their paths; "
+                    "flow 1: a → d, steps 1–2; flow 2: b → c, step 2")

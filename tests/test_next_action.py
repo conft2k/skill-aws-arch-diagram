@@ -53,13 +53,31 @@ def test_the_table_holds_every_id_once_and_every_text_is_a_next_line():
 
 # ---- the order: content > story > looks
 
+MISSING = 'REQUEST MISSING request.items[0] "x": \'q\' is not in the spec'
+FLOW = 'REQUEST FLOW request.flows[0] "f": badge 2 is on edges[1] (C → D), not on a line of this path'
+MEDIUM = "REQUEST MEDIUM request.medium: the request is a document, this run draws a slide (mode / --mode)"
+
+
 def test_request_comes_first():
-    line = layout.next_action(spec(), 3, None, [F3, "rule: checker error boom"], text(8.0), request=2,
-                              story=[BREAK])
-    assert line == ("next: 2 request items are not drawn (REQUEST lines above) — add them; do not deliver "
-                    "without them")
-    assert layout.next_action(spec(), 0, None, [], text(12), request=1) == (
-        "next: 1 request item is not drawn (REQUEST line above) — add it; do not deliver without it")
+    line = layout.next_action(spec(), 3, None, [F3, "rule: checker error boom"], text(8.0),
+                              request=[MISSING, MISSING], story=[BREAK])
+    assert line == "next: 2 REQUEST problems above — draw the missing items; do not edit request: to pass"
+
+
+def test_request_next_says_what_to_do_for_each_kind():
+    """A FLOW or MEDIUM problem is not a missing item: "add them" led a run to cut the
+    request's flow path instead of moving the badge."""
+    def act(*lines):
+        return layout.next_action(spec(), 0, None, [], text(12), request=list(lines))
+    assert act(FLOW) == ("next: 1 REQUEST problem above — put each badge on its own flow's line; when two "
+                         "flows share a line, split the diagram by flow; do not edit request: to pass")
+    assert act(MEDIUM) == ("next: 1 REQUEST problem above — draw it in the requested medium; "
+                           "do not edit request: to pass")
+    assert act(MEDIUM, FLOW, MISSING) == (
+        "next: 3 REQUEST problems above — draw the missing items; put each badge on its own flow's line; "
+        "when two flows share a line, split the diagram by flow; draw it in the requested medium; "
+        "do not edit request: to pass")
+    assert "missing" not in act(FLOW, MEDIUM)
 
 
 def test_story_comes_before_problems_and_rules():
@@ -177,7 +195,7 @@ def test_a_request_that_is_drawn_ends_layout_ok(capsys, tmp_path):
         "flows": [{"what": "1: A to C", "path": ["a", "b", "c"], "steps": [1, 2]}]}))
     assert rc == 0
     assert out[-6:-1] == [
-        "request: 1/1 items drawn; flows 1/1 follow their paths; medium document",
+        "request: 1/1 items drawn; flows 1/1 follow their paths; medium document; flow 1: a → c, steps 1–2",
         "steps: 2 badges",
         "  1: edges[0] (A → B); legend: A → B",
         "  2: edges[1] (B → C); legend: B → C",
@@ -190,8 +208,7 @@ def test_a_request_item_not_drawn_is_a_problem_and_never_layout_ok(capsys, tmp_p
         "items": [{"what": "A calls C directly", "has": "a -- c"}, {"what": "a queue", "has": "q"}]}))
     assert rc == 1
     assert out[-1] == "2 problems"
-    assert out[-2] == ("next: 2 request items are not drawn (REQUEST lines above) — add them; do not deliver "
-                       "without them")
+    assert out[-2] == "next: 2 REQUEST problems above — draw the missing items; do not edit request: to pass"
     assert [line for line in out if line.startswith("REQUEST ")] == [
         'REQUEST MISSING request.items[0] "A calls C directly": no line a – c (A – C)',
         "REQUEST MISSING request.items[1] \"a queue\": 'q' is not in the spec"]
@@ -205,6 +222,8 @@ def test_a_document_request_drawn_as_a_slide_is_a_problem(capsys, tmp_path):
     assert out[-1] == "1 problem"
     assert any(line.startswith("REQUEST MEDIUM request.medium: the request is a document, this run draws a "
                                "slide") for line in out)
+    assert out[-2] == ("next: 1 REQUEST problem above — draw it in the requested medium; "
+                       "do not edit request: to pass")
     assert layout.main([str(tmp_path / "small.layout.json"), "-o", str(tmp_path / "o.svg")]) == 0
 
 
