@@ -419,9 +419,9 @@ two workload accounts and a Network account this way.
   `ALB`) — must become nodes all the same: look for them yourself.
 - Step badges: `step: n` (first instance only), plus `step_each: true` (every instance),
   or `steps: {gwlbe.1: 4, gwlbe.2: 4}` per instance. Every number needs exactly one
-  `note.steps` row and the reverse (the loader checks). One line instance holds one
-  badge: when two flows run over the same line, only one of them can number it, so draw
-  one diagram per flow.
+  `note.steps` row and the reverse (the loader checks). A line two flows cross takes a
+  list, `step: [4, 7]`, one badge per number, placed apart along the line in number
+  order (`steps:` per instance takes lists the same way).
 - `step_at`: `mid` (default: the longest piece), `start`, `end`, `gap` (the piece outside
   every container), `stem` / `branch` (trunks), or `[x, y]` expressions. `label_at`: auto
   (above a horizontal piece, right of a vertical one; with a badge on the piece the two
@@ -494,7 +494,10 @@ two workload accounts and a Network account this way.
 ## note
 
 One of `steps` (the step legend, `[hop, description]` per badge number, in order),
-`summary` (one line) or `rows` (`[label, text]` pairs), plus `place: auto|panel|pane|lines`
+`summary` (one line) or `rows` (`[label, text]` pairs); `steps` may also take a
+`summary`, drawn as the legend's first line: the design intent in one sentence. In
+`steps`, a `{flow: "name"}` entry heads the rows of the flow that follows it (two flows
+in one drawing). Plus `place: auto|panel|pane|lines`
 and `width` (a pane's px). The note's text takes room like any other: a long row widens
 the bottom panel and so the canvas, or deepens a pane — in a document that lowers the
 text size in a 1200px column (R-fit), and `--explain` shows it only as wider gaps. Aim for
@@ -555,16 +558,15 @@ request:
   Every badge of the range, each line of a `step_each` number included, must sit on a
   line of the path, rising along it; a number on several lines ends at the last of them
   before the next number starts. Going straight back over a line (A → B → A) is one
-  hop. When two flows' paths hold the same pair, they share a line: split the diagram by
-  flow (SKILL.md step 1).
+  hop. When two flows' paths hold the same pair, they share a line: that line carries
+  a badge of each (`step: [a, b]`).
 - The `request:` line echoes each flow as its first and last id and its step range;
   check those ends against the user's request.
 - `medium` must agree with the spec's `mode` (or `--mode`); `both` agrees with either.
 
 Each mismatch is a `REQUEST` line and counts as a problem, so the last line cannot be
 `Layout OK` until the drawing holds every item: a `has` target that is not drawn, a
-path pair with no line, a badge off its path (or a path line that carries the step of
-another flow, since one line holds one badge), a medium that differs. An id in `has` or
+path pair with no line, a badge off its path, a medium that differs. An id in `has` or
 `path` that the spec does not define is reported the same way, not as a spec error: the
 drawing is still written. Badges missing from a range are reported as ranges (`steps
 7–11 have no badge`). Only a malformed `request:` is a spec error, and so is one with

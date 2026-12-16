@@ -1042,21 +1042,31 @@ check every hop and caption against how the services actually behave:
   **How to draw it on the engine path** (a new diagram): the core network is a
   `cloudwan` group with `over:` (its badge is `service/AWS-Cloud-WAN`, label "Core
   network"), one `resource/AWS-Cloud-WAN_Core-Network-Edge` node per Region on the main
-  line, joined by an "AWS 백본" line; VPCs stay outside the core network, in their
+  line, joined by an "AWS backbone" line; VPCs stay outside the core network, in their
   Region column, and each attachment is one line.
   In a document, stack the Regions as rows: a 1200px column holds a canvas up to 1200px wide
-  at 10px text (≈ 1500px at the 8px floor), and Regions side by side run wider. In each Region, place one
-  `resource/AWS-Cloud-WAN_Segment-Network` node per segment on its own row between the
-  edge and the Inspection VPC, inside the core network's `over:`, with the same label in
-  every Region, and write "segments span both Regions" in a step row. Each attachment
-  line carries its segment name as `verb`; the Inspection VPC's line carries
-  `verb: NFG inspection`. Say single hop, dual hop and send-to in the step text. An
-  inter-Region flow and an egress flow from the same VPC cross the same attachment, edge
-  and firewall lines, so each gets its own diagram (SKILL.md step 1). Keep the
-  overlay title short and give it a top-left member with no line from above: the router
-  refuses a vertical line under an overlay title. Worked specs, one per flow:
-  `docs/examples/specs/cloudwan-service-insertion-1.layout.yaml` (dual hop) and `-2`
-  (send-to).
+  at 10px text (≈ 1500px at the 8px floor), and Regions side by side run wider. In each
+  Region, the segment row sits between the edge and the Inspection VPC, inside the core
+  network's `over:`. It holds:
+  - one `resource/AWS-Cloud-WAN_Segment-Network` node per segment, with the same label in
+    every Region and its segment actions as the sub-caption ("send-via, send-to →
+    inspection");
+  - in the middle, the network function group as its own node: the same icon, labeled
+    with the NFG's name and sub-captioned "network function group".
+
+  The NFG sits on the line between the edge and the Inspection VPC (edge — NFG — Network
+  Firewall), so the reader sees that the Inspection VPC is attached to the NFG and not
+  to a segment. Each segment attachment line carries its segment name as `verb`, and
+  the NFG's line to the firewall says `NFG attachment`. Draw each step's line with its
+  direction (`->`), and `<->` where the flow goes out to the firewall and back. Every
+  flow goes in the one drawing: lines the inter-Region and the egress flow both cross
+  carry a badge for each. The note's `summary` states the policy in one sentence: which
+  segment pairs are inspected and how (send-via, single or dual hop), and where Internet
+  traffic leaves (send-to). Each flow's legend rows are headed by its name, and "segments
+  span both Regions" goes in a step row.
+  Keep the overlay title short, and give it a top-left member that no line enters from
+  above: the router refuses a vertical line under an overlay title. Worked spec:
+  `docs/examples/specs/cloudwan-service-insertion.layout.yaml` (dual hop and send-to).
   The engine draws no segment row across Regions and no junction dot
   (`layout_spec.md`, "What the engine cannot do yet, and the way out").
 

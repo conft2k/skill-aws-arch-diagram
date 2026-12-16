@@ -14,6 +14,10 @@ The five default roles (needs-triage, needs-info, ready-for-agent, ready-for-hum
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Reviews
+
+A change to the skill gets the reviews in `docs/agents/review.md`. The code review runs on `scripts/` and `tests/`. The guidance review checks `SKILL.md`, `references/` and the templates against the skill's purpose. The cold reader test runs on the PNGs of the examples it changes. A critical or major finding from the reader test blocks the release.
+
 ## Versioning
 
 The skill is versioned with SemVer. One value, kept in three places that `tests/test_version.py` checks against each other:

@@ -16,7 +16,7 @@ In a document the drawing is shrunk to a 1200px column (a wiki or doc page at fu
 width), so unscaled 10px text stays ≥ 10px on a canvas ≤ 1200px wide (it passes at native size) and ≥ 8px (the floor) up to ~1500px; a typical slide-size draft (1000–1100px) passes as it is. A slide is judged by its fit to the 16:9 slide, so the same draft can
 pass as a slide and fail as a document. Fix a document in this order: drop a column (a layout track, never an item of the
 request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
-then set a fixed `text_scale` (about 1.1–1.3; the engine's `auto` line gives the value): text grows faster than the canvas, since icons
+then set a fixed `text_scale` (about 1.1–1.3; the value `auto` reports): text grows faster than the canvas, since icons
 keep their size. `text_scale` is one key for both modes, so when a slide is wanted too, check it again with
 `--mode slide` (and `--no-title`); the `multi-account-egress` template (1.8) passes both
 this way. When no scale passes both, keep two specs — the document one with `text_scale`
@@ -58,7 +58,7 @@ the engine's; this table says what each one asks for.
 
 | ID | Printed when | What to do |
 |---|---|---|
-| N10 | the spec has `request:` and one or more `REQUEST` lines | By the kind each line names. MISSING: draw the item. FLOW: put each badge on its own flow's line; when two flows share a line, split the diagram by flow (SKILL.md step 1). MEDIUM: draw in the requested medium. Never deliver with a `REQUEST` line, and never edit `request:` to clear one |
+| N10 | the spec has `request:` and one or more `REQUEST` lines | By the kind each line names. MISSING: draw the item. FLOW: put each badge on its own flow's line; a line two flows cross carries both badges (`step: [a, b]`, SKILL.md step 1). MEDIUM: draw in the requested medium. Never deliver with a `REQUEST` line, and never edit `request:` to clear one |
 | N11 | a `story:` line: a step does not continue the step before it | Check on the `steps:` lines that the step's badge is on a line of the path its legend row names, and move the badge; when the step starts another flow or a setup action, say so in its legend row |
 | N8 | the rule checker itself failed | Resolve the checker error before anything else |
 | N1 | the spec did not load | Fix every spec line reported, in one edit, then re-run |
