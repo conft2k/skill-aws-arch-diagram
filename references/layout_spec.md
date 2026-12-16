@@ -752,6 +752,7 @@ moving a label must keep it visibly attached to its own flow.
 | R-label L1: label is on the wrong side | Use `label_at: above` for a horizontal piece or `right` for a vertical one; make room with `min_gap_before` or container padding. |
 | R-label L2: badges and legend disagree | Match `step` / `steps` / `step_each` to `note.steps`, with one note row per step number. |
 | R-twin TWR: twins' rows in another order | Reorder `rows:` as the `try:` says, so each box lists the same subnets top to bottom; when the boxes share rows, change the `at` row of the nodes it names instead. |
+| R-border B5: two boxes' borders touch or run side by side | The two boxes are not nested, so a gap must show between them: add `min_gap_before` on the column or row between them (the `try:` names it and the amount), or lower the `pad` of the overlay that reaches the other box. An overlay may cross a box; its border must not run along that box's border. |
 | R-rt RT1–RT5: table association is unclear | Check `for:` / `via:`; move the table's `at` tracks or `dx` / `dy` beside its associated lines/subnets, within their bracket and clear of other flows. |
 
 ## Common patterns (all from `docs/examples/specs/`)

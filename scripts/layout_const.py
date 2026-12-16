@@ -354,6 +354,7 @@ GROUP_STYLES: Dict[str, GroupStyle] = {s.type: s for s in (
 
 OVERLAY_TYPES = ("asg",)               # DESIGN 2.2 `over:` groups (ASG, target group)
 OVERLAY_HEADER_GAP = 8                 # QR 48: ASG box 8 inside its subnet, 8 right of / below each header label it crosses
+BOX_BORDER_CLEAR = 8                   # R-border B5: two boxes' borders side by side keep this (= OVERLAY_HEADER_GAP: an overlay 8 inside the subnets it spans passes)
 
 
 def style(group_type: str) -> GroupStyle:

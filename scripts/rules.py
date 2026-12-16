@@ -61,6 +61,11 @@ The rules (tests/corpus/MANIFEST.yaml names them; the design is rules-design.md 
            come from check_layout, which reports B2 as LINE IN HEADER for engine feedback.
            B3 a node/group lies outside its declared parent; B4 a node/group intersects
            a sibling container. Overlays and nodes deliberately on: a border are exempt.
+           B5 two boxes' borders run side by side closer than BOX_BORDER_CLEAR along a
+           shared stretch (check_layout.close_borders): they read as one line, or as one
+           box holding the other. A box and one inside it are not judged; an overlay is,
+           against the boxes it crosses and the ones beside it (user feedback on the Cloud
+           WAN example, 2026-12: the core network's border lay on four VPC borders).
   R-fit    the smallest drawn text meets its medium's target (slide pt / document px;
            effective_text, tier 2; cost: the size short).
 
@@ -1440,6 +1445,28 @@ def border_rules(spec, d: Drawn) -> List[Violation]:
     return out
 
 
+def box_gap_rules(spec, d: Drawn) -> List[Violation]:
+    """B5: borders of two boxes, neither inside the other, side by side closer than
+    BOX_BORDER_CLEAR (the rendered rects, whatever the solve constraints were)."""
+    out = []
+    for a, b, axis, dist, run in CL.close_borders(d.rects, K.BOX_BORDER_CLEAR):
+        ga, gb = d.owner.get(id(a[4])), d.owner.get(id(b[4]))
+        if not (ga and gb and ga.startswith("group:") and gb.startswith("group:")):
+            continue                    # a raw rect: the author's own drawing
+        where = "lies on" if dist < 0.5 else f"runs {_f(dist)}px from"
+        side = "left / right" if axis == "x" else "top / bottom"
+        over = [g for g in (ga, gb) if spec.groups.get(_split(g)[1]) is not None and spec.groups[_split(g)[1]].overlay]
+        track = "column" if axis == "x" else "row"
+        tip = (f"`min_gap_before`, {_f(K.BOX_BORDER_CLEAR * 2 - dist)} more, on the {track} between "
+               f"{_name(spec, ga)} and {_name(spec, gb)}"
+               + (f", or a smaller `pad` on {_name(spec, over[0])}" if over else ""))
+        out.append(Violation("R-border", (ga, gb),
+                             f"B5 {_name(spec, ga)}'s {side} border {where} {_name(spec, gb)}'s along {_f(run)}px "
+                             f"(< {K.BOX_BORDER_CLEAR}px): the two boxes read as one", K.BOX_BORDER_CLEAR - dist,
+                             code="B5", hint=(tip,)))
+    return out
+
+
 def containment_rules(spec, d: Drawn) -> List[Violation]:
     """Check the rendered rectangles against in:, independently of solve constraints."""
     out = []
@@ -1508,7 +1535,7 @@ def check(spec, geom, draft: bytes, drawn: Optional[Drawn] = None) -> List[Viola
         return list(_last[3])
     d = drawn if drawn is not None else Drawn.parse(draft)
     out = (flow_rules(spec, d) + rt_rules(spec, d) + twin_rules(spec, geom) + label_rules(spec, d)
-           + border_rules(spec, d) + containment_rules(spec, d) + fit_rules(spec, d))
+           + border_rules(spec, d) + containment_rules(spec, d) + box_gap_rules(spec, d) + fit_rules(spec, d))
     out.sort(key=lambda v: (v.tier, v.rule, v.code, v.owners, v.message))
     _last[:] = [spec, geom, draft, out]
     return list(out)
