@@ -6,15 +6,19 @@
 # (type: account) nested like this.
 # Copy it into your scratchpad and change the lines marked EDIT; every other line already draws cleanly.
 # One spec for both media: it passes R-fit as a document (≥ 10px in a 1200px column) and as a slide (≥ 10pt), titled or not.
-# text_scale is left on auto: six nesting levels make the document ~1030px wide, inside the 1200px column (11px text),
-# and a slide enlarges its text until it reads at 10pt (15px titled: 10.05pt, 14px untitled: 10.2pt). Keep account, VPC and
-# node labels as short as these (Workload A, TGW, NAT): a longer one widens a column and drops the slide under 10pt,
-# and past 1200px the document shrinks too. The EC2 subnets' 0.0.0.0/0 → TGW route is in
-# step 1, not under EC2: a sub-caption there widens both workload columns. For more workload accounts, draw them on a
-# second slide.
+# text_scale 1.6 draws 16px text, the size a slide of this shape needs (10.2pt titled, 10.1pt untitled; at 1.5 the titled
+# slide is 9.6pt). The document is then ~1530px wide and reads at 12.6px in the 1200px column; for a document only,
+# delete the key (the text is then 10.4px). Keep account, VPC and node labels as short as these (Workload A, TGW, NAT)
+# and the route tables' sub-captions to two short lines: a longer one widens a column and drops the slide under 10pt.
+# TGW route tables: Spoke RT (associated with the two workload attachments) sits left of the TGW inside the bracket
+# their lines draw; Egress RT (associated with the Egress VPC attachment) sits between the TGW and the Egress VPC.
+# "연결:" names the attachments a table is associated with, "전파:" the attachments whose routes propagate into it.
+# The EC2 subnets' 0.0.0.0/0 → TGW route is in step 1, not under EC2: a sub-caption there widens both workload
+# columns. For more workload accounts, draw them on a second slide.
 name: multi-account-egress              # EDIT: the output stem (<name>.draft.svg)
 mode: document                          # document, or slide for a deck (the same spec passes both)
-cols: [app, tgw, eni, nat, igw, inet]   # workload VPCs on app; the Network account on tgw..igw; Internet outside the Cloud
+text_scale: 1.6                         # one key for both media (see above)
+cols: [app, rts, tgw, rte, eni, nat, igw, inet]   # workload VPCs on app; the Network account on rts..igw (a TGW route table either side of the TGW); Internet outside the Cloud
 rows: [top, {id: main, min_gap_before: 150}, {id: bot, min_gap_before: 150}]
 # Workload A on top, B on bot, the Network account on main; min_gap_before puts main between them (rows whose nodes
 # share no column may land on one y, and the Network account would then sit level with Workload A)
@@ -40,13 +44,15 @@ nodes:
   - {id: ec2a, icon: service/Amazon-EC2, label: EC2, in: sna, at: [app, top]}   # EDIT: the workload (any icon)
   - {id: ec2b, icon: service/Amazon-EC2, label: EC2, in: snb, at: [app, bot]}
   - {id: tgw,  icon: service/AWS-Transit-Gateway, label: TGW, sub: RAM으로 공유, in: regn, at: [tgw, main]}   # owned by the Network account, shared with the workload accounts
+  - {id: rts,  icon: resource/Amazon-Route-53_Route-Table, label: Spoke RT, sub: ["연결: App A · B", "전파: 없음"], in: regn, at: [rts, main], for: [vpca, vpcb], via: tgw}   # the TGW route table of the two workload attachments, inside the bracket their lines draw; 0.0.0.0/0 → Egress is a static route (step 2)
+  - {id: rte,  icon: resource/Amazon-Route-53_Route-Table, label: Egress RT, sub: ["연결: Egress", "전파: App A · B"], in: regn, at: [rte, main], for: [eni], via: tgw}   # the TGW route table of the Egress VPC attachment: return traffic to the App VPCs
   - {id: eni,  icon: resource/AWS-Transit-Gateway_Attachment, label: TGW ENI, in: tsn, at: [eni, main]}
   - {id: nat,  icon: resource/Amazon-VPC_NAT-Gateway, label: NAT, in: pubsn, at: [nat, main]}
   - {id: igw,  icon: resource/Amazon-VPC_Internet-Gateway, label: IGW, on: egress, at: [igw, main]}   # on the Egress VPC's right border
   - {id: inet, icon: resource/Internet, label: Internet, at: [inet, main]}
 
 edges:
-  - {e: "vpca -> tgw", verb: VPC attachment, step: 1}   # a group end: the line stops at the VPC box
+  - {e: "vpca -> tgw", verb: VPC attachment, step: 1}   # a group end: the line stops at the VPC box. The engine takes this line round Spoke RT into the TGW's top and says so in one warning ("drew VHV instead of HVH"); the drawing passes
   - {e: "vpcb -> tgw"}
   - {e: "tgw -> eni", step: 2}
   - {e: "eni -> nat", step: 3}

@@ -22,7 +22,7 @@ from typing import Dict, List, Optional, Sequence, Set, Tuple
 import layout_model as M
 
 LINE_RE = re.compile(r"^\s*(\S+)\s+(?:<\.\.>|<->|\.\.>|->|--|\.\.)\s+(\S+)\s*$")
-OTHER_FLOW = "line carries step {k} of another flow; one line holds one badge"
+OTHER_FLOW = "line carries step {k} of another flow and no badge of this one"
 
 
 # =======================================================================================
@@ -75,8 +75,8 @@ class _Graph:
 def _by_step(spec) -> Dict[int, List]:
     out: Dict[int, List] = {}
     for e in spec.edges:
-        if e.step is not None:
-            out.setdefault(e.step, []).append(e)
+        for k in e.step_nums:
+            out.setdefault(k, []).append(e)
     return dict(sorted(out.items()))
 
 
@@ -125,7 +125,7 @@ def _breaks(spec) -> List[Tuple[int, int]]:
             continue
         adj: Dict[str, Set[str]] = {}
         for e in spec.edges:
-            if e.step is None or e.step > a:
+            if e.step is None or max(e.step_nums) > a:
                 adj.setdefault(e.a, set()).add(e.b)
                 adj.setdefault(e.b, set()).add(e.a)
         # Walk from line end to line end. Where a line arrives (y) the walk goes on over any
@@ -257,9 +257,9 @@ def _flow(spec, g: _Graph, f) -> List[str]:
             continue
         pos = max(later)                         # the next number starts after the last line of this one
     for hop in on:
-        if hop and all(e.step is not None and not lo <= e.step <= hi for e in hop):
+        if hop and all(e.step is not None and not any(lo <= k <= hi for k in e.step_nums) for e in hop):
             fails.append(f"{M.edge_name(spec, hop[0].n)}: " + OTHER_FLOW.format(k=hop[0].step)
-                         + " — draw this flow its own line, or split the diagram by flow")
+                         + " — give the line a badge of each flow (step: [a, b]), or draw this flow its own line")
     return fails
 
 
