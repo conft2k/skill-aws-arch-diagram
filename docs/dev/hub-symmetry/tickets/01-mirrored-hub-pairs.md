@@ -1,6 +1,6 @@
 # 01: 허브의 대각선 짝을 VH / HV로 거울상으로 그린다
 
-Status: ready-for-human (2026-12-16, 구현과 검증 끝. 리뷰 대기)
+Status: ready-for-human (2026-12-16, Codex 리뷰 1라운드 반영. 확인 리뷰 대기)
 
 **만들 것:** [spec](../spec.md)의 rule 7. `layout_route._topology`가 rules 3–6 다음에 허브의 짝을 찾아 VH / HV로 바꾸고(`_hub_pairs`, 원래 모양은 `_Topo.plain`), `plan()`이 그 모양에 필요한 공간을 요구하고(`_hub_spread`, 다리와 상자 테두리, 헤더), `draw()`가 깨끗하지 않은 짝을 원래 모양으로 되돌린다(`_hub_pairs_back`).
 
@@ -46,7 +46,22 @@ corpus와 새 케이스에서 짝이 깨끗하지 않아 되돌아간 run은 없
 ## 남은 것
 
 - 위 짝과 아래 짝의 꺾이는 높이는 행 간격을 따른다(재현: 허브 중심에서 위 160px, 아래 171px).
-- 한쪽에 선이 더 많은 짝은 포트가 −12 / 0 / +12로 나뉘어 완전한 거울상이 아니다(xnt).
+- 한쪽에 선이 더 많은 짝은 반쪽의 선 수가 달라 완전한 거울상이 아니다(xnt: 리뷰 1라운드 뒤 −22 / −10 / +10).
 - 되돌아간 짝은 plan()이 짝 모양 기준으로 잡은 공간 위에서 원래 모양을 그리므로, 수정 전보다 원래 모양이 덜 깨끗할 수 있다(그 경우 지금처럼 "drew X instead of Y" 경고와 feedback이 이어진다). corpus에는 그런 run이 없다.
 
 ## Comments
+
+### 2026-12-16 Codex 리뷰 1라운드 반영
+
+지적 5개를 고쳤다. 항목마다 재현 테스트(`tests/test_layout_route.py`의 `HubSymmetryReview`)를 넣었고, 6개 모두 cd9915d에서 실패하고 수정 뒤 통과한다. 1, 3번 테스트는 같은 spec을 rule 7 없이(main과 같은 동작) 그려도 문제가 없음을 함께 확인한다(no worse).
+
+1. [P2] 짝과 고정된 선의 LINE ON LINE: `_hub_pairs_back`가 짝의 선을 다른 spec 선의 모양 고정 선(짝의 다른 선, H / V, HV / VH, points)과 겹침·한 줄 이어짐(`_misread`, check_layout의 LINE ON LINE 기준)으로도 검사하고, 걸리면 짝 전체를 되돌린다. 또 그 면에 짝의 선만 있으면 반쪽마다 ±10에서 바깥으로 12씩 벌리고 먼저 꺾이는 선이 바깥 포트를 가진다(한쪽 2개일 때 안쪽 포트가 12px 붙던 문제). 테스트: `test_pair_beside_a_hinted_line_on_its_side`(`shape: VH, from_offset: 10` 선 옆의 짝), `test_two_lines_a_side_read_apart`(한쪽 2개).
+2. [P2] 포트 재분할 뒤 재검사: draw()가 되돌아가는 짝이 없을 때까지 포트 분할과 검사를 되풀이한다(최대 선 수 + 1회). 테스트: `test_pairs_checked_again_after_ports_move`(리뷰의 두 허브 spec. rule 7 없이 그린 결과와 같아야 한다).
+3. [P2] 그룹 끝의 세로 공간: 그룹 끝은 한 행짜리 그룹만 짝에 넣고, plan()이 그룹의 허브 쪽 테두리를 허브 중심 너머에, 그룹 행 중심을 허브 포트에서 첫 다리 / 화살표 길이만큼 떨어지게 요구한다(선이 그룹 옆면에 닿는 높이가 행 중심이다). 처음에는 테두리 자체를 다리 길이만큼 떨어뜨렸는데 hub-cross의 아래 행이 44px 내려가 행 중심 기준으로 바꿨다. 테스트: `test_group_ends_below_get_their_leg`.
+4. [P2] 헤더 거리의 포트 분할: `_header_reqs`의 거리에 `_hub_spread`를 더한다. 테스트: `test_header_room_counts_the_port_split`(긴 VPC 제목, 한쪽 3개).
+5. [P3] 경쟁하는 짝의 순서: 조건 검사를 먼저 하고 남은 선 수로 정렬한다. 테스트: `test_contested_line_goes_to_the_larger_eligible_pair`.
+
+검증:
+
+- corpus를 e41acb4 baseline과 다시 비교(`-j 8`, 827 run): better 9, same 818, worse 0. 바뀐 draft는 `sides/hub-cross`, `sides/hub-pair-into-box`, `ports/xnt` 각 3 mode. check problem delta −3(LINE LEAVES BOX −1, LINE OFF CANVAS −2), R-twin −2, 실행 시간 0.99x. hub-cross document 좌표는 cd9915d와 같다. xnt는 TGW 아래 포트가 −12 / 0 / +12에서 −22 / −10 / +10으로 바뀌었다(PNG로 교차 없음 확인).
+- 전체 pytest(`-n 8`): 986 passed, 1 xfailed.

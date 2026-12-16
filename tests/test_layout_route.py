@@ -539,6 +539,117 @@ class HubSymmetry(unittest.TestCase):
         self.assertTrue(warns and all("instead of HVH" in w for w in warns), warns)
 
 
+
+def _grid_spec(cols, rows, nodes, edges, groups=(), **kw):
+    """A small spec: nodes [(id, col, row)] (EC2 icons labelled by id), edges [dict]."""
+    d = dict(name="demo", cols=list(cols), rows=list(rows), edges=list(edges), groups=list(groups),
+             nodes=[dict(id=i, icon="service/Amazon-EC2", label=i, at=[c, r]) for i, c, r in nodes], **kw)
+    return d
+
+
+def _one_build(d, mode=None, no_pairs=False):
+    """layout.build of a spec dict (one build with its feedback rounds): (build, problems),
+    with rule 7 off when no_pairs (the drawing before hub-symmetry)."""
+    import layout
+    spec = layout_spec.load(d, mode) if mode else layout_spec.load(d)
+    with unittest.mock.patch.object(R, "_hub_pairs", (lambda *a: None) if no_pairs else R._hub_pairs):
+        b = layout.build(spec, [], {}, None, "x.layout.yaml")
+        probs = [(p.iss.kind, p.owners) for p in layout.RuleGuard().problems(b.feedback_svg)]
+    return b, probs
+
+
+class HubSymmetryReview(unittest.TestCase):
+    """Codex review round 1 of hub-symmetry: each a drawing clean before rule 7."""
+
+    def assert_no_worse(self, d, mode=None):
+        old, old_probs = _one_build(d, mode, no_pairs=True)
+        new, new_probs = _one_build(d, mode)
+        self.assertEqual(old_probs, [], "the case must be clean before rule 7")
+        self.assertEqual(new_probs, [], new.warnings)
+        return new
+
+    def test_pair_beside_a_hinted_line_on_its_side(self):
+        """A hinted VH (from_offset 10) out of the hub's top shares the right line's leg at
+        +10: the pair goes back as a whole instead of drawing LINE ON LINE."""
+        d = _grid_spec("lmr", "abc", [("hub", "m", "c"), ("lft", "l", "a"), ("rgt", "r", "a"), ("oth", "r", "b")],
+                       [{"e": "hub -> lft"}, {"e": "hub -> rgt"}, {"e": "hub -> oth", "shape": "VH", "from_offset": 10}])
+        b = self.assert_no_worse(d)
+        self.assertFalse([w for w in b.warnings if "instead of" in w], b.warnings)
+
+    def test_two_lines_a_side_read_apart(self):
+        """Two lines a side: the inner ports 12 apart turn on one row into collinear
+        horizontals that read as one line; the pair goes back."""
+        d = _grid_spec("lmr", "abc", [("hub", "m", "c"), ("lft", "l", "a"), ("lfb", "l", "b"), ("rgt", "r", "a"),
+                                      ("rgb", "r", "b")], [{"e": f"hub -> {n}"} for n in ("lft", "lfb", "rgb", "rgt")])
+        self.assert_no_worse(d)
+
+    def test_pairs_checked_again_after_ports_move(self):
+        """h's pair goes back (an xy node on its legs), which moves q -> h's port on h's
+        side; q's pair is checked again and goes back whole, not one line of it."""
+        d = _grid_spec([{"id": c, "min_gap_before": 180} for c in ("l", "m", "r", "far")],
+                       [{"id": r, "min_gap_before": 180} for r in ("a", "b", "c")],
+                       [("h", "m", "b"), ("q", "r", "c"), ("lft", "l", "a"), ("rgt", "r", "a"), ("far", "far", "b")],
+                       [{"e": e} for e in ("h -> lft", "h -> rgt", "q -> h", "q -> far")])
+        d["nodes"] += [dict(id=i, icon="service/Amazon-EC2", label=i, xy=[x, y])
+                       for i, x, y in (("block1", "h.cx", "h.cy-80"), ("block2", "h.cx+70", "h.cy+31"))]
+        import layout
+        spec = layout_spec.load(d)
+        b = layout.build(spec, [], {}, None, "x.layout.yaml")
+        with font_context(spec.font_factor, spec.font_steps):
+            els, warns = R.draw(spec, b.geom)
+            with unittest.mock.patch.object(R, "_hub_pairs", lambda *a: None):
+                plain, plain_warns = R.draw(spec, b.geom)
+        # both pairs went back whole: the drawing the rules give without rule 7, not q -> h
+        # alone as a fallback HV beside q -> far's VH
+        self.assertEqual([points(lines_of(els, n)[0]) for n in range(4)],
+                         [points(lines_of(plain, n)[0]) for n in range(4)])
+        self.assertEqual(warns, plain_warns)
+        self.assertFalse([w for w in warns if re.search(r"instead of (VH|HV)\b", w)], warns)
+
+    def test_group_ends_below_get_their_leg(self):
+        """Arrows into two VPC groups on the row below the hub: plan keeps each group's top
+        below the hub's center and its row a leg below the hub's bottom port (where the line
+        meets the group's side), so the pair draws clean in the first draft."""
+        d = _grid_spec("lmr", "ab", [("hub", "m", "a"), ("lft", "l", "b"), ("rgt", "r", "b")],
+                       [{"e": "hub -> gl"}, {"e": "hub -> gr"}],
+                       [{"id": "gl", "type": "vpc", "label": "Left"}, {"id": "gr", "type": "vpc", "label": "Right"}])
+        d["nodes"][1]["in"], d["nodes"][2]["in"] = "gl", "gr"
+        b = self.assert_no_worse(d)
+        self.assertEqual(b.warnings, [])
+
+    def test_header_room_counts_the_port_split(self):
+        """Three lines a side into one VPC below the hub: the outermost leg is 30px off the
+        hub's center, and the header room counts it, so the pairs stay."""
+        yaml, loader = layout_spec._yaml_loader()
+        d = yaml.load(HUB_BOX.read_text(encoding="utf-8"), Loader=loader)
+        d["groups"][2]["label"] = "W" * 11
+        for i in range(2):
+            d["rows"].append(f"bot{i}")
+            for side, col in (("lft", "l"), ("rgt", "r")):
+                d["nodes"].append(dict(d["nodes"][1], id=f"{side}{i}", at=[col, f"bot{i}"]))
+                d["edges"].append({"e": f"hub -> {side}{i}"})
+        spec = layout_spec.load(d)
+        reqs = [r for r in R.plan(spec) if r.a == "group:shared.L" and r.b == "node:hub" and "header" in r.why
+                and not r.soft]
+        self.assertTrue(reqs)
+        b, probs = _one_build(d)
+        self.assertFalse([x for x in b.warnings if "instead of" in x], b.warnings)
+        self.assertEqual(probs, [])
+
+    def test_contested_line_goes_to_the_larger_eligible_pair(self):
+        """A -> B could join A's pair above (4 candidates, 2 eligible) or B's below (3
+        eligible): it goes to B's, the larger pair that can form."""
+        d = _grid_spec([f"c{i}" for i in range(7)], ["r0", "r1", "r2"],
+                       [("A", "c4", "r2"), ("B", "c2", "r0"), ("x1", "c6", "r0"), ("x2", "c5", "r1"), ("x3", "c6", "r1"),
+                        ("z", "c3", "r1"), ("y1", "c0", "r1"), ("y3", "c1", "r2")],
+                       [{"e": e} for e in ("A -> B", "A -> x1", "A -> x2", "A -> x3", "z -> x2", "x2 -> x3",
+                                           "B -> y1", "B -> y3")])
+        topo = R._topology(layout_spec.load(d))
+        self.assertEqual(topo[0].sym, ("B", 1))
+        self.assertEqual({topo[n].sym for n in (6, 7)}, {("B", 1)})
+        self.assertIsNone(topo[1].sym)
+
+
 class Reproduce(unittest.TestCase):
     """Coordinates traced in the current example goldens (±8)."""
 
