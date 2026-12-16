@@ -344,7 +344,7 @@ class OffCanvasOutOfBox(unittest.TestCase):
         _, _, h = hint_of(grown(12), kind="LINE OFF CANVAS")
         self.assertIn("grow the viewBox width to 1126", h.text)
         self.assertIn(f"on a 16:9 slide that takes the smallest text (12px) under 10pt ({CL.slide_fit(12)})", h.text)
-        self.assertIn("(≤ 1108 × 540 with a title band", h.text)
+        self.assertIn("(≤ 1108 × 540 with a title band, × 604 without)", h.text)
         _, _, h = hint_of(grown(14), kind="LINE OFF CANVAS")
         self.assertIn("grow the viewBox width to 1126", h.text)
         self.assertNotIn("16:9", h.text)

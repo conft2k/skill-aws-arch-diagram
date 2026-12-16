@@ -222,6 +222,7 @@ def test_small_document_text_is_warning_without_check_problem(tmp_path, capsys):
 
 def test_every_engine_font_uses_the_uniform_factor():
     sp = layout_spec.load(ROOT / "docs/examples/specs/centralized-egress.layout.yaml")
+    sp.font_factor = 1.0            # the spec fixes a text_scale of its own: compare from the base sizes
     before = layout.build(sp, [], {}, None, "same.yaml")
     scaled = copy.deepcopy(sp)
     scaled.font_factor = 1.5
@@ -420,3 +421,79 @@ def test_rejected_candidate_keeps_previous_result(tmp_path, monkeypatch, regress
     calls = iter((original, tuple(candidate)))
     monkeypatch.setattr(layout, "render_checked", lambda *args: next(calls))
     assert layout.render_readable(sp, "wide.yaml", tmp_path / "round.svg")[1] == original[1]
+
+
+def test_policy_values():
+    """The R-fit policy itself, written out: a document's text is judged in a 1200px column
+    against 10px (floor 8px), a slide's against 10pt (floor 8pt), and a draft's smallest
+    text is 10px."""
+    assert K.effective_text("document", 2400, 100, 20, True) == (10, "px", 10, 8)
+    assert K.effective_text("document", 1200, 100, 8, True) == (8, "px", 10, 8)
+    assert K.effective_text("slide", 924, 450, 10, True)[1:] == ("pt", 10, 8)
+    assert K.effective_text("slide", 924, 450, 10, True)[0] == pytest.approx(10)
+    assert K.effective_text("slide", 924, 504, 10, False)[0] == pytest.approx(10)
+    assert K.MIN_FONT == 10
+
+
+def test_slide_limit_for_12px_text():
+    """12px text is ≥ 10pt up to 1108 × 540 with a title band and 1108 × 604 without."""
+    import check_layout as checker
+    assert K.slide_max(True, 12) == (1108, 540) and K.slide_max(False, 12) == (1108, 604)
+    assert checker.slide_fits(1108, 604, False, 12) and not checker.slide_fits(1108, 608, False, 12)
+    assert checker.slide_fits(1108, 540, True, 12) and not checker.slide_fits(1108, 544, True, 12)
+    assert "1108 × 540" in checker.slide_fit(12) and "604" in checker.slide_fit(12)
+
+
+def _checked(tmp_path, spec):
+    """(check problems, SVG root) of the draft the engine writes for a spec dict."""
+    import check_layout as checker
+    result = layout.render_readable(layout_spec.load(spec), "t.yaml", tmp_path / "round.svg")
+    root = ET.fromstring(result[1])
+    return [p.msg for p in checker.run_checks(root)], root
+
+
+def _one_in_a_vpc(**more):
+    return dict({"name": "t", "cols": ["c"], "rows": ["r"], "groups": [{"id": "vpc", "type": "vpc", "label": "VPC"}],
+                 "nodes": [{"id": "e", "icon": "service/Amazon-EC2", "label": "EC2", "in": "vpc", "at": ["c", "r"]}]},
+                **more)
+
+
+def test_enlarged_slide_note_line_stays_on_the_canvas(tmp_path):
+    """The room under a slide's last note line grows with its glyph (review: at 1.8× the
+    18px 'OK' ran 0.5px past the 88 × 149 canvas)."""
+    problems, root = _checked(tmp_path, _one_in_a_vpc(mode="slide", text_scale=1.8,
+                                                      note={"place": "lines", "summary": "OK"}))
+    assert problems == []
+    note = next(t for t in root.iter(f"{{{layout.SVG_NS}}}text") if t.text == "OK")
+    height = float(root.get("viewBox").split()[3])
+    assert float(note.get("y")) + K.GLYPH_DESCENT * float(note.get("font-size")) <= height
+
+
+def test_enlarged_title_keeps_clear_of_its_box_top(tmp_path):
+    """A title enlarged past its badge keeps BORDER_CLEAR above its glyph, and what sits
+    under the header moves down with it (review: at 2.4× a 29px VPC title was 2.25px
+    under the border)."""
+    problems, _ = _checked(tmp_path, _one_in_a_vpc(mode="document", text_scale=2.4))
+    assert problems == []
+    with layout_text.font_context(2.4):
+        assert K.TITLE_DY - K.GLYPH_ASCENT * K.TEXT_TITLE_SIZE >= K.BORDER_CLEAR
+        assert K.CLOUD_TITLE_DY - K.GLYPH_ASCENT * K.TEXT_CLOUD_TITLE.size >= K.BORDER_CLEAR
+        vpc = K.GROUP_STYLES["vpc"]
+        assert min(vpc.top_box + vpc.top_icon) > K.TITLE_DY + K.GLYPH_DESCENT * K.TEXT_TITLE_SIZE
+
+
+def test_border_node_mask_covers_a_larger_icons_label(tmp_path):
+    """The mask under a node on a border reaches its label's glyph bottom whatever the icon
+    size (review: S 60 at 1.8× left the 27px label 0.75px past a 90px mask)."""
+    spec = _one_in_a_vpc(mode="slide", text_scale=1.8, S=60)
+    spec["cols"] = ["c", "d"]
+    spec["nodes"][0]["at"] = ["d", "r"]
+    spec["nodes"].insert(0, {"id": "g", "icon": "resource/Amazon-VPC_Internet-Gateway", "label": "IGW",
+                             "on": "vpc", "at": ["c", "r"]})
+    problems, root = _checked(tmp_path, spec)
+    assert problems == []
+    ns = f"{{{layout.SVG_NS}}}"
+    label = next(t for t in root.iter(ns + "text") if t.text == "IGW")
+    bottom = float(label.get("y")) + K.GLYPH_DESCENT * float(label.get("font-size"))
+    masks = [r for r in root.iter(ns + "rect") if r.get("fill") == "#FFFFFF" and r.get("x") is not None]
+    assert masks and any(float(r.get("y")) + float(r.get("height")) >= bottom for r in masks)

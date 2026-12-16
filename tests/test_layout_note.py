@@ -26,16 +26,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-import pytest  # noqa: E402
 import legacy_type  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _v11_type():
-    """The coordinates below reproduce drawings made with the v1.1 text sizes (see legacy_type)."""
-    with legacy_type.scope():
-        yield
-
+# The coordinates below reproduce drawings made with the v1.1 text sizes: the test classes
+# derive from legacy_type.TestCase, which runs each test with them under either test runner.
 
 import check_layout as CL  # noqa: E402
 import embed  # noqa: E402
@@ -227,7 +222,7 @@ def elements(nb):
     return rects, circles, texts
 
 
-class AutoPlaceTest(unittest.TestCase):
+class AutoPlaceTest(legacy_type.TestCase):
     def test_auto_matches_examples(self):
         for mode, d in ALL:
             with font_context(svg_factor(d.root), svg_steps(d.root)), self.subTest(example=f"{mode}/{d.name}"):
@@ -272,7 +267,7 @@ class AutoPlaceTest(unittest.TestCase):
         self.assertTrue(nb.warnings)
 
 
-class PanelTest(unittest.TestCase):
+class PanelTest(legacy_type.TestCase):
     def test_panels(self):
         for name in ("nfw", "alb", "gwlb", "tgw", "nlb"):
             d = DOCS[name]
@@ -369,7 +364,7 @@ class PanelTest(unittest.TestCase):
                 self.assertEqual(nb.warnings, [])
 
 
-class PaneTest(unittest.TestCase):
+class PaneTest(legacy_type.TestCase):
     WIDTH = {"nlb-mtls": 320, "bedrock-dx": 456}
 
     def test_panes(self):
@@ -457,7 +452,7 @@ class PaneTest(unittest.TestCase):
         self.assertTrue(any("push" in w for w in nb.warnings))
 
 
-class WrapTest(unittest.TestCase):
+class WrapTest(legacy_type.TestCase):
     def test_wrap(self):
         self.assertEqual(N.wrap("aa bb cc", M.text_width("aa bb", 12)), ["aa bb", "cc"])
         self.assertEqual(N.wrap("가나 다라", M.text_width("가나", 12)), ["가나", "다라"])
@@ -473,7 +468,7 @@ class WrapTest(unittest.TestCase):
             self.assertEqual(got, d.pane_lines(), name)
 
 
-class SlideLinesTest(unittest.TestCase):
+class SlideLinesTest(legacy_type.TestCase):
     def test_badges_fit_without_reducing_slide_text_size(self):
         for name in ("gwlb", "nfw", "tgw"):
             spec, geom = SLIDES[name].build()

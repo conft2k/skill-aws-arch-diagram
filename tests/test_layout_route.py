@@ -30,16 +30,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-import pytest  # noqa: E402
 import legacy_type  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _v11_type():
-    """The coordinates below reproduce drawings made with the v1.1 text sizes (see legacy_type)."""
-    with legacy_type.scope():
-        yield
-
+# The coordinates below reproduce drawings made with the v1.1 text sizes: the test classes
+# derive from legacy_type.TestCase, which runs each test with them under either test runner.
 
 import check_layout as CL  # noqa: E402
 import embed  # noqa: E402
@@ -295,7 +290,7 @@ def routed(name):
 
 # ---------------------------------------------------------------------------------------
 
-class Fixture(unittest.TestCase):
+class Fixture(legacy_type.TestCase):
     def test_scaled_examples_preserve_labels_and_headers(self):
         for name, counts in (("nlb", (17, 10)), ("tgw", (26, 4))):
             spec, geom, d, boxes = load(name)
@@ -329,7 +324,7 @@ EXPECTED_SHAPES = {
 }
 
 
-class Shapes(unittest.TestCase):
+class Shapes(legacy_type.TestCase):
     def test_table(self):
         total = 0
         for name, want in EXPECTED_SHAPES.items():
@@ -436,7 +431,7 @@ def _svg_lines(svg):
     return lines, icons
 
 
-class HubSymmetry(unittest.TestCase):
+class HubSymmetry(legacy_type.TestCase):
     """Rule 7: a hub's diagonal lines toward one vertical side that reach both its left and
     its right mirror (VH out of the hub, HV into it, ports ±10 round its center), arrowed
     lines included; hints, headless fans and unclean pairs keep the old shapes."""
@@ -570,7 +565,7 @@ def _one_build(d, mode=None, no_pairs=False):
     return b, probs
 
 
-class HubSymmetryReview(unittest.TestCase):
+class HubSymmetryReview(legacy_type.TestCase):
     """Codex review round 1 of hub-symmetry: each a drawing clean before rule 7."""
 
     def assert_no_worse(self, d, mode=None):
@@ -662,7 +657,7 @@ class HubSymmetryReview(unittest.TestCase):
         self.assertIsNone(topo[1].sym)
 
 
-class Reproduce(unittest.TestCase):
+class Reproduce(legacy_type.TestCase):
     """Coordinates traced in the current example goldens (±8)."""
 
     def near(self, got, want, msg, tol=8):
@@ -736,7 +731,7 @@ class Reproduce(unittest.TestCase):
         self.assertEqual(points(lines_of(els, 4)[0]), [(40, 449), (40, 112), (175, 112)])
 
 
-class Checker(unittest.TestCase):
+class Checker(legacy_type.TestCase):
     """Groups + nodes + routed edges pass check_layout.py with no problem."""
 
     def test_examples_layout_ok(self):
@@ -777,7 +772,7 @@ class Checker(unittest.TestCase):
         self.assertNotIn("marker-start", lines_of(els, 4)[0].attrs)
 
 
-class Plan(unittest.TestCase):
+class Plan(legacy_type.TestCase):
     def value(self, geom, var, axis):
         if var == "origin":
             return 0.0
@@ -881,7 +876,7 @@ class Plan(unittest.TestCase):
         self.assertLess(abs(text[0].attrs["y"] - y), 12)                 # on that piece, not beside a leg
 
 
-class Synthetic(unittest.TestCase):
+class Synthetic(legacy_type.TestCase):
     """Candidate validation on a tiny hand-made geometry."""
 
     def setup(self, blocker=True):
@@ -1082,7 +1077,7 @@ class Synthetic(unittest.TestCase):
 
 
 
-class Lanes(unittest.TestCase):
+class Lanes(legacy_type.TestCase):
     """Instances of one `.*` line whose legs would share a bend run in lanes of their own
     (review: EC2 ×2 → a bottom-aligned flow-column CloudWatch, both legs on x=462 for
     272px); a `trunk: true` line still merges on one leg."""
@@ -1153,7 +1148,7 @@ class Lanes(unittest.TestCase):
         self.assertEqual(a[1][0], b[1][0])
 
 
-class DetourPorts(unittest.TestCase):
+class DetourPorts(legacy_type.TestCase):
     """A detour (U) or alternative shape ending on a side another edge's chosen shape uses
     takes a port of its own there, not the center (review: alb -> ec2.2's UHVH came back
     into EC2's right side at (382,426), the point ec2.2 ..> cw leaves from, 48px on top of
@@ -1283,7 +1278,7 @@ class DetourPorts(unittest.TestCase):
         self.assertEqual(R._conflicts(x, pts, [("1.0", across, ("z", "w"))]), 0)
 
 
-class GroupPorts(unittest.TestCase):
+class GroupPorts(legacy_type.TestCase):
     """Lines meeting one side of a group at one point get a point each (review rr-port gm4:
     a -> vpc and b -> vpc, from above and below, both into the VPC's row center)."""
 
@@ -1375,7 +1370,7 @@ class GroupPorts(unittest.TestCase):
         self.assertEqual((ports[(0, "b")], ports[(1, "a")]), (K.PORT_SIDE, -K.PORT_SIDE))
 
 
-class StaticSegmentCacheTests(unittest.TestCase):
+class StaticSegmentCacheTests(legacy_type.TestCase):
     def test_repeated_segments_keep_path_and_arrow_diagnostics(self):
         spec = M.Spec("segment-cache")
         geom = M.Geometry("document", 48, 400, 200, {}, {},

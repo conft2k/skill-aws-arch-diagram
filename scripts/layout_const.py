@@ -435,7 +435,7 @@ LINES_ITEM_GAP = 20       # text end (text_width, 0.55 em) → next badge's left
 LINES_ROW_PITCH = 22      # a second row of badge items 22 below (DESIGN 4.7)
 LINES_TEXT_PITCH = 14     # text-only lines 14 apart
 LINES_MAX = 3
-LINES_END = 4             # text bottom allowance and minimum legend top clearance; include the whole badge too
+LINES_END = 4             # under the last baseline: the glyph's bottom (0.25 × size) + 1, and the minimum legend top clearance; include the whole badge too
 
 # --------------------------------------------------------------------------------------
 # Text slots: every number above that holds a line of text or a step badge, from the sizes
@@ -457,7 +457,9 @@ def text_slots(node: int, sub: int, title: int, cloud: int, cidr: int, proto: in
     Scalars by constant name, plus GROUP_TOPS {type: (top_box, top_icon)}, CIDR_TOP_BOX /
     CIDR_TOP_ICON and MODES {mode: its four label fields}."""
     label_dy = _r(7.5 + 0.75 * node)                 # the label's top 7.5 under its icon
-    title_dy, cloud_dy = _r(12 + 0.43 * title), _r(16 + 0.4 * cloud)   # centered on the 24px / 32px badge
+    # centered on the 24px / 32px badge; a title enlarged past it keeps BORDER_CLEAR above its glyph
+    title_dy = max(_r(12 + 0.43 * title), math.ceil(GLYPH_ASCENT * title + BORDER_CLEAR))
+    cloud_dy = max(_r(16 + 0.4 * cloud), math.ceil(GLYPH_ASCENT * cloud + BORDER_CLEAR))
     cidr_dy = title_dy + 4 + cidr
     bottoms = {False: title_dy + 0.25 * title, True: cloud_dy + 0.25 * cloud}
     cidr_bottom = cidr_dy + 0.25 * cidr
@@ -485,6 +487,7 @@ def text_slots(node: int, sub: int, title: int, cloud: int, cidr: int, proto: in
         PANE_END=r + 4,
         LINES_BADGE_DX=r, LINES_TEXT_DX=2 * r + 8, LINES_FIRST_CY=r + 8, LINES_TEXT_ONLY_DY=_r(8 + 0.75 * note),
         LINES_ROW_PITCH=2 * r + 4, LINES_TEXT_PITCH=4 + note,
+        LINES_END=_r(GLYPH_DESCENT * note + 1),          # the last line's glyph bottom and 1 more
         CIDR_TOP_BOX=(_r(cidr_bottom + 9),) * 2, CIDR_TOP_ICON=(_r(cidr_bottom + 13), _r(cidr_bottom + 9)),
         GROUP_TOPS=tops,
         MODES={"document": dict(label, mask_extra=_r(label_dy + 0.25 * node + 2.5)),

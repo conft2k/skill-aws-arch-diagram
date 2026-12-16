@@ -12,12 +12,11 @@ those tests run inside `scope()`: they check the engine's arithmetic, not the ba
 What a draft looks like with today's sizes is covered by the corpus and by the tests that
 read layout_const.
 
-    @pytest.fixture(autouse=True)
-    def _v11_type():
-        with legacy_type.scope():
-            yield
+    class SomeTest(legacy_type.TestCase): ...      # every test of the class, either runner
+    with legacy_type.scope(): ...                  # or one scenario
 """
 import sys
+import unittest
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
@@ -116,3 +115,11 @@ def scope():
             for obj, name, value in reversed(saved):
                 setattr(obj, name, value)
             T._KEY = (1.0, ())
+
+
+class TestCase(unittest.TestCase):
+    """A TestCase whose tests run inside scope(), under unittest and under pytest alike."""
+
+    def run(self, result=None):
+        with scope():
+            return super().run(result)

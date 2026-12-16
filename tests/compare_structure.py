@@ -99,23 +99,39 @@ class Draft:
         root = ET.parse(path).getroot()
         self.text_scale = float(root.get("data-text-scale", "1"))
         self.font_steps = layout_text.svg_steps(root)
-        # the text sizes and offsets the engine uses at this draft's text scale (a draft drawn
-        # with other base sizes than layout_const's is not read: see tests/legacy_type.py)
-        with layout_text.font_context(layout_text.svg_factor(root), self.font_steps):
-            self.k = dict(title=K.TEXT_TITLE_SIZE, title_reach=K.CLOUD_TITLE_DY + 8, cidr=K.TEXT_CIDR.size,
-                          cidr_pitch=K.CIDR_DY - K.TITLE_DY, label=K.label_size() - 1,
-                          label_reach=K.NODE_LABEL_DY + 12, sub=K.TEXT_SUB.size, sub_pitch=K.SUB_PITCH,
-                          digit_dy=K.BADGE_TEXT_DY, badge_dy=K.BADGE_DY, vbadge_dx=K.VBADGE_DX)
         vb = root.get("viewBox", "0 0 0 0").split()
         self.canvas = (num(vb[2]), num(vb[3]))
         self.texts, self.rects, self.images, self.lines, self.circles = [], [], [], [], []
         self._walk(root, 0.0, 0.0)
+        self.k = self._typography(root)
         self._groups()
         self._nodes()
         self._note()
         self._badges()
         self._nets()
         self._leftover_texts()
+
+    def _typography(self, root) -> dict:
+        """The text sizes and offsets this draft was drawn with, at its own text scale: the
+        engine's as they are now, or those of v1.1 (tests/legacy_type.py), whichever names
+        more of the draft's texts. The committed examples are compared with a fresh draft
+        across that change, so each side is read by its own sizes."""
+        factor, sizes = layout_text.svg_factor(root), [t["fs"] for t in self.texts]
+
+        def read():
+            with layout_text.font_context(factor, self.font_steps):
+                own = {K.TEXT_TITLE_SIZE, K.TEXT_CLOUD_TITLE.size, K.label_size(), K.TEXT_SUB.size}
+                return sum(fs in own for fs in sizes), dict(
+                    title=K.TEXT_TITLE_SIZE, title_reach=K.CLOUD_TITLE_DY + 8, cidr=K.TEXT_CIDR.size,
+                    cidr_pitch=K.CIDR_DY - K.TITLE_DY, label=K.label_size() - 1,
+                    label_reach=K.NODE_LABEL_DY + 12, sub=K.TEXT_SUB.size, sub_pitch=K.SUB_PITCH,
+                    digit_dy=K.BADGE_TEXT_DY, badge_dy=K.BADGE_DY, vbadge_dx=K.VBADGE_DX)
+
+        now, k = read()
+        import legacy_type          # noqa: E402  (here: it loads the engine)
+        with legacy_type.scope():
+            then, k11 = read()
+        return k11 if then > now else k
 
     # -- raw element walk (translate offsets applied, <g id> wrappers transparent) --------
     def _walk(self, el, ox, oy):
