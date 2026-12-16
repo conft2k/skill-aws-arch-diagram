@@ -519,6 +519,35 @@ def container_rects(root):
     return out
 
 
+BORDER_RUN = 8.0          # two borders side by side for less than this are a corner meeting, not a shared stretch
+
+
+def close_borders(rects, limit, run=BORDER_RUN):
+    """Pairs of container borders that read as one line or as one box holding the other:
+    two parallel borders of boxes neither of which lies inside the other, less than `limit`
+    apart along a stretch longer than `run`. A box and one inside it are not judged (their
+    border distance is the pad); boxes that cross on purpose (an overlay over a Region) are,
+    where a border of one runs along a border of the other.
+    -> [(rect a, rect b, "x" | "y", distance, shared length)], one per pair and axis (the
+    closest), rects as container_rects gives them; "x": two vertical borders, `distance`
+    apart in x."""
+    out = []
+    boxes = [(r[0], r[1], r[0] + r[2], r[1] + r[3]) for r in rects]
+    for i, a in enumerate(boxes):
+        for j in range(i + 1, len(boxes)):
+            b = boxes[j]
+            if contains(a, b) or contains(b, a):
+                continue
+            for axis, (lo, hi, plo, phi) in (("x", (0, 2, 1, 3)), ("y", (1, 3, 0, 2))):
+                shared = min(a[phi], b[phi]) - max(a[plo], b[plo])
+                if shared <= run:
+                    continue
+                d = min(abs(u - v) for u in (a[lo], a[hi]) for v in (b[lo], b[hi]))
+                if d < limit:
+                    out.append((rects[i], rects[j], axis, d, shared))
+    return out
+
+
 # A connector end within END_REACH of an icon's box (or its label lines) is that icon's end.
 SIDES = ("left", "top", "right", "bottom")
 
