@@ -16,3 +16,14 @@ v1.4.0 makes containers compact. Each box's imposed width shows in `--explain`. 
 - **Label room is handled after the fact.** The column split does not reserve room for line labels. It is gated by `labels_on_line` and judged afterwards, so a split that leaves a label no room is rejected rather than avoided.
 
 **Check (2026-12-17):** two Codex rounds on `compact`. Round 1 found 4 P1s, fixed in `8fcacc7`. Round 2 found 1 P1, 6 P2s and 1 P3; everything above was fixed in `0452978`, except the middle-value search and `pad_top`. The round-2 P1 repro (a split that moves a line end off a hand-placed node is refused) fails on `bfe34cb` and passes on `0452978`. The new gates reject none of the 813 corpus drafts. One cold reader run on the compact Cloud WAN example found no critical or major.
+
+**Diff check of `bfe34cb..0452978` against round 2 (2026-12-17):**
+- P1 `layout.py:3208` (an end without an arrowhead moved off its node) → `attached_ends` / `placement_lost`, applied in both `compact_tracks` and `shrink_feedback`. An unreadable draft rejects the candidate.
+- P2 `layout.py:3196` → `badge_warnings`: a badge warning the chosen drawing did not have rejects the candidate.
+- P2 `layout_split.py:126` → `_range` reads `xy: [col.X, …]` as column X, as `layout_route._end` does.
+- P2 `layout_solve.py:3154` → the subtree's lines are re-planned with `layout_route.plan(sub)`.
+- P2 `layout_solve.py:3158` → the subtree is solved with the whole `solve()`, `_separate_containers` included. It catches `LayoutError`, the parent of `SolveError`.
+- P2 `layout_solve.py:3108` → `span_cols` of kept boxes are added to `used`.
+- Left: P2 `layout.py:3236` (middle values) and P3 `whitespace.py:69` (`pad_top`), both listed above.
+
+Each of the 6 fixes has a regression test that fails on `bfe34cb` and passes on `0452978`. The P1 test was run on both trees by the lead.
