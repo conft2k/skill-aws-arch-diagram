@@ -501,7 +501,8 @@ One of `steps` (the step legend, `[hop, description]` per badge number, in order
 `summary` (one line) or `rows` (`[label, text]` pairs); `steps` may also take a
 `summary`, drawn as the legend's first line: the design intent in one sentence. In
 `steps`, a `{flow: "name"}` entry heads the rows of the flow that follows it (two flows
-in one drawing). Plus `place: auto|panel|pane|lines`
+in one drawing); a step row must follow it, so two headings in a row or one at the end
+fail to load. Plus `place: auto|panel|pane|lines`
 and `width` (a pane's px). The note's text takes room like any other: a long row widens
 the bottom panel and so the canvas, or deepens a pane — in a document that lowers the
 text size in a 1200px column (R-fit), and `--explain` shows it only as wider gaps. Aim for
