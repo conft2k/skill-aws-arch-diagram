@@ -201,6 +201,12 @@ T4 한계 시험, 새 spec 16개 × document·slide)에서 나온 차단 결함 
   - 배지 경고에 막은 테두리 이름 대기, F6 channel 폭 정수 올림(소수 폭에서 생기는 LINE HUGS BORDER)은 따로 떼어 가져올 수 있습니다.
 - **gwlb slide의 corpus worse 2건은 면적만 늘어난 것(+5.7%)으로 사용자가 예외로 받았습니다.** 화살촉-테두리 검사가 생기면 다시 판정합니다.
 
+## 2026-12-16 v1.1.0에서 넘긴 일
+
+- **hub-symmetry 02**: 힌트가 있는 선(`bend_x`, `from_offset`)이 대칭 짝 옆에 있을 때 겹침을 놓치고, 되돌아간 짝에 원래 모양의 공간이 없다. → `docs/dev/hub-symmetry/tickets/02-pair-vs-hinted-lines.md`
+- **center-in-box 02**: slide에서 feedback widening 때문에 가운데 정렬이 막힌다. 테두리 노드 배지 여백, 검사 문제를 종류가 아니라 개수로 비교하는 문제도 있다. → `docs/dev/center-in-box/tickets/02-slide-feedback-widening.md`
+- **지침 문서**: diagram_guide의 trunk 통로 절과 "Slide vertical budget"에 남은 1108px·540px는 12px 글자를 전제로 한 계획값이다. 글자가 커지면 같은 종류의 지적이 다시 나올 수 있다.
+
 ## 알려진 문제 (막는 문제 아님)
 
 - **svg2pptx / export**

@@ -1,6 +1,6 @@
 # 01: 허브의 대각선 짝을 VH / HV로 거울상으로 그린다
 
-Status: ready-for-human (2026-12-16, Codex 리뷰 1라운드 반영. 확인 리뷰 대기)
+Status: resolved (2026-12-16, Codex 리뷰 2라운드 완료. 확인 리뷰의 새 P2 2건은 [02](02-pair-vs-hinted-lines.md)로 넘김. v1.1.0에 포함)
 
 **만들 것:** [spec](../spec.md)의 rule 7. `layout_route._topology`가 rules 3–6 다음에 허브의 짝을 찾아 VH / HV로 바꾸고(`_hub_pairs`, 원래 모양은 `_Topo.plain`), `plan()`이 그 모양에 필요한 공간을 요구하고(`_hub_spread`, 다리와 상자 테두리, 헤더), `draw()`가 깨끗하지 않은 짝을 원래 모양으로 되돌린다(`_hub_pairs_back`).
 

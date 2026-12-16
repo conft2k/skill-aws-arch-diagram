@@ -4,7 +4,7 @@
 
 **Blocked by:** None
 
-**Status:** ready-for-human (2026-12-16: implemented on branch `center-in-box`, awaiting review)
+**Status:** resolved (2026-12-16: Codex review round 2 done; the slide limit moves to [02](02-slide-feedback-widening.md). Shipped in v1.1.0)
 
 - [x] Repro (`tests/corpus/twin/center-stacked-vpcs.layout.yaml`, document): each EC2's center is within 1 px of its VPC's center, and the run prints `Layout OK`.
 - [x] Shared tracks: a unit takes the smallest move its boxes ask for. A node of an ancestor box on the track stops the move. A box spanning a moved track joins the unit. A nested box brought in moves whole with its ancestor, so the unit does not depend on declaration order. Twins and template instances move alike.
