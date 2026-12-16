@@ -15,8 +15,14 @@ import layout_spec
 import layout_text
 
 
+COLUMN = K.DOCUMENT_COLUMN_PX
+# the canvas a 12px text comes out at 8.8px on (under the 9px floor), and the column gap that draws it
+WIDE = round(1034 * COLUMN / 760)
+
+
 @pytest.mark.parametrize("width,size,actual", [
-    (666, 12, 12), (760, 11, 11), (1520, 22, 11), (1520, 18, 9), (1780, 12, 12 * 760 / 1780),
+    (COLUMN - 94, 12, 12), (COLUMN, 11, 11), (2 * COLUMN, 22, 11), (2 * COLUMN, 18, 9),
+    (COLUMN + 1020, 12, 12 * COLUMN / (COLUMN + 1020)),
 ])
 def test_document_effective_text(width, size, actual):
     value, unit, target, floor = K.effective_text("document", width, 100, size, True)
@@ -40,7 +46,7 @@ def test_slide_threshold_boundaries(title, boundary):
 
 
 def wide_spec(mode="document"):
-    return {"name": "wide", "mode": mode, "cols": ["a", {"id": "b", "min_gap_before": 950}],
+    return {"name": "wide", "mode": mode, "cols": ["a", {"id": "b", "min_gap_before": WIDE - 84}],
             "rows": ["main"],
             "nodes": [{"id": "a", "icon": "service/AWS-Lambda", "label": "First", "sub": "Details",
                        "at": ["a", "main"]},
@@ -198,7 +204,7 @@ def test_small_document_text_is_warning_without_check_problem(tmp_path, capsys):
     source.write_text(json.dumps({**wide_spec(), "text_scale": "off"}))
     assert layout.main([str(source), "-o", str(tmp_path / "wide.svg")]) == 0
     text = capsys.readouterr().out
-    assert "in a 760px column (target 11)" in text
+    assert f"in a {COLUMN}px column (target 11)" in text
     assert "warning: smallest text" in text
     assert "split the diagram or write a mode: slide spec" in text
     assert "TEXT TOO SMALL" not in text
@@ -298,7 +304,11 @@ def test_structure_allows_scaled_note_reflow_but_checks_its_content(tmp_path):
     assert not problems
     orig_path = tmp_path / "orig.svg"
     orig_path.write_text(original)
-    sp = layout_spec.load(ROOT / "docs/examples/specs/nlb-mtls-reference-architecture.layout.yaml")
+    scaled = tmp_path / "nlb.layout.yaml"    # 1.6×: large enough that the pane's note reflows into a panel below
+    scaled.write_text(
+        (ROOT / "docs/examples/specs/nlb-mtls-reference-architecture.layout.yaml").read_text(encoding="utf-8")
+        + "\ntext_scale: 1.6\n", encoding="utf-8")
+    sp = layout_spec.load(scaled)
     enlarged = layout.render_readable(sp, "nlb.yaml", tmp_path / "round.svg")[1]
     gen_path = tmp_path / "enlarged.svg"
     gen_path.write_bytes(enlarged)

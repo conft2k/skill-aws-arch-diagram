@@ -441,7 +441,7 @@ SLIDE_AVAIL_W_PT = 924                 # (13.333 in − 2 × 0.25 in) × 72
 SLIDE_AVAIL_H_PT = {True: 450, False: 504}   # 7.5 in − 2 × 0.25 in (− 0.75 in title) in pt
 SLIDE_MIN_PT = 10                      # svg2pptx MIN_PT
 SLIDE_FLOOR_PT = 8                     # svg2pptx FLOOR_PT
-DOCUMENT_COLUMN_PX = 760              # rules-design §6: body column, never upscale
+DOCUMENT_COLUMN_PX = 1200             # the width a document shows the drawing at (policy; never upscale)
 DOCUMENT_TARGET_PX = 11
 DOCUMENT_FLOOR_PX = 9
 
@@ -451,7 +451,7 @@ def effective_text(mode: str, canvas_w: float, canvas_h: float, min_px: float,
     """Smallest text as the reader sees it: (size, unit, target, floor).
 
     Slides use svg2pptx's available 16:9 area; documents/web images shrink to a
-    760px body column, retaining their native size when narrower.
+    DOCUMENT_COLUMN_PX wide body column, retaining their native size when narrower.
     """
     if mode == "slide":
         return slide_pt(canvas_w, canvas_h, title, min_px), "pt", SLIDE_MIN_PT, SLIDE_FLOOR_PT

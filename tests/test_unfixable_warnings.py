@@ -456,6 +456,12 @@ def test_line_over_text_hint_reads_structured_data_not_the_message(tmp_path):
 ])
 def test_line_over_text_without_a_value_says_why(tmp_path, capsys, case, mode, edge, why, advice):
     source = ROOT / f"tests/corpus/{case}.layout.yaml"
+    if case == "rt/single":
+        # the TGW caption reaches the line only at 1.5× text: what the automatic enlargement gave
+        # this document for a 760px column, pinned so the case does not move with the column width
+        source = tmp_path / "single.layout.yaml"
+        source.write_text((ROOT / f"tests/corpus/{case}.layout.yaml").read_text(encoding="utf-8")
+                          + "\ntext_scale: 1.5\n", encoding="utf-8")
     _, _, text = draw(source, tmp_path, capsys, "--mode", mode)
     warning = next(line for line in text.splitlines()
                    if line.startswith(f"warning: {edge} ") and "LINE OVER TEXT" in line)

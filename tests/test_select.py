@@ -11,9 +11,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import layout
+import layout_const as K  # noqa: E402
 import layout_spec
 import rules
 import check_layout as CL
+
+# a column gap that makes a document wider than the width it is shown at (950 for a 760px column)
+WIDE_GAP = round(950 * K.DOCUMENT_COLUMN_PX / 760)
 
 
 def invoke(source, tmp_path, capsys, *args):
@@ -310,7 +314,7 @@ def test_selection_keeps_at_least_90_percent_of_default_text(tmp_path, capsys, c
 def test_better_rules_cannot_override_the_text_size_limit(monkeypatch, rule, ratio, accepted):
     spec = layout_spec.load({
         "name": "text-floor", "text_scale": "off",
-        "cols": ["a", {"id": "b", "min_gap_before": 950}], "rows": ["r"],
+        "cols": ["a", {"id": "b", "min_gap_before": WIDE_GAP}], "rows": ["r"],
         "nodes": [{"id": n, "icon": "service/AWS-Lambda", "label": n, "at": [n, "r"]}
                   for n in ("a", "b")], "edges": [{"e": "a -> b"}],
     })
@@ -336,7 +340,7 @@ def test_better_rules_cannot_override_the_text_size_limit(monkeypatch, rule, rat
 def test_target_size_controls_the_text_shrink_exception(monkeypatch, rule, mode, above_target):
     spec = layout_spec.load({
         "name": "target-exception", "text_scale": 2,
-        "cols": ["a", {"id": "b", "min_gap_before": 950}], "rows": ["r"],
+        "cols": ["a", {"id": "b", "min_gap_before": WIDE_GAP}], "rows": ["r"],
         "nodes": [{"id": n, "icon": "service/AWS-Lambda", "label": n, "at": [n, "r"]}
                   for n in ("a", "b")], "edges": [{"e": "a -> b"}],
     }, mode=mode)

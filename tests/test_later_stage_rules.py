@@ -10,8 +10,12 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import layout
+import layout_const as K  # noqa: E402
 import layout_spec
 import rules
+
+# a column gap that makes a document wider than the width it is shown at (950 for a 760px column)
+WIDE_GAP = round(950 * K.DOCUMENT_COLUMN_PX / 760)
 
 
 def spec_data(gap=300):
@@ -119,7 +123,7 @@ def test_fixed_answer_rejects_a_moved_violation(tmp_path, monkeypatch):
 
 
 def test_text_scale_rejects_a_moved_violation(tmp_path, monkeypatch):
-    document = spec_data(950)
+    document = spec_data(WIDE_GAP)
     document["text_scale"] = "auto"
     spec = layout_spec.load(document)
     original = layout.render_checked(spec, "guard.json", tmp_path / "round.svg")
@@ -154,7 +158,7 @@ def test_checker_failure_writes_draft_and_warns_once(tmp_path, monkeypatch, caps
     if case in {"feedback", "header"}:
         source = ROOT / f"tests/corpus/flowcol/{'r2-float-two-wide' if case == 'feedback' else 't7-xyref'}.layout.yaml"
     else:
-        document = spec_data(950 if case == "text" else 300)
+        document = spec_data(WIDE_GAP if case == "text" else 300)
         if case == "text":
             document["text_scale"] = "auto"
             for node in document["nodes"]:
@@ -195,7 +199,7 @@ def test_transient_checker_failure_is_reported_once(tmp_path, monkeypatch, capsy
 
 
 def test_branch_checker_failure_keeps_text_scale_available(tmp_path, monkeypatch, capsys):
-    document = spec_data(950)
+    document = spec_data(WIDE_GAP)
     document["text_scale"] = "auto"
     for node in document["nodes"]:
         node["sub"] = "Details"
@@ -213,7 +217,7 @@ def test_branch_checker_failure_keeps_text_scale_available(tmp_path, monkeypatch
 
 
 def test_text_scale_rejects_new_violation(tmp_path, monkeypatch):
-    document = spec_data(950)
+    document = spec_data(WIDE_GAP)
     document["text_scale"] = "auto"
     spec = layout_spec.load(document)
     original = layout.render_checked(spec, "guard.json", tmp_path / "round.svg")
