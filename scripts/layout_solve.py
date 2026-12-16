@@ -1250,6 +1250,44 @@ class _Model:
                 sets.setdefault(g.id.rsplit(".", 1)[0], []).append(g.id)
         return [v for v in sets.values() if len(v) > 1]
 
+    def _overlay_beside_boxes(self, g):
+        """The boxes an overlay neither lies in nor crosses but that sit beside it:
+        [(item, "L" | "R" | "T" | "B")] — the children of the boxes that hold its members
+        that hold none themselves, by the side their tracks lie on (left / right of the
+        members' columns first, else above / below their rows). The overlay keeps the
+        sibling gap from each, so its border never lies on theirs (Cloud WAN: the core
+        network beside the Production and Development VPCs, under and over the Inspection
+        VPCs)."""
+        holds = set()
+        for m in g.over:
+            p = self.spec.nodes[m].parent
+            while p is not None:
+                holds.add(p)
+                p = self.spec.groups[p].parent
+        rng = [(self.node_rng(m, "x"), self.node_rng(m, "y")) for m in g.over]
+        xs = [r for r, _ in rng if r is not None]
+        ys = [r for _, r in rng if r is not None]
+        if not xs or not ys:
+            return []
+        mx = (min(r[0] for r in xs), max(r[1] for r in xs))
+        my = (min(r[0] for r in ys), max(r[1] for r in ys))
+        out = []
+        for o in self.tree:
+            if o.id in holds or o.parent not in holds:
+                continue
+            it = self.item_group(o.id)
+            if it.xr is None or it.yr is None:
+                continue
+            if it.xr[1] < mx[0]:
+                out.append((it, "L"))
+            elif it.xr[0] > mx[1]:
+                out.append((it, "R"))
+            elif it.yr[1] < my[0]:
+                out.append((it, "T"))
+            elif it.yr[0] > my[1]:
+                out.append((it, "B"))
+        return out
+
     def _overlay_x(self, g):
         """Overlay (ASG) in x (9): around its members; its left edge inside (and right of the
         header label of) each leftmost member subnet, its right edge inside each rightmost one
@@ -1282,6 +1320,11 @@ class _Model:
                     self.add("x", self.hi(o, "x"), gl, mc.sibling_gap, f"overlay {gid} right of {o.key}", own)
                 elif o.xr is not None and o.xr[0] > c:
                     self.add("x", gr, self.lo(o, "x"), mc.sibling_gap, f"overlay {gid} left of {o.key}", own)
+        for it, side in self._overlay_beside_boxes(g):
+            if side == "L":
+                self.add("x", self.hi(it, "x"), gl, mc.sibling_gap, f"overlay {gid} right of {it.key}", own)
+            elif side == "R":
+                self.add("x", gr, self.lo(it, "x"), mc.sibling_gap, f"overlay {gid} left of {it.key}", own)
         first, header = self._overlay_first(g), self._overlay_header(g)
         for s, (left, right) in self._overlay_sides(g).items():
             sg = self.spec.groups[s]
@@ -1568,6 +1611,11 @@ class _Model:
                 if ks[-1] < len(ids) - 1:
                     it = self.item_node(ids[ks[-1] + 1])
                     self.add("y", gr, self.lo(it, "y"), mc.box_node_gap, f"overlay {gid} above {it.nid}", own)
+            for it, side in self._overlay_beside_boxes(g):
+                if side == "T":
+                    self.add("y", self.hi(it, "y"), gl, mc.sibling_gap, f"overlay {gid} below {it.key}", own)
+                elif side == "B":
+                    self.add("y", gr, self.lo(it, "y"), mc.sibling_gap, f"overlay {gid} above {it.key}", own)
             hdr = _up(max(st.badge_size, K.TITLE_DY + K.GLYPH_DESCENT * st.title_size))
             self.add("y", gl, gr, hdr + mc.pad, f"header height {gid}", own)
         # badge ↔ icon of the group's own nodes
