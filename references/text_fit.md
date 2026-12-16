@@ -15,10 +15,8 @@ list drawn, and keeps the medium the user asked for.
 In a document the drawing is shrunk to a 760px column, so unscaled 12px text
 reaches 11px only on a canvas ≤ ~830px wide; a typical slide-size draft (1000–1100px)
 comes out at 8–9px. A slide is judged by its fit to the 16:9 slide, so the same draft can
-pass as a slide and fail as a document. Plan for it before the first run (SKILL.md
-step 4): parts side by side that run past about five columns (accounts, Regions,
-on-premises) go in row bands. Fix a document in this order: stack such parts as rows,
-or drop a column (a layout track, never an item of the request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
+pass as a slide and fail as a document. Fix a document in this order: drop a column (a layout track, never an item of the
+request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
 then set a fixed `text_scale` (1.5–1.8): text grows faster than the canvas, since icons
 keep their size. `text_scale` is one key for both modes, so when a slide is wanted too, check it again with
 `--mode slide` (and `--no-title`); the `multi-account-egress` template (1.8) passes both
@@ -66,7 +64,7 @@ the engine's; this table says what each one asks for.
 | N8 | the rule checker itself failed | Resolve the checker error before anything else |
 | N1 | the spec did not load | Fix every spec line reported, in one edit, then re-run |
 | N2 | a problem, or a rule other than R-fit, is left | Apply every `try:` line in one batch, then re-run; for a rule without one, `layout_spec.md`, "What to try for a rule" |
-| N4 | R-fit, and the smallest text is under the floor | Stop tuning. If the first draft put accounts, Regions or on-premises side by side past about five columns, restack them as row bands once (SKILL.md step 4); otherwise split the diagram in the medium asked for, or ask the user ("The tuning budget") |
+| N4 | R-fit, and the smallest text is under the floor | Stop tuning: split the diagram in the medium asked for, or ask the user ("The tuning budget") |
 | N7 | R-fit on a document spec drawn with `--mode slide` | Write a slide spec only if the user asked for a slide ("One diagram as a document and a slide"); otherwise judge it as a document |
 | N6 | a slide at 8–10pt whose only open items are `SLIDE TOO SMALL` and R-fit | On the numbers it meets the 8pt exception; use it only when "The 8pt exception" holds in full |
 | N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then split or ask |

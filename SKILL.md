@@ -155,14 +155,6 @@ settled in your head first is the time the engine saves. Every spec key is in
 `references/layout_spec.md`; the decisions the engine cannot make (one load balancer
 node, tiers as columns, what is an icon) are in `references/quick_reference.md`.
 
-Plan the width for the medium before the first run; it is part of the first draft, not
-a tuning run. A document is read in a 760px column, so its canvas should stay near
-830px wide: about five columns. When the request puts more than that side by side
-(several accounts or Regions, on-premises beside the cloud), stack the large parts as
-row bands instead (each account or Region one band, on-premises the top or bottom one)
-and keep the columns for the tiers inside them. A 16:9 slide holds about seven columns
-(`references/text_fit.md`, "Document R-fit").
-
 ### 5. Run the engine and do what `next:` says
 
 ```bash
