@@ -103,7 +103,9 @@ python3 ~/.claude/skills/skill-aws-arch-diagram/scripts/fetch_icons.py
   for …" 같은 요청에서 skill이 동작합니다.
 - 한 프로젝트에서만 쓰려면 그 프로젝트의 `.claude/skills/skill-aws-arch-diagram`에 clone합니다.
   다른 곳에 clone하고 심볼릭 링크를 걸어도 됩니다.
+- **버전 확인**: 지금 쓰는 버전은 `SKILL.md` 맨 위의 `metadata.version`에 있고, 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 - **업데이트**: `git -C ~/.claude/skills/skill-aws-arch-diagram pull`
+- **버전 고정**: 특정 버전으로 맞추려면 `git -C ~/.claude/skills/skill-aws-arch-diagram checkout v1.1.0`을 실행합니다. 최신으로 돌아오려면 `checkout main` 뒤에 `pull`을 실행합니다.
 - **제거**: `rm -rf ~/.claude/skills/skill-aws-arch-diagram`
 
 ### 자세히
