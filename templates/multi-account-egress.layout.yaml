@@ -61,4 +61,4 @@ note:
     - ["App VPC → TGW:", "App subnet RT 0.0.0.0/0 → TGW"]
     - ["TGW → Egress:", "0.0.0.0/0 → Egress VPC attachment"]
     - ["TGW ENI → NAT:", "TGW 서브넷 RT 0.0.0.0/0 → NAT"]
-    - ["NAT → IGW:", "IGW가 NAT의 EIP로 바꿔 인터넷에 나감"]
+    - ["IGW → Internet:", "IGW가 NAT의 EIP로 바꿔 인터넷에 나감"]
