@@ -154,7 +154,8 @@ separate load balancers.
 - **Zonal resources stay per AZ**: NAT gateways, subnets, EC2 instances, interface
   endpoint ENIs and RDS primary/standby are drawn in each AZ they live in.
   **One endpoint, an ENI per AZ:** an interface endpoint or a Route 53 Resolver
-  inbound / outbound endpoint is one resource with an ENI in each AZ. Label each AZ's
+  inbound / outbound endpoint is one resource with an ENI in each subnet it was given
+  (draw the ENIs where the request puts them, not in every AZ of the VPC). Label each AZ's
   icon as that endpoint's ENI ("Inbound endpoint ENI"), and say it once in the
   sub-caption or the step row ("one inbound endpoint, an ENI in each AZ"); or draw one
   `generic` overlay box across the AZs named for the endpoint (like the ASG in the ALB
@@ -1015,8 +1016,9 @@ check every hop and caption against how the services actually behave:
   AWS RAM; a VPC that hosts common services is a "Shared services VPC" (or "Services
   VPC"). Likewise "Transit VPC" is the legacy appliance-based hub, not a TGW.
 - **A RAM share is a relation, not a hop.** Say it on the shared resource, in its
-  sub-caption, naming every account it is shared with ("shared through RAM to Shared
-  Services and Workload"), as `templates/multi-account-egress` does for the TGW. Don't add an AWS RAM node: no packet passes it, so it has no line,
+  sub-caption, naming every principal it is shared with: the accounts ("shared through
+  RAM to Shared Services and Workload"), or the OU or organization when it is shared
+  with one ("shared through RAM to the Workloads OU"), as `templates/multi-account-egress` does for the TGW. Don't add an AWS RAM node: no packet passes it, so it has no line,
   and the engine reports it under `no line:`.
 - **Identical hops look identical.** The same hop repeated per AZ (IGW → GWLBe,
   GWLB ⇄ GWLBe) gets the same arrow ends, label and dash style in every AZ; when the

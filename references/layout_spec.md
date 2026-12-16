@@ -710,8 +710,9 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   starts with `Layout OK` (exit 0) or `N problems` (exit 1), followed, when needed, by
   `— 3 rule violations remain (R-flow F3 ×2, R-flow F5 ×1): fix them with the spec hints before delivering`.
   Change the spec and re-run until `Layout OK` **and no rule violations remain** (the
-  one other way to deliver is the 8pt exception, for a slide the user asked for only:
-  `text_fit.md`, "The 8pt exception"); see "What to try for a rule" below.
+  two other ways to deliver, each with R-fit as the only rule left, are the 8pt
+  exception for a slide the user asked for and the document floor exception:
+  `text_fit.md`); see "What to try for a rule" below.
   R-fit alone is a text-size issue, with a budget of tuning re-runs: `text_fit.md`
   ("Document R-fit", "The tuning budget"). A rule checker error also appears
   in the last line; resolve it before delivering. Then look at the PNG.

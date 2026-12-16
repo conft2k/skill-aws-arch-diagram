@@ -39,7 +39,8 @@ draft. The engine does not count them; you do.
   value, shorter labels, rearranged tracks, pads or gaps. A re-run that adds a missing
   item or applies `try:` lines for other problems does not count; when one edit does
   both, count it. A run whose spec fails to load does not count. Moving boxes (accounts,
-  AZs, the note) is the one layout change below, not a tuning run, whenever you make it.
+  AZs, the note) is the one layout change below, not a tuning run, whenever you make it;
+  when you have made it already, skip that step and go on to the decision after it.
 - **Widest columns first.** Before the first tuning run, run `--explain` once and read
   which columns set the width. A larger `text_scale` makes the text bigger and the
   canvas wider, so it helps only while the text grows faster. When a larger value gave
@@ -48,17 +49,18 @@ draft. The engine does not count them; you do.
   text is under the floor (N4 in the table below). Go straight to the layout change in
   the next item.
 - **What comes next.** Change the diagram itself, in the medium the user asked for.
-  First change the layout, once: move the boxes that set the width (from `--explain`)
-  so the picture is narrower and taller. For example, stack accounts as rows rather
+  First change the layout, once, along the axis that limits the text: in a document the
+  width, so move the boxes that set it (from `--explain`) and make the picture narrower
+  and taller; on a slide whichever side fills the slide first (wider than 16:9 → the
+  width, taller → the height). For example, stack accounts as rows rather
   than side by side, or put a box under the one it hangs from. A left legend pane adds
   its width to a document: put the note under the drawing (`note: {place: panel}`).
   This run is outside the budget, and it is where the one-page goal is usually won: a
   hybrid DNS request with three accounts, twelve steps and the note as a left pane came
   to 1542px and 10.1px with the note in the bottom panel; another drawing of the same
   request that kept the pane stayed at 1596px and 7.5px. If it still
-  misses but the text is at or above the floor and the page draws more than one flow,
-  stop there and deliver it under "The document floor exception" below. Split only
-  if the text is under the floor, or the drawing has one flow. Split by Region, or by flow when the flows use different parts
+  misses, deliver it when it meets every condition of "The document floor exception"
+  below; otherwise split or ask. Split by Region, or by flow when the flows use different parts
   of the topology. A split that keeps every box in each drawing keeps the width too.
   A document stays documents; a slide becomes more slides. Each split drawing starts
   its own budget. Write a `mode: slide` spec for a document spec only when the user asked for a
@@ -70,12 +72,13 @@ draft. The engine does not count them; you do.
 ## The document floor exception
 
 A document is delivered with R-fit open when all of these hold:
-- the drawing draws two or more of the request's flows, and a split would put them on
-  separate pages;
+- it is a document, and the drawing draws two or more of the request's flows that every
+  split the request allows (by Region or by flow) would put on separate pages;
 - its smallest text is at or above the floor (8px in a 1200px column);
 - the tuning budget and the one layout change are spent;
 - nothing else is open: R-fit is the only `rule:` line, and there are no problems and no
-  `REQUEST` lines.
+  `REQUEST` lines. When another defect is left that only a split would clear, split or
+  ask instead.
 
 Tell the user the smallest text and the target ("one page at 9.2px, under the 10px
 target; split by flow, each page would reach about N px"), so they can ask for the split.
@@ -133,8 +136,8 @@ title, 1150 × 629 without); and nothing else is open — in the `layout.py` out
 only problem is `SLIDE TOO SMALL` and the only rule left is R-fit (draft path:
 `check_layout.py` prints "Layout OK" and the export prints only its under-10pt
 note). Tell the user which slide is under 10pt, its smallest size and why it
-couldn't be avoided. This is the only delivery without "Layout OK" and a clean rule
-list; a document image has no such exception.
+couldn't be avoided. For a document the one such delivery is "The document floor
+exception" above; there is no other delivery without "Layout OK" and a clean rule list.
 
 ## One diagram as a document and a slide
 
