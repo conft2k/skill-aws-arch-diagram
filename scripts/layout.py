@@ -53,9 +53,14 @@ rule violation, or taking a previously fitting slide below 10pt.
 
 Output: a summary (canvas, the size the smallest text gets on a 16:9 slide, the note, the icon
 refs, warnings), then check_layout's problem lines, each with the spec items behind it and
-a spec change to try, and last `Layout OK` or `N problems`, with any remaining rule
-violations and delivery guidance appended. Exit status 0 when check_layout and slide fit
-pass, 1 when their problems remain or the spec is invalid; rule violations are report-only.
+a spec change to try, the `rule:` verdict, then what the drawing tells, read from the spec
+alone (layout_story): `REQUEST …` problems and a `request:` line when the spec has a
+`request:` list, the `steps:` block (each badge's line beside its legend row), `story:`
+lines (consecutive steps no line joins), `no line:` (nodes no line reaches); then exactly
+one `next:` line (NEXT, next_action) and last `Layout OK` or `N problems`, with any
+remaining rule violations and delivery guidance appended. Exit status 0 when check_layout,
+slide fit and the request list pass, 1 when their problems remain or the spec is invalid;
+rule violations, `story:` and `no line:` are report-only.
 --explain also prints, per track
 (and per flow-column node), the chain of constraints that set its position. --no-check skips the check (and the
 feedback rounds). The same spec always gives a byte-identical draft.
@@ -84,6 +89,7 @@ import layout_note  # noqa: E402
 import layout_route  # noqa: E402
 import layout_solve  # noqa: E402
 import layout_spec  # noqa: E402
+import layout_story  # noqa: E402
 import layout_text  # noqa: E402
 from layout_model import Element, Geometry, NoteBlock, Requirement, Spec  # noqa: E402
 
@@ -1663,7 +1669,8 @@ def summary(spec: Spec, b: Build, out_path: Path, svg: Optional[bytes] = None,
     if t is not None and actual < target:
         lines.append(f"warning: smallest text {actual:.1f}{unit} below target {target}{unit}"
                      + (f" and floor {floor}{unit}; split the diagram"
-                        + (" or write a mode: slide spec" if spec.mode != "slide" else "")
+                        + (" or write a mode: slide spec"
+                           if spec.mode != "slide" and not document_request(spec) else "")
                         if actual < floor else ""))
     if spec.font_factor != 1:
         lines.append(f"text scale: {spec.font_factor:.3g}× (uniform fonts, re-laid out)")
@@ -1766,6 +1773,103 @@ def result_line(n: int, verdict: Sequence[str], document_on_slide: bool = False)
     if checker_error:
         status += " — rule checker error: resolve it before delivering"
     return status
+
+
+# =======================================================================================
+# The next action (docs/dev: guidance redesign 4.2)
+
+# The one definition of every `next:` line. main() prints exactly one, the first that
+# applies in next_action()'s order: content (the request list), then the story (the steps),
+# then how it looks (problems, rules, text size).
+# There is no N3 ("text_scale alone cannot reach the target"): it needs the size the reader
+# sees to grow at most in step with text_scale, and 17 of the corpus's 879 automatic
+# enlargements grew it more (up to 16%: fonts round up, a re-laid-out canvas can shrink).
+NEXT = {
+    "N1": "next: fix every spec line above in one edit, then re-run",
+    "N2": "next: apply every try: line above in one batch, then re-run (rules without try: "
+          'references/layout_spec.md "What to try for a rule")',
+    "N4": "next: text under the floor ({actual} < {floor}{unit}): stop tuning — {split}, or ask the user",
+    "N5": "next: R-fit: tune size or width (text_scale ≈ {need}; widest column: --explain) — at most two "
+          "tuning runs after the first draft, then split as a {medium} or ask{auto}",
+    "N6": "next: on the numbers this slide meets the 8pt exception; use it only if the user asked for a slide "
+          "and tightening, shortening and splitting each lose something it must show (references/text_fit.md)",
+    "N7": "next: this is a document spec drawn as a slide — write a slide spec only if a slide was asked for "
+          "(references/text_fit.md)",
+    "N8": "next: resolve the rule checker error before anything else",
+    "N9": "next: the engine has nothing left — export, then check the request list, the steps and the PNG "
+          "(SKILL.md step 7)",
+    "N10": "next: {k} request {items} not drawn (REQUEST {lines} above) — add {them}; do not deliver without "
+           "{them}",
+    "N11": "next: step {k} does not continue step {prev} — check that its badge is on a line of the path its "
+           "legend row names (steps: above)",
+}
+NEXT_SPLIT = {"document": "split the diagram (by Region or by flow) as a document", "slide": "split over slides"}
+NEXT_AUTO = " (auto already enlarged twice)"
+STORY_BREAK = re.compile(r"story: steps (\d+) → (\d+) ")
+RULE_LINE = re.compile(r"rule: (R-\S+) ([A-Z][A-Z0-9]*)\b")
+
+
+def document_request(spec: Spec) -> bool:
+    """The spec's request list asks for a document: no advice may turn it into a slide."""
+    return spec.request is not None and spec.request.medium == "document"
+
+
+def requested_medium(spec: Spec) -> str:
+    """The medium a split stays in: the request's, else (not given, or both) this run's mode."""
+    medium = spec.request.medium if spec.request is not None else None
+    return medium if medium in ("document", "slide") else spec.mode
+
+
+def next_action(spec: Spec, problems: int, slide: Optional[str], verdict: Sequence[str], text,
+                request: int = 0, story: Sequence[str] = (), document_on_slide: bool = False) -> str:
+    """The one `next:` line for the written draft, from values main() already has.
+
+    `problems` counts the check's problems, `slide` is slide_problem()'s line, `verdict` the
+    rule lines as printed, `text` is drawn_text()'s (effective size, unit, target, floor) and
+    smallest text, `request` counts the REQUEST lines and `story` holds the `story:` lines.
+    """
+    if request:
+        one = request == 1
+        return NEXT["N10"].format(k=request, items="item is" if one else "items are",
+                                  lines="line" if one else "lines", them="it" if one else "them")
+    for line in story:
+        m = STORY_BREAK.match(line)
+        if m:
+            return NEXT["N11"].format(k=m[2], prev=m[1])
+    rules = [RULE_LINE.match(line) for line in verdict]
+    if not all(rules):
+        return NEXT["N8"]
+    fit = [m for m in rules if m[1] == "R-fit"]
+    if problems or len(fit) < len(rules):
+        return NEXT["N2"]
+    (actual, unit, target, floor), smallest = text
+    if smallest is None or not (fit or slide):
+        return NEXT["N9"]
+    medium = requested_medium(spec)
+    if actual < floor:
+        return NEXT["N4"].format(actual=f"{actual:.1f}", floor=floor, unit=unit, split=NEXT_SPLIT[medium])
+    if document_on_slide:
+        return NEXT["N7"]
+    if (spec.mode == "slide" and slide and len(fit) == 1 and K.SLIDE_FLOOR_PT <= actual < K.SLIDE_MIN_PT
+            and not document_request(spec)):
+        return NEXT["N6"]
+    # The multiplier that reaches the target if the canvas keeps its size: an estimate (the
+    # canvas usually grows with the text, so the size the reader sees grows more slowly).
+    need = spec.font_factor * target / actual
+    auto = NEXT_AUTO if spec.text_scale == "auto" and len(spec.font_steps) == 2 else ""
+    return NEXT["N5"].format(need=f"{math.ceil(need * 100 - 1e-9) / 100:.2f}", medium=medium, auto=auto)
+
+
+def story_lines(spec: Spec) -> Tuple[List[str], int, List[str]]:
+    """(lines to print after the rule verdict, REQUEST problem count, `story:` lines), read
+    from the spec alone (layout_story): REQUEST problems and the `request:` line, the
+    `steps:` block, `story:` breaks, `no line:`."""
+    request, summary_line = layout_story.request_check(spec)
+    story = layout_story.step_breaks(spec)
+    lonely = layout_story.lonely_nodes(spec)
+    lines = (request + ([summary_line] if summary_line else []) + layout_story.step_echo(spec) + story
+             + ([lonely] if lonely else []))
+    return lines, len(request), story
 
 
 # =======================================================================================
@@ -2925,6 +3029,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                              layout_spec._read(a.spec)[0].get("mode", "document") == "document")
     except M.LayoutError as e:
         print("\n".join(e.problems))
+        print(NEXT["N1"])
         print(f"{len(e.problems)} problem{'s' if len(e.problems) != 1 else ''} in the spec")
         return 1
     loaded = copy.deepcopy(spec)       # as loaded, for hints that draw a spec change again
@@ -2938,6 +3043,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             b, data, fixed, _, rnd, used, skipped = result
     except M.LayoutError as e:
         print("\n".join(e.problems))
+        print(NEXT["N1"])
         print(f"{len(e.problems)} problem{'s' if len(e.problems) != 1 else ''}")
         return 1
     spec = b.spec
@@ -2994,7 +3100,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     verdict = rule_lines(spec, b.geom, data, rule_guard)
     for line in verdict:
         print(line)
-    print(result_line(n, verdict, document_on_slide))
+    # What the drawing tells and what to do next: read from the spec and the values above,
+    # after the draft is written, so no line here can change a drawing.
+    told, missing, story = story_lines(spec)
+    for line in told:
+        print(line)
+    print(next_action(spec, len(probs), sp, verdict, rule_guard.text(spec, data)[:2], missing, story,
+                      document_on_slide))
+    n += missing                       # a request item not drawn is a problem: never `Layout OK`
+    print(result_line(n, verdict, document_on_slide and not document_request(spec)))
     if n:
         return 1
     return 0

@@ -639,7 +639,7 @@ def flow_col(d, **kw):
 ERRORS = [
     ("unknown top-level key", lambda d: d.update(colz=1),
      ["spec: unknown key 'colz' (did you mean 'cols'?) (known: name, mode, title, S, font, text_scale, cols, rows, groups, "
-      "nodes, edges, note, raw)"]),
+      "nodes, edges, note, raw, request)"]),
     ("unknown group key", lambda d: d["groups"][1].update(lable="x"),
      ["groups[1] region: unknown key 'lable' (did you mean 'label'?) (known: id, type, label, cidr, in, per, "
       "only, over, span, pad, pad_top, pad_left, pad_right, pad_bottom, min_w, min_h, dash, header)"]),

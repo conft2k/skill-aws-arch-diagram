@@ -1,0 +1,70 @@
+name: cwan-si
+mode: document
+text_scale: 1.8
+cols: [vpc, seg, edge, isp, isp2, igw, inet]
+rows: [usp, usm, usd, eup, eum, eud]
+
+groups:
+  - {id: cloud,  type: cloud}
+  - {id: ru, type: region, label: us-east-1, in: cloud}
+  - {id: re, type: region, label: eu-west-1, in: cloud}
+  - {id: core, type: cloudwan, label: Core network, over: [edge_us, edge_eu, segp_us, segp_eu, segd_us, segd_eu]}
+  - {id: vpcp_us, type: vpc, label: Production VPC, in: ru}
+  - {id: vpcd_us, type: vpc, label: Development VPC, in: ru}
+  - {id: nfg_us, type: generic, label: "NFG: inspection", dash: "6,4", in: ru}
+  - {id: vpci_us, type: vpc, label: Inspection VPC, in: nfg_us}
+  - {id: vpcp_eu, type: vpc, label: Production VPC, in: re}
+  - {id: vpcd_eu, type: vpc, label: Development VPC, in: re}
+  - {id: nfg_eu, type: generic, label: "NFG: inspection", dash: "6,4", in: re}
+  - {id: vpci_eu, type: vpc, label: Inspection VPC, in: nfg_eu}
+
+nodes:
+  - {id: ec2p_us, icon: service/Amazon-EC2, label: Prod EC2, in: vpcp_us, at: [vpc, usp]}
+  - {id: segp_us, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, in: ru, at: [seg, usp]}
+  - {id: edge_us, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Edge, in: ru, at: [edge, usm]}
+  - {id: segd_us, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, in: ru, at: [seg, usd]}
+  - {id: ec2d_us, icon: service/Amazon-EC2, label: Dev EC2, in: vpcd_us, at: [vpc, usd]}
+  - {id: nfw_us, icon: service/AWS-Network-Firewall, label: Firewall, in: vpci_us, at: [isp, usm]}
+  - {id: nat_us, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT, in: vpci_us, at: [isp2, usm]}
+  - {id: igw_us, icon: resource/Amazon-VPC_Internet-Gateway, label: IGW, on: vpci_us, at: [igw, usm]}
+  - {id: inet_us, icon: resource/Internet, label: Internet, at: [inet, usm]}
+
+  - {id: ec2p_eu, icon: service/Amazon-EC2, label: Prod EC2, in: vpcp_eu, at: [vpc, eup]}
+  - {id: segp_eu, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, in: re, at: [seg, eup]}
+  - {id: edge_eu, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Edge, in: re, at: [edge, eum]}
+  - {id: segd_eu, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, in: re, at: [seg, eud]}
+  - {id: ec2d_eu, icon: service/Amazon-EC2, label: Dev EC2, in: vpcd_eu, at: [vpc, eud]}
+  - {id: nfw_eu, icon: service/AWS-Network-Firewall, label: Firewall, in: vpci_eu, at: [isp, eum]}
+  - {id: nat_eu, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT, in: vpci_eu, at: [isp2, eum]}
+  - {id: igw_eu, icon: resource/Amazon-VPC_Internet-Gateway, label: IGW, on: vpci_eu, at: [igw, eum]}
+  - {id: inet_eu, icon: resource/Internet, label: Internet, at: [inet, eum]}
+
+edges:
+  - {e: "ec2p_us -> segp_us", verb: attachment, label_at: above, step: 1}
+  - {e: "segp_us -> edge_us"}
+  - {e: "edge_us <-> nfw_us", verb: send-via, step: 2}
+  - {e: "edge_us <-> edge_eu", verb: AWS 백본, step: 3, label_at: left}
+  - {e: "edge_eu <-> nfw_eu", step: 4, from_offset: -16, to_offset: -16}
+  - {e: "edge_eu ..> segd_eu", from_offset: -14, to_offset: -14}
+  - {e: "segd_eu ..> ec2d_eu", step: 5, from_offset: -12, to_offset: -12}
+  - {e: "ec2d_eu -> segd_eu", step: 6, step_at: ["col.vpc+80", "row.eud+34"], from_offset: 12, to_offset: 12}
+  - {e: "segd_eu -> edge_eu", from_offset: 14, to_offset: 14}
+  - {e: "edge_eu -> nfw_eu", step: 7, step_at: ["col.edge+110", "row.eum+34"], from_offset: 16, to_offset: 16}
+  - {e: "nfw_eu -> nat_eu", step: 8}
+  - {e: "nat_eu -> igw_eu"}
+  - {e: "igw_eu -> inet_eu"}
+  - {e: "nfw_us -> nat_us"}
+  - {e: "nat_us -> igw_us"}
+  - {e: "igw_us -> inet_us"}
+
+note:
+  place: panel
+  steps:
+    - ["Prod → us Edge", "흐름 1: production 세그먼트로 attach"]
+    - ["us Edge ⇄ NFG", "send-via 1번째 hop(us-east-1)"]
+    - ["us → eu Edge", "AWS 백본(리전 간)"]
+    - ["eu Edge ⇄ NFG", "send-via 2번째 hop(eu-west-1)"]
+    - ["eu Edge → Dev", "development 세그먼트로 전달"]
+    - ["Dev → eu Edge", "흐름 2: development 세그먼트"]
+    - ["eu Edge → NFG", "send-to: 같은 리전의 NFG"]
+    - ["NFW → NAT → IGW", "인터넷으로 나감"]
