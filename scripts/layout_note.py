@@ -18,7 +18,9 @@ Places (DESIGN 4.7):
   none   no note.
 Auto rule: a document with steps gets a pane when its drawing is taller than 0.7 × its
 width, or when top-level items sit left of the AWS Cloud and the pane fits above them
-without pushing them (the space is free: bedrock-dx, nlb-mtls), otherwise a panel; a slide with steps gets a pane when pane + drawing fit the
+without pushing them (the space is free: bedrock-dx, nlb-mtls) — and, where the pane moves
+the Cloud right, only while the canvas stays within the width at which the text meets the
+document target (width alone sets a document's text size) — otherwise a panel; a slide with steps gets a pane when pane + drawing fit the
 slide width, otherwise lines; a slide never gets a panel. A pane whose coupling would push
 what sits under it down by more than 40 px is widened to 320 first, then given up for the
 panel / lines (with a warning).
@@ -31,7 +33,9 @@ Pure: reads spec and geom, mutates neither.
 from __future__ import annotations
 
 import math
+import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
@@ -120,11 +124,59 @@ def _auto(spec: Spec, geom: Geometry, cloud: Optional[Box], fixed_w: Optional[fl
     tries = [w] + ([K.PANE_W_WIDE] if fixed_w is None and w < K.PANE_W_WIDE else [])
     push = None
     for tw in tries:
+        if not slide and _pane_costs_text(spec, geom, cloud, tw):
+            return other, None, None            # a wider pane costs more: no later candidate fits
         push = pane_push(spec, geom, cloud, tw)
         if push <= PANE_MAX_PUSH:
             return "pane", tw, None
     return other, None, (f"{note.src}: the legend pane would push what sits under it {push:.0f}px down "
                          f"(> {PANE_MAX_PUSH}); using the {'plain lines' if slide else 'bottom panel'}")
+
+
+def _pane_costs_text(spec: Spec, geom: Geometry, cloud: Box, w: float) -> bool:
+    """A document is read in a DOCUMENT_COLUMN_PX column, so width alone sets its text size:
+    a pane that moves the AWS Cloud right and takes the canvas past the column, and past the
+    width where the drawing's smallest text still meets the target, makes the text smaller
+    than the bottom panel would. A pane in room that is there already (the Cloud stays) costs
+    nothing, and neither does one whose canvas stays within the column (nothing shrinks)."""
+    widen = K.PANE_X + w + K.PANE_GAP - cloud.x0
+    if widen <= 0:
+        return False
+    canvas = geom.drawing.x1 + spec.const.canvas_margin + widen
+    if canvas <= K.DOCUMENT_COLUMN_PX:
+        return False
+    return canvas > K.DOCUMENT_COLUMN_PX * smallest_text(spec) / K.DOCUMENT_TARGET_PX
+
+
+def smallest_text(spec: Spec) -> float:
+    """The smallest text the drawing will hold, in px as drawn now (what R-fit measures): the
+    engine's own smallest style under the active font context, and every raw <text> at its
+    declared or inherited font-size (16 without one), scaled as layout.scale_raw_text does."""
+    import layout_text
+    sizes = [v.size for v in vars(K).values() if isinstance(v, K.TextStyle)]
+
+    def walk(el, font):
+        tag = el.tag.rsplit("}", 1)[-1] if isinstance(el.tag, str) else None
+        if tag is None or (el.get("display") or "").strip().lower() == "none" \
+                or (el.get("visibility") or "").strip().lower() in ("hidden", "collapse"):
+            return
+        declared = (el.get("font-size") or "").strip()
+        if re.fullmatch(r"[0-9.]+", declared) and declared.count(".") <= 1 and declared != ".":
+            font = float(declared)
+        if tag == "text":
+            if font and "".join(el.itertext()).strip():
+                sizes.append(layout_text.font_size(font, spec.font_factor, spec.font_steps))
+            return
+        for ch in el:
+            walk(ch, font)
+
+    for r in spec.raw:
+        try:
+            root = ET.fromstring(f'<svg xmlns="http://www.w3.org/2000/svg">{r.svg}</svg>')
+        except ET.ParseError:
+            continue                    # the loader reports a fragment that does not parse
+        walk(root, 16.0)
+    return float(min(sizes))
 
 
 def _pane_free(spec: Spec, geom: Geometry, cloud: Box, w: float) -> bool:
