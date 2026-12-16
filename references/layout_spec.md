@@ -43,9 +43,9 @@ edges:
 |---|---|
 | `name` | output stem (`<name>.draft.svg`); defaults to the file stem |
 | `mode` | `document` (default) or `slide` (slide spacing; reports the slide pt size) |
-| `title` | slide only: `true` (default) = a title band, canvas limit 1108 × 540; `false` = 1108 × 600 |
+| `title` | slide only: `true` (default) = a title band, canvas limit 1108 × 540 for 12px text; `false` = 1108 × 600 |
 | `S` | node icon size, default 48 — leave it |
-| `font` | root font-family; leave it out (the default puts an installed Korean font first) |
+| `font` | root font-family; leave it out when `fc-list` shows Noto Sans CJK KR or Pretendard (the default puts the installed one first). With neither installed the default still names them and the PNG drops Hangul: set `font` to a Korean family that is installed, or keep the labels in English and tell the user (guide, "Font") |
 | `text_scale` | `auto` (default), `off`, or a positive numeric font multiplier (e.g. `1.4`); see below |
 | `cols` / `rows` | the tracks, left → right / top → bottom |
 | `groups`, `nodes`, `edges`, `note`, `raw` | below |
@@ -294,9 +294,10 @@ two workload accounts and a Network account this way.
   that TGW (tgw `rta` `for: [vpn, svcs, prod, dev, test, peer]`). In a template, a bare id
   of an item of the same template in `for` or `via` means the node's own instance, and
   either takes a per-instance map (`for: {1: [eni.1], 2: [eni.2]}`); an error is reported
-  for the first failing instance only. The key moves nothing
-  (the draft is byte-identical with or without it); it records the association so a rule
-  checker can verify the table sits beside it. `for` on a node that is no route table (a
+  for the first failing instance only. The key sets no
+  coordinate; it records the association so the rule checker can verify the table sits
+  beside it (R-rt). When R-rt flags the table, the engine tries other placements of that
+  table, so adding or changing `for` can change the draft: run and check it again. `for` on a node that is no route table (a
   per-attachment table with another icon) is accepted, without a warning.
 - Two nodes on one row are spaced by what sits level: icon by icon and label line by label
   line, so a route table's long last route line under a VPC's two-line label takes no room
@@ -404,7 +405,9 @@ two workload accounts and a Network account this way.
   end's row).
 - `label`: protocol and port, 12px squid ink (`"HTTPS :443"`). `verb`: a verb or
   attachment type, 12px grey (`DNS 조회`, `VPC attachment`). The loader rejects either one
-  when it names a service with an official icon (SERVICE AS TEXT) — make it a node.
+  when a phrase in it is the exact name of an official icon, score 95 (SERVICE AS TEXT)
+  — make it a node. Short forms that score lower (`IGW`, `ALB`) pass the loader and
+  must become nodes all the same: look for them yourself.
 - Step badges: `step: n` (first instance only), plus `step_each: true` (every instance),
   or `steps: {gwlbe.1: 4, gwlbe.2: 4}` per instance. Every number needs exactly one
   `note.steps` row and the reverse (the loader checks).
@@ -416,7 +419,8 @@ two workload accounts and a Network account this way.
   (beside a step badge on the same piece) and right of a vertical one. Without room there
   the engine puts the label on its line over a background rect in the top layer, then
   (last) on the other side, and warns either way — widen that side (`min_gap_before`,
-  `pad`, `min_w`). Ask for `below` / `left` only when the PNG shows the auto label read as
+  `pad`, `min_w`); left on the other side it is an R-label L1 violation. A side you
+  write in `label_at` is taken as given and not judged by L1. Ask for `below` / `left` only when the PNG shows the auto label read as
   another node's caption (an attachment label right under a route table's sub-caption), and
   check every mode again; often the cleaner fix is to put the label on another line of the
   same attachment type (`templates/dx-vpn-tgw.layout.yaml`: "VPC attachment" on the Dev VPC
@@ -473,8 +477,12 @@ One of `steps` (the step legend, `[hop, description]` per badge number, in order
 `summary` (one line) or `rows` (`[label, text]` pairs), plus `place: auto|panel|pane|lines`
 and `width` (a pane's px). The note's text takes room like any other: a long row widens
 the bottom panel and so the canvas, or deepens a pane — in a document that lowers the
-text size in a 760px column (R-fit), and `--explain` shows it only as wider gaps. Keep
-each row to a short hop and a description under ~40 characters; put the detail in the
+text size in a 760px column (R-fit), and `--explain` shows it only as wider gaps. Aim for
+a short hop and a description under ~40 characters per row. What a step must say comes
+first (guide, "Step legend": the route with its CIDRs, what happens at the hop, the
+return path where it matters): when that runs longer in a document, keep it, let the
+steps take the left pane (`place: pane` — a long row deepens it instead of widening the
+canvas) or split the diagram, and clear R-fit again. Detail beyond that goes in the
 text around the figure. On a slide's plain lines the hop and its description are joined by
 one space (`EC2 → TGW ENI App RT 기본 → TGW` reads as one path), so end each hop with a
 colon (`"EC2 → TGW ENI:"`) or put the description in parentheses; the same rows then read
@@ -482,8 +490,9 @@ in a document panel and on a slide (the templates do this). An abbreviation you 
 a `rows` note is lost when you switch it to `steps`: spell it out in the step text, or
 use the short form only where a node label already shows it. Leave `place` on auto: a document with steps gets a left pane
 when the drawing is taller than 0.7 × its width or something left of the Cloud leaves
-room above it, else the bottom panel; a slide gets a pane when it fits the 1108px width,
-else ≤ 3 plain lines, never a panel.
+room above it, else the bottom panel; a slide gets a pane when it fits the slide's width
+and height, else ≤ 3 plain lines, never a panel. Either pane is dropped (with a warning)
+when it would push what sits under it more than 40px down.
 
 ```yaml
 # from: gwlb-reference-architecture.layout.yaml

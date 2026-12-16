@@ -8,7 +8,7 @@ Text size in a document: unscaled 12px text stays ≥ 11px in a 760px column onl
 wider, `text_scale` must enlarge it (auto stops after two steps; a fixed value then) — re-check the slide (SKILL.md step 6, "Document R-fit").
 
 Every number and rule needed to draw a diagram, in one place, at the default icon size
-S = 48. Each value comes from `diagram_guide.md` (the section is named after the
+S = 48 and `text_scale` 1 (a scale multiplies the text sizes and the header geometry). Each value comes from `diagram_guide.md` (the section is named after the
 value, in quotes) and was measured in `docs/examples/`; where the examples differ from the
 guide, both are given. Read a guide section only for the reasoning or an edge case.
 `check_layout.py` measures all of the clearances below, so place things roughly and let
@@ -58,8 +58,8 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 
 | What | Document | Slide |
 |---|---|---|
-| Padding, container border ↔ child | 16–24 (examples 16–20) | may shrink to 8 (examples 8–12) |
-| Node centers apart | 100–120 (2–2.5 × S); examples 95–120 inside one container, 150–230 with a subnet border between | same |
+| Padding, container border ↔ child | 16–24 (examples 16–20) | 8 (examples 8–12); an outer box holding only boxes down to 5 on a side when that keeps the slide ≥ 10pt (examples 5–6) |
+| Node centers apart | 100–120 (2–2.5 × S; engine default 100); examples 95–120 inside one container, 150–230 with a subnet border between | from 92 (engine default; examples 92–96); labels and borders between widen it as in a document |
 | Gap between AZ rows (holds the LB, IGW, Users) | ≥ 110 (examples 110–162) | 86 minimum |
 | AZ row height, two-AZ slide | — | 144; 152 with an ASG header in the row; +18 when subnets show a CIDR |
 | Canvas margin around the drawing | ≤ 24 (examples 16) | hug the content (examples 2–16) |
@@ -112,7 +112,7 @@ For a VPC `<rect x=X y=Y width=W height=H>`:
 |---|---|
 | Icon x on the left / right edge | `X − S/2` / `X + W − S/2` (= `X − 24` / `X + W − 24`) |
 | Icon y on the top / bottom edge | `Y − S/2` / `Y + H − S/2` |
-| Edge | the one facing what it connects to (IGW → Internet/Users, VGW → on-premises); IGW and VGW on different edges |
+| Edge | the one facing what it connects to (IGW → Internet/Users, VGW → on-premises); IGW and VGW on different edges, or well apart on one edge so their lines don't cross |
 | Label | "IGW" / "VGW", 14px, at the border x (icon center), baseline `icon.y + S + 18` |
 | Mask | one `fill="#FFFFFF"` rect drawn before the icon and label: `mask_w = max(S, tw + 8)`, `mask_x = cx − mask_w/2`, `mask_y = icon.y`, `mask_h = S + 24 = 72` (document) or `S + 22 = 70` (slide), +16 per extra label line. Examples: 48 × 72 in documents, 48 × 70 on slides |
 | Text width `tw` | ≈ 0.6 × font size per Latin character, 1.0 × per Hangul ("IGW" at 14px ≈ 25 → mask = icon width). `check_layout.py` estimates 0.55 × per Latin character |
@@ -195,8 +195,10 @@ per label line. First root `font-family` is a Korean font installed on this mach
 
 Decide in this order; exactly one place, always outside the AWS Cloud box:
 
-1. **Left legend pane** — the diagram has a step legend and either (document) the drawing
-   without the note is taller than 0.7 × its width, or (slide) pane + drawing fit 1108px.
+1. **Left legend pane** — the diagram has a step legend and (document) the drawing
+   without the note is taller than 0.7 × its width or free room above something left of
+   the Cloud holds the pane, or (slide) pane + drawing fit the slide's width and height;
+   the pane pushes what is under it ≤ 40px. `note.place: auto` applies this test.
 2. **Bottom panel** — every other document note.
 3. **Plain lines below the Cloud** — every other slide note. A slide never gets a panel.
 
@@ -209,8 +211,9 @@ Decide in this order; exactly one place, always outside the AWS Cloud box:
 
 On plain lines a step's hop and description are joined by one space; end each hop with a
 colon (`"NAT → IGW:"`) or put the description in parentheses so the two read apart. Every
-note row takes width (panel) or height (pane): one short hop and a description under ~40
-characters per step, so the same rows pass as a document and as a slide.
+note row takes width (panel) or height (pane): aim for one short hop and a description
+under ~40 characters per step, so the same rows pass as a document and as a slide; what
+a step must say comes first (layout_spec.md → note).
 
 ## Canvas
 
@@ -219,7 +222,7 @@ characters per step, so the same rows pass as a document and as a slide.
 | Document SVG/PNG | as large as the content needs (examples 1020 × 850 to 1514 × 1072; the lane-folded pipeline 1328 × 1501) |
 | Slide with a title | ≤ 1108 × 540 for 12px text ≥ 10pt (every limit here is for 12px, the smallest size; a draft whose smallest text is F px fits F/12 times as much; examples 920–1107 × 470–540) |
 | Slide without a title | ≤ 1108 × 600 |
-| Slide, only when unavoidable | down to 8pt: ≈ 1380 × 675 titled, 1380 × 755 untitled; tell the user |
+| Slide under SKILL.md's "8pt exception" | down to 8pt: ≈ 1380 × 675 titled, 1380 × 755 untitled; tell the user |
 
 ## Draft subset ("Composing the layout SVG")
 
