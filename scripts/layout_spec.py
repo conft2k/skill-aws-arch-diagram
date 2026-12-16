@@ -38,8 +38,8 @@ import find_icon  # noqa: E402  (search, SETS: the icon bundle assets/icons.json
 import layout_const as K  # noqa: E402
 import layout_route  # noqa: E402  (same_side_problems, plan: split_overlays)
 import layout_solve  # noqa: E402  (solve: split_overlays)
-from layout_model import (Assoc, Edge, Expr, Group, LayoutError, Node, NoteSpec, Place, RawSpec, Spec,  # noqa: E402
-                          SpecError, Track, fmt_num)
+from layout_model import (Assoc, Edge, Expr, Group, LayoutError, Node, NoteSpec, Place, RawSpec,  # noqa: E402
+                          RequestFlow, RequestItem, RequestSpec, Spec, SpecError, Track, fmt_num)
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 ATTRS = ("x0", "x1", "cx", "y0", "y1", "cy")
@@ -67,7 +67,8 @@ SUBNET_TYPES = ("public", "private")
 VIA_NONE = "none"
 TGW_ICONS = ("service/AWS-Transit-Gateway",)
 
-TOP_KEYS = ("name", "mode", "title", "S", "font", "text_scale", "cols", "rows", "groups", "nodes", "edges", "note", "raw")
+TOP_KEYS = ("name", "mode", "title", "S", "font", "text_scale", "cols", "rows", "groups", "nodes", "edges", "note", "raw",
+            "request")
 TRACK_KEYS = ("id", "min_gap_before", "min_w", "flow", "align")
 FLOW_ALIGN = ("top", "center", "bottom")   # a flow column in its parent's height
 GROUP_KEYS = ("id", "type", "label", "cidr", "in", "per", "only", "over", "span", "pad", "pad_top", "pad_left",
@@ -78,6 +79,13 @@ EDGE_KEYS = ("e", "label", "verb", "step", "step_at", "steps", "step_each", "lab
              "bend_x", "bend_y", "from_side", "to_side", "from_offset", "to_offset", "points")
 NOTE_KEYS = ("place", "width", "steps", "summary", "rows")
 RAW_KEYS = ("layer", "svg")
+REQUEST_KEYS = ("medium", "items", "flows")
+REQUEST_ITEM_KEYS = ("what", "has")
+REQUEST_FLOW_KEYS = ("what", "path", "steps")
+REQUEST_MEDIA = ("document", "slide", "both")
+REQUEST_REF = r"[A-Za-z0-9_.*-]+"            # an id, or a `*` pattern over ids
+REQUEST_HAS_RE = re.compile(rf"^\s*{REQUEST_REF}(?:\s+(?:<\.\.>|<->|\.\.>|->|--|\.\.)\s+{REQUEST_REF})?\s*$")
+REQUEST_REF_RE = re.compile(rf"^{REQUEST_REF}$")
 PLACE_KEYS = ("x", "y", "anchor")
 SPAN_KEYS = ("cols", "rows")
 # Fields a template item may give per instance ({1: …, 2: …}).
@@ -489,6 +497,7 @@ class _Loader:
         self.edges(d.get("edges"))
         self.associations()
         self.note(d.get("note"))
+        self.request(d.get("request"))
         self.raw(d.get("raw"))
         self.exprs()
         self.same_sides()
@@ -1857,6 +1866,76 @@ class _Loader:
         if self.spec.mode == "slide" and ns.place == "panel":
             self.warn(loc, "place: slides use a pane or plain lines, not a panel")
         self.spec.note = ns
+
+    def request(self, d) -> None:
+        """`request:` → Spec.request. Only its form is checked here: an id it names that the
+        spec does not have is something left out of the drawing, which layout_story reports
+        as a REQUEST problem on the written draft, not a spec error."""
+        if d is None:
+            return
+        loc = "request"
+        if not isinstance(d, dict):
+            self.err(loc, f"expected a mapping {{medium, items, flows}}, got {d!r}")
+            return
+        self.keys(loc, d, REQUEST_KEYS)
+        medium = d.get("medium")
+        if medium is not None and medium not in REQUEST_MEDIA:
+            self.err(loc, f"medium: expected {' | '.join(REQUEST_MEDIA)}, got {medium!r}")
+            medium = None
+        rs = RequestSpec(medium=medium, items=[], flows=[])
+        for key in ("items", "flows"):
+            if d.get(key) is not None and not isinstance(d[key], list):
+                self.err(loc, f"{key}: expected a list of {{what, {'has' if key == 'items' else 'path, steps'}}} "
+                              f"mappings, got {d[key]!r}")
+        for i, it in enumerate(d["items"] if isinstance(d.get("items"), list) else []):
+            iloc = f"{loc}.items[{i}]"
+            what = self.request_what(iloc, it, REQUEST_ITEM_KEYS)
+            if what is None:
+                continue
+            has = it.get("has")
+            has = [has] if isinstance(has, str) else has
+            if not isinstance(has, list) or not has:
+                self.err(iloc, f"has: expected a spec id, a line \"a -- b\" or a list of them, got {it.get('has')!r}")
+                continue
+            bad = [h for h in has if not isinstance(h, str) or not REQUEST_HAS_RE.match(h)]
+            for h in bad:
+                self.err(iloc, f"has: expected a spec id (nat, nat.*) or a line \"a OP b\" with OP one of "
+                               f"{' '.join(OPS)}, got {h!r}")
+            if not bad:
+                rs.items.append(RequestItem(what=what, has=[" ".join(h.split()) for h in has], src=iloc))
+        for i, it in enumerate(d["flows"] if isinstance(d.get("flows"), list) else []):
+            floc = f"{loc}.flows[{i}]"
+            what = self.request_what(floc, it, REQUEST_FLOW_KEYS)
+            if what is None:
+                continue
+            path, steps, ok = it.get("path"), it.get("steps"), True
+            if not isinstance(path, list) or len(path) < 2 or \
+                    not all(isinstance(x, str) and REQUEST_REF_RE.match(x) for x in path):
+                self.err(floc, f"path: expected a list of two or more spec ids the flow passes, in order, got {path!r}")
+                ok = False
+            steps = [steps, steps] if isinstance(steps, int) and not isinstance(steps, bool) else steps
+            if not (isinstance(steps, list) and len(steps) == 2
+                    and all(isinstance(x, int) and not isinstance(x, bool) and x >= 1 for x in steps)
+                    and steps[0] <= steps[1]):
+                self.err(floc, f"steps: expected [first, last] badge numbers of the flow (1 ≤ first ≤ last), "
+                               f"got {it.get('steps')!r}")
+                ok = False
+            if ok:
+                rs.flows.append(RequestFlow(what=what, path=list(path), steps=(steps[0], steps[1]), src=floc))
+        if medium is None and not d.get("items") and not d.get("flows") and "medium" not in d:
+            self.err(loc, "give medium, items or flows (or drop the request)")
+        self.spec.request = rs
+
+    def request_what(self, loc: str, it, known: Sequence[str]) -> Optional[str]:
+        if not isinstance(it, dict):
+            self.err(loc, f"expected a mapping {{{', '.join(known)}}}, got {it!r}")
+            return None
+        self.keys(loc, it, known)
+        what = _text(it.get("what"))
+        if not what:
+            self.err(loc, f"what: required, the request's words for this entry, got {it.get('what')!r}")
+            return None
+        return what
 
     def raw(self, items) -> None:
         if items is None:

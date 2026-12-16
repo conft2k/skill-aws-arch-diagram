@@ -674,6 +674,33 @@ class RawSpec:
 
 
 @dataclass
+class RequestItem:
+    """One thing the reader must find (spec key `request.items`)."""
+    what: str                       # the request's words
+    has: List[str]                  # spec ids, `*` patterns or lines "a -- b" (any operator, either way)
+    src: str                        # "request.items[0]"
+
+
+@dataclass
+class RequestFlow:
+    """One flow of the request (spec key `request.flows`)."""
+    what: str
+    path: List[str]                 # the ids the flow passes, in order
+    steps: Tuple[int, int]          # first and last badge number of the flow
+    src: str                        # "request.flows[0]"
+
+
+@dataclass
+class RequestSpec:
+    """The request list (spec key `request`): what the drawing must show, checked against the
+    spec after the draft is written (layout_story.request_check). It never changes a drawing."""
+    medium: Optional[str]           # document | slide | both; None = not given
+    items: List[RequestItem]
+    flows: List[RequestFlow]
+    src: str = "request"
+
+
+@dataclass
 class Spec:
     name: str                       # output stem (<name>.draft.svg)
     mode: str = "document"          # document | slide
@@ -692,6 +719,7 @@ class Spec:
     text_scale: Union[str, float] = "auto"   # auto | off | fixed font multiplier
     font_factor: float = 1.0                # active multiplier for this render (not YAML state)
     font_steps: Tuple[float, ...] = ()      # automatic passes round each preceding font size
+    request: Optional[RequestSpec] = None   # the request list; None = not given
 
     @property
     def const(self) -> K.Mode:

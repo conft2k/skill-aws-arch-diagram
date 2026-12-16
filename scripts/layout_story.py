@@ -193,6 +193,8 @@ def _has(spec, g: _Graph, target: str) -> Optional[str]:
 def _flow(spec, g: _Graph, f) -> List[str]:
     """What keeps a flow from following its path."""
     fails = [_unknown(spec, p) for p in dict.fromkeys(f.path) if not _ids(spec, p)]
+    if fails:                                    # the path itself is not drawn: its badges have no place yet
+        return fails
     hops: List[Tuple[str, str]] = []
     for a, b in zip(f.path, f.path[1:]):
         if hops and hops[-1] == (b, a):          # straight back over the same line: one hop
@@ -239,7 +241,7 @@ def request_check(spec) -> Tuple[List[str], Optional[str]]:
     problems: List[str] = []
     drawn = 0
     for it in req.items:
-        why = [w for w in (_has(spec, g, t) for t in it.has) if w]
+        why = list(dict.fromkeys(w for t in it.has for w in (_has(spec, g, t) or "").split("; ") if w))
         if why:
             problems.append(f'REQUEST MISSING {it.src} "{M._one_line(it.what)}": ' + "; ".join(why))
         else:
