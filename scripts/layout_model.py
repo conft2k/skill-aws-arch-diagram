@@ -545,6 +545,8 @@ class Track:
     min_w: float = 0.0              # px: band width ≥ this (cols: width, rows: height)
     flow: Optional[float] = None    # pitch (px) of a flow row / flow column, None = grid track
     align: str = "center"           # flow columns: top | center | bottom in the parent's height
+    shared: bool = False            # cols: every node on this column stays on one x (it is never split)
+    alias_of: Optional[str] = None  # a split column (layout_split): the spec column it stands for; index is that column's
 
 
 @dataclass
@@ -728,6 +730,9 @@ class Spec:
     font_factor: float = 1.0                # active multiplier for this render (not YAML state)
     font_steps: Tuple[float, ...] = ()      # automatic passes round each preceding font size
     request: Optional[RequestSpec] = None   # the request list; None = not given
+    # (col a, col b, px): b − a ≥ px on x. Not a spec key: layout.compact_tracks sets it on a
+    # split spec (layout_split) to give a label its room back between two columns
+    col_gaps: Tuple[Tuple[str, str, float], ...] = ()
 
     @property
     def const(self) -> K.Mode:
@@ -738,6 +743,19 @@ class Spec:
             if t.id == tid:
                 return t
         raise KeyError(tid)
+
+    def col_index(self) -> Dict[str, int]:
+        """Column id → its place in the column order. An alias column (Track.alias_of,
+        layout_split) has the place of the column it stands for: everything decided by
+        column order reads an alias as that column."""
+        out: Dict[str, int] = {}
+        for t in self.cols:
+            if t.alias_of is None:
+                out[t.id] = len(out)
+        for t in self.cols:
+            if t.alias_of is not None:
+                out[t.id] = out[t.alias_of]
+        return out
 
     def cloud_id(self) -> Optional[str]:
         return next((g.id for g in self.groups.values() if g.type == "cloud"), None)
@@ -964,6 +982,9 @@ class Geometry:
     nodes: Dict[str, NodeGeom] = field(default_factory=dict)     # Spec.nodes order
     drawing: Box = field(default_factory=lambda: Box(0, 0, 0, 0))   # union of group rects and node footprints
     explain: List[str] = field(default_factory=list)   # --explain lines: which constraint set each gap
+    # "col:<id>" → the constraints that set the column, from the column (or the origin) its
+    # position is counted from (layout_solve.imposed_widths names who set a gap from them)
+    chains: Dict[str, List["Requirement"]] = field(default_factory=dict)
     warnings: List[str] = field(default_factory=list)
     diag_y: int = 0                  # diagonal box pairs the final solve kept apart on y (W5's slide retry)
     diag_pairs: tuple = ()           # open DiagonalPairs: keys, default axis and x/y growth cost
@@ -974,6 +995,7 @@ class Geometry:
     centered: Dict[str, Dict[str, float]] = field(default_factory=dict)
     center_moves: List[Tuple[str, Tuple[str, ...], float]] = field(default_factory=list)  # (axis, boxes, px)
     center_possible: bool = False    # a solve without Decisions.center found something to center
+    col_alias: Dict[str, str] = field(default_factory=dict)   # alias column id → the spec column it stands for (layout_split)
 
     def track(self, tid: str) -> float:
         return self.cols[tid] if tid in self.cols else self.rows[tid]

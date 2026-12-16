@@ -734,7 +734,11 @@ class ShapeMissResolve(unittest.TestCase):
         self.assertEqual((rc, check_status(text)), (0, "Layout OK"), text)
         w = float(root.get("viewBox").split()[2])
         self.assertLessEqual(w, K.DOC_WIDE, rounds)
-        self.assertEqual(w, min(under, key=lambda r: r[2])[0], rounds)
+        # that round, or the same drawing without the room it does not need (shrink_feedback):
+        # no wider, no more misses
+        kept = min(under, key=lambda r: r[2])
+        self.assertLessEqual(w, kept[0], rounds)
+        self.assertIn((w, 0, kept[2]), rounds)
         self.assertNotIn(f"(> {K.DOC_WIDE})", text)
 
 

@@ -1468,7 +1468,10 @@ def box_gap_rules(spec, d: Drawn, geom=None) -> List[Violation]:
         need = K.BOX_BORDER_CLEAR - gap
         value = None
         if geom is not None and hi1 > lo1:               # the second box ends past the first: one can move away
-            centres = sorted((geom.cols if axis == "x" else geom.rows).items(), key=lambda t: t[1])
+            # the spec's own tracks: no spec key sets the distance of a split column
+            # (layout_split) from another row's
+            centres = sorted(((t, c) for t, c in (geom.cols if axis == "x" else geom.rows).items()
+                              if t not in getattr(geom, "col_alias", {})), key=lambda t: t[1])
             for (_, p), (tid, c) in zip(centres, centres[1:]):
                 # consecutive tracks with the first box's far border and the second's near
                 # border between their centres: widening that step moves the boxes apart

@@ -83,14 +83,22 @@ engine lays it out again with every such pair beside each other and keeps whiche
 the larger text (a 924 × 450 slide has half as much room down as across). No empty
 column is needed to keep a route table beside the spoke VPCs or a VPC beside the TGW, on
 a document or a slide, titled or not (slides/nfw, centralized-egress). An item is a name
-or `{id, min_gap_before: px, min_w: px, flow: px, align: top|center|bottom}`.
+or `{id, min_gap_before: px, min_w: px, flow: px, align: top|center|bottom, shared: true}`.
 `min_gap_before` is the least distance from the previous track's center to this one's.
-Use it last: a track's x is shared by every row, so a gap made for one box widens the
-boxes of every other row in that column. Draw without it first and add one only for a
-`try:` line or a defect the PNG shows; remove the ones a later draft no longer needs. Two columns whose nodes share no row may
+Use it last: it widens every box on that column, in every row the column is not split
+for (below). Draw without it first and add one only for a `try:` line or a defect the
+PNG shows; remove the ones a later draft no longer needs. Two columns whose nodes share no row may
 land on the same x (only their order is kept) — a column outside the AZ boxes next to
 one inside them (an endpoint on the gap row beside a cache column): give the later one
-`min_gap_before`. `flow: 160` makes a *flow row*: its nodes give `row:` only and are laid
+`min_gap_before`. A column is one x for every row, so a box on columns that another row
+needs wider apart would be drawn wider than its content. The engine therefore draws the
+spec a second time with such columns *split*: nodes of one column that have no reason to
+line up (not in the same box, not joined by a line, not in boxes drawn alike or in the same
+place of two Regions) each get their own x, in the column's place. It keeps that drawing
+only when it is at least 16px narrower and no worse (the summary then says
+`compact: columns sD, dc split, …`, or `compact: columns … not split, <why>`; `--explain`
+names a split column `sD (Inspection VPC)`).
+`shared: true` on a column keeps all its nodes on one x. `flow: 160` makes a *flow row*: its nodes give `row:` only and are laid
 out in list order at that pitch, centered in their parent (the regional services row).
 On a column, `flow: 110` makes a *flow column*: its nodes give `col:` only and are stacked
 top → bottom in list order, each icon center that pitch below the one above it (or the

@@ -62,7 +62,9 @@ remaining rule violations and delivery guidance appended. Exit status 0 when che
 slide fit and the request list pass, 1 when their problems remain or the spec is invalid;
 rule violations, `story:` and `no line:` are report-only.
 --explain also prints, per track
-(and per flow-column node), the chain of constraints that set its position. --no-check skips the check (and the
+(and per flow-column node), the chain of constraints that set its position, then the boxes
+drawn wider than their own content needs and which columns another row set wider apart
+(imposed_lines). --no-check skips the check (and the
 feedback rounds). The same spec always gives a byte-identical draft.
 
 Needs PyYAML for .yaml specs (`uv run --with pyyaml python3 scripts/layout.py ...` when it
@@ -861,11 +863,27 @@ def where_to_widen(p: Problem, spec: Optional[Spec] = None,
 
 
 def bracket(geom: Geometry, axis: str, v: float) -> Optional[Tuple[str, str, float]]:
-    """The neighbouring tracks (a, b) on an axis with a ≤ v < b, and their distance."""
+    """The neighbouring tracks (a, b) on an axis with a ≤ v < b, and their distance. With
+    split columns (Geometry.col_alias) the next track by x may be another row's that column
+    order puts at or before a: b is then the nearest one past v that comes after a in
+    column order, so the gap asked for never runs against the order; a is the nearest track
+    left of v that has such a b."""
     tr = geom.cols if axis == "x" else geom.rows
     pre = "col" if axis == "x" else "row"
     pos = sorted(((p, t) for t, p in tr.items()), key=lambda it: it[0])
     moved = geom.centered.get(axis, {})
+    if axis == "x" and geom.col_alias:
+        place: Dict[str, int] = {}
+        for t in tr:
+            if t not in geom.col_alias:
+                place[t] = len(place)
+        for pa, ta in reversed([(p, t) for p, t in pos if p <= v]):     # the nearest left of v first
+            at = place[geom.col_alias.get(ta, ta)]
+            for pb, tb in pos:
+                if pb > v and pb - pa > 0.5 and place[geom.col_alias.get(tb, tb)] > at:
+                    a, b = f"{pre}:{ta}", f"{pre}:{tb}"
+                    return a, b, pb - pa - moved.get(b, 0.0) + moved.get(a, 0.0)
+        return None
     for (pa, ta), (pb, tb) in zip(pos, pos[1:]):
         if pa <= v < pb and pb - pa > 0.5:
             a, b = f"{pre}:{ta}", f"{pre}:{tb}"
@@ -1244,8 +1262,16 @@ def spec_fix(spec: Spec, geom: Geometry, p: Problem) -> str:
         br = bracket(geom, w[0], w[1])
         if br:
             a, b, cur = br
-            tips.append(f"{'cols' if w[0] == 'x' else 'rows'}: {{id: {b.split(':', 1)[1]}, "
-                        f"min_gap_before: {M.fmt_num(cur + WIDEN)}}}")
+            split = [t for t in (a.split(":", 1)[1], b.split(":", 1)[1]) if t in geom.col_alias] if w[0] == "x" else []
+            if split:
+                # no spec key sets the distance of a split column from another row's:
+                # shared puts the column back on one x, and the next run names the gap
+                tips.append("; ".join(f"cols: {{id: {geom.col_alias[t]}, shared: true}}" for t in split)
+                            + " (the column is drawn split, each box on it at its own x; shared keeps it on one "
+                              "x, then run again for the gap to widen)")
+            else:
+                tips.append(f"{'cols' if w[0] == 'x' else 'rows'}: {{id: {b.split(':', 1)[1]}, "
+                            f"min_gap_before: {M.fmt_num(cur + WIDEN)}}}")
     if (st or w) and spec.text_scale == "auto" and spec.font_factor != 1 and any(
             "min_gap_before" in t or "flow:" in t for t in tips):
         # the gap is measured at the text scale the engine chose for this drawing; a wider
@@ -1371,7 +1397,7 @@ def _lot_moves(spec: Spec, geom: Geometry, w) -> Tuple[List[_LotMove], str]:
                                 M.fmt_num(now), put))
     # a wider gap before a track between the piece and the text's middle moves every track
     # from it on: the text when the piece is before it, the piece's end when it is after
-    tracks = spec.cols if k == 0 else spec.rows
+    tracks = [t for t in spec.cols if t.alias_of is None] if k == 0 else spec.rows   # min_gap_before is the spec's
     pos = geom.cols if k == 0 else geom.rows
     mid = (lo + hi) / 2
     if owner.kind == "group" and owner.id in geom.groups:
@@ -1566,10 +1592,24 @@ def detour_tip(spec: Spec, geom: Geometry, p: Problem) -> str:
 SIDE_WORDS = {"L": "left", "R": "right", "T": "top", "B": "bottom"}
 
 
+def track_name(spec: Spec, tid: str) -> str:
+    """A column id as the summary names it: an alias column (layout_split) by the spec
+    column it stands for and the boxes whose nodes it carries ("sD (Inspection VPC)"), so
+    the author finds it in the spec."""
+    t = next((t for t in spec.cols if t.id == tid), None)
+    if t is None or t.alias_of is None:
+        return tid
+    boxes = list(dict.fromkeys(n.on or n.parent for n in spec.nodes.values() if n.col == tid))
+    names = [M.group_name(spec, g) for g in boxes if g is not None]
+    return f"{t.alias_of} ({', '.join(names)})" if names else f"{t.alias_of} (outside every box)"
+
+
 def var_name(spec: Spec, v: str) -> str:
     """A solve variable as the summary names it: tracks by their spec id ("row:az2"), a
     node by its label, a box side by the box's title ("Availability Zone 1 bottom")."""
     kind, _, ref = v.partition(":")
+    if kind == "col":
+        return f"col:{track_name(spec, ref)}"
     if kind == "node" and ref in spec.nodes:
         return M.node_name(spec, ref)
     if kind == "group":
@@ -1581,6 +1621,7 @@ def var_name(spec: Spec, v: str) -> str:
     return v
 
 
+ALIAS_TOKEN = re.compile(r"[\w.\-]+~\d+")      # an alias column id (layout_split): never a spec id
 OWNER_TOKEN = re.compile(r"\b(?:node|group|edge):[\w.\-]+(?::[a-z]+)?")
 # quoted text (labels, `spec keys`) is the author's own and stays as written
 QUOTED = re.compile(r"(?<![\w)])'[^']*'|`[^`]*`")
@@ -1601,11 +1642,18 @@ def named_tokens(spec: Spec, text: str) -> str:
             return tok if got == tok else got
         return tok
 
+    alias = {t.id for t in spec.cols if t.alias_of is not None}
+
+    def plain(part):
+        part = OWNER_TOKEN.sub(name, part)
+        return ALIAS_TOKEN.sub(lambda m: track_name(spec, m.group()) if m.group() in alias else m.group(), part) \
+            if alias else part
+
     out, at = [], 0
     for q in QUOTED.finditer(text):
-        out += [OWNER_TOKEN.sub(name, text[at:q.start()]), q.group()]
+        out += [plain(text[at:q.start()]), q.group()]
         at = q.end()
-    out.append(OWNER_TOKEN.sub(name, text[at:]))
+    out.append(plain(text[at:]))
     return "".join(out)
 
 
@@ -1646,6 +1694,43 @@ def named_warning(spec: Spec, w: str) -> str:
                 at = f"{loc} {toks[1]}" if ids == toks[1:2] == toks[2:] else head
                 return f"{at} ({', '.join(dict.fromkeys(names))}){sep}{rest}"
     return f"{head}{sep}{rest}"
+
+
+IMPOSED_MIN = 16     # px: a box drawn this much wider than its content needs is named (--explain)
+
+
+def imposed_lines(b: Build) -> List[str]:
+    """--explain: the boxes drawn wider than their own content needs, and why
+    (layout_solve.imposed_widths): the columns of theirs another row or a feedback widening
+    set wider apart, with what set them, and the columns between their own that hold only
+    other boxes' nodes. Nothing when no box is IMPOSED_MIN px wider."""
+    spec = b.spec
+    with layout_text.font_context(spec.font_factor, spec.font_steps):
+        got = layout_solve.imposed_widths(spec, layout_route.plan(spec), b.geom, b.decisions)
+    wide = {i.gid: i for i in got if i.imposed >= IMPOSED_MIN}
+    out = []
+    for i in wide.values():
+        below = [wide[g] for g in wide if g != i.gid and i.gid in spec.ancestors(g)]
+        told = {(a, c) for j in below for a, c, *_ in j.gaps} | {(t, a, c) for j in below for t, a, c, _ in j.foreign}
+        out.append(f"  {M.group_name(spec, i.gid)}: {M.fmt_num(round(i.drawn))} wide, its content needs "
+                   f"{M.fmt_num(round(i.alone))} ({M.fmt_num(round(i.imposed))} more, "
+                   f"{round(100 * i.imposed / i.drawn)}%)")
+        for a, c, drawn, alone, chain in i.gaps:
+            if (a, c) in told:
+                continue
+            top = max(chain, key=lambda r: r.d, default=None)
+            by = f": {M.fmt_num(round(top.d))} of it {named_tokens(spec, f'{top.why}, {top.owner}')}" if top else ""
+            out.append(f"    col {track_name(spec, a)} → {track_name(spec, c)} is {M.fmt_num(round(drawn))}, its content needs "
+                       f"{M.fmt_num(round(alone))}{by}")
+        for t, a, c, px in i.foreign:
+            if (t, a, c) not in told:
+                out.append(f"    col {track_name(spec, t)} lies between its columns {track_name(spec, a)} and "
+                           f"{track_name(spec, c)} ({M.fmt_num(round(px))} apart) and holds "
+                           f"none of its nodes")
+    if out:
+        out.insert(0, "wider than its content (a column is one x for every row; give a box its own columns, or "
+                      "move what sits between them, to narrow it):")
+    return out
 
 
 def summary(spec: Spec, b: Build, out_path: Path, svg: Optional[bytes] = None,
@@ -2922,8 +3007,256 @@ def select_drawing(default, source: str, scratch: Path, rule_guard: RuleGuard, o
 
 def draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
     """The drawing main() writes for `spec`: the default build with its feedback rounds, a
-    guarded repair when the check still has problems, then rule-checked selection.
+    guarded repair when the check still has problems, then rule-checked selection
+    (draw_selected); the same again with its columns split when that is narrower and no
+    worse (compact_tracks); the room of its feedback rounds it does not need taken back
+    (shrink_feedback); then center-in-box.
     Returns (result, selection lines, rule guard); result as render_readable's."""
+    result, selection, rule_guard = draw_selected(spec, source, scratch, no_check)
+    if not no_check:
+        result, selection, rule_guard = compact_tracks(spec, (result, selection, rule_guard), source, scratch)
+        result, line = shrink_feedback(result, source, scratch, rule_guard)
+        if line:
+            selection.append(line)
+    result, line = center_in_box(result, source, scratch, rule_guard, no_check)
+    if line:
+        selection.append(line)
+    return result, selection, rule_guard
+
+
+SHRINK_BUILDS = 24     # redraws shrink_feedback may spend on one drawing
+
+
+def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
+    """The chosen drawing again without the room its feedback rounds added and it turned out
+    not to need: a round widens a gap for a problem, a later round or the selection may fix
+    the same problem another way (or the widening may never have got the line its shape),
+    and the gap stays wide. Each requirement in `used` is left out in turn, then each one
+    left is narrowed in WIDEN steps (bisection), with the same skips, note place and
+    decisions. A redraw replaces the drawing only when its canvas is smaller on one side and
+    no larger on the other, its text no smaller (sizes above the target count as the
+    target), and it has no more check problems, rule violations, refused or missed shapes
+    or labels on their line, no worse complete verdict and no new tier-0 violation identity.
+
+    Runs only for a drawing whose text is under its target or that is too small on its
+    slide: there a smaller canvas is larger text; elsewhere the redraws would buy only
+    area. At most SHRINK_BUILDS redraws, in the order of `used`: deterministic.
+    Returns (result, a line for the selection report or None)."""
+    b, data, fixed, probs, rnd, used, skipped = result
+    used = list(used)
+    if not used:
+        return result, None
+    (actual, _, target, _) = drawn_text(b.spec, data)[0]
+    if not (actual < target - 1e-9 or slide_problem(b.spec, data)):
+        return result, None
+    place = b.nb.place if b.nb.place != "none" else None
+    budget = SHRINK_BUILDS
+    start = (b.geom.canvas_w, b.geom.canvas_h)
+
+    def hard(vs):
+        return {(v.rule, v.code, frozenset(v.owners)) for v in vs if v.tier == 0}
+
+    def attempt(reqs):
+        """The result drawn from `reqs` when it may replace the current one, else None."""
+        nonlocal budget
+        budget -= 1
+        cur, cur_data, _, cur_probs, *_ = result
+        try:
+            with layout_text.font_context(cur.spec.font_factor, cur.spec.font_steps):
+                cb = build(cur.spec, reqs, dict(skipped), place, source, avoid_headers=cur.avoid_headers,
+                           decisions=cur.decisions)
+        except M.LayoutError:
+            return None
+        w0, h0, w1, h1 = cur.geom.canvas_w, cur.geom.canvas_h, cb.geom.canvas_w, cb.geom.canvas_h
+        if w1 > w0 + 1e-9 or h1 > h0 + 1e-9 or (w1 > w0 - 1 and h1 > h0 - 1):
+            return None
+        if shape_misses(cb) > shape_misses(cur) or sum(REFUSED in w for w in cb.warnings) > sum(
+                REFUSED in w for w in cur.warnings) or len(labels_on_line(cb)) > len(labels_on_line(cur)):
+            return None
+        with layout_text.font_context(cur.spec.font_factor, cur.spec.font_steps):
+            cd, cfixed = fixed_build(cb, scratch, rule_guard)
+            cprobs = rule_guard.problems(cd)
+            if problem_count(cprobs) > problem_count(cur_probs):
+                return None
+            new_size, old_size = drawn_text(cb.spec, cd)[0][0], drawn_text(cur.spec, cur_data)[0][0]
+            if min(new_size, target) < min(old_size, target) - 1e-9:
+                return None
+            before = rule_guard.verdict(cur, cur_data, cur_probs, enabled=False)
+            after = rule_guard.verdict(cb, cd, cprobs, enabled=False)
+            old = rule_guard.check(cur.spec, cur.geom, cur_data)
+            new = rule_guard.check(cb.spec, cb.geom, cd)
+        if before is None or after is None or old is None or new is None:
+            return None
+        if after > before or len(new) > len(old) or hard(new) - hard(old):
+            return None
+        return (cb, cd, cfixed, cprobs, rnd, list(reqs), skipped)
+
+    dropped = narrowed = 0
+    i = 0
+    while i < len(used) and budget > 0:
+        trial = attempt(used[:i] + used[i + 1:])
+        if trial is None:
+            i += 1
+        else:
+            result, used, dropped = trial, used[:i] + used[i + 1:], dropped + 1
+    for i in range(len(used)):
+        lo, hi = 0, math.ceil(used[i].d / WIDEN)       # WIDEN steps: lo fails (or is 0), hi holds
+        shrunk = False
+        while hi - lo > 1 and budget > 0:
+            mid = (lo + hi) // 2
+            reqs = used[:i] + [dataclasses.replace(used[i], d=float(mid * WIDEN))] + used[i + 1:]
+            trial = attempt(reqs)
+            if trial is None:
+                lo = mid
+            else:
+                result, used, hi, shrunk = trial, reqs, mid, True
+        narrowed += shrunk
+    if not (dropped or narrowed):
+        return result, None
+    g = result[0].geom
+    parts = ([f"{dropped} dropped"] if dropped else []) + ([f"{narrowed} narrowed"] if narrowed else [])
+    return result, (f"feedback: room added for check problems taken back where the drawing holds without it "
+                    f"({', '.join(parts)}; {M.fmt_num(start[0])}×{M.fmt_num(start[1])} → "
+                    f"{M.fmt_num(g.canvas_w)}×{M.fmt_num(g.canvas_h)})")
+
+
+ON_LINE = "sits on its line over a background"     # layout_route's warning: a label with no room beside its line
+COMPACT_MIN = 16       # px narrower a column-split drawing must be to replace the one it came from
+COMPACT_LIFTS = 3      # redraws spent narrowing the room given back to a label the split pushed onto its line
+
+
+def labels_on_line(b: Build) -> List[str]:
+    """The lines whose label the router put on the line itself for want of room beside it."""
+    return sorted(w.split(": label ", 1)[0] for w in b.warnings if ON_LINE in w)
+
+
+def _label_columns(spec: Spec, where: str) -> Optional[Tuple[str, str]]:
+    """The two columns a line (as a route warning names it: "edges[3] a -> b") runs between,
+    in column order; None when its ends are not two nodes on different columns."""
+    place = spec.col_index()
+    for e in spec.edges:
+        if layout_route._where(e) != where:
+            continue
+        a, b = spec.nodes.get(e.a), spec.nodes.get(e.b)
+        if a is None or b is None or a.xy is not None or b.xy is not None or not a.col or not b.col \
+                or a.col2 or b.col2 or place[a.col] == place[b.col]:
+            return None
+        return (a.col, b.col) if place[a.col] < place[b.col] else (b.col, a.col)
+    return None
+
+
+def compact_tracks(spec: Spec, chosen, source: str, scratch: Path):
+    """The chosen drawing of `spec` (draw_selected's triple), or the same spec drawn with
+    its columns split (layout_split) when that is no worse and at least COMPACT_MIN px
+    narrower: a column is one x for every row, so a box on columns another row needs wider
+    apart is drawn wider than its content; split, each such box gets its own x there.
+
+    The split spec goes through the whole of draw_selected again (its own feedback rounds
+    and selection). It replaces the chosen drawing only when its canvas is narrower and no
+    taller, its text no smaller (sizes above the target count as the target), it has no more
+    check problems, no worse complete verdict,
+    no new tier-0 violation identity, no more refused or missed line shapes and no more
+    labels pushed onto their line (labels_on_line; neither the check nor the rules see
+    those). When all that fails is a label the narrower gap pushed onto its line, the two
+    columns that line runs between get their unsplit distance back (Spec.col_gaps), and up
+    to COMPACT_LIFTS further redraws look for a smaller distance that still clears it.
+    A spec with nothing to split, or one a single x solve shows no narrower split, costs
+    one x solve. Returns draw_selected's triple, a `compact:` line added to the selection."""
+    import layout_split
+    result, selection, rule_guard = chosen
+    split, aliases = layout_split.split_tracks(spec)
+    if not aliases:
+        return chosen
+    b, data, _, probs, *_ = result
+    try:
+        with layout_text.font_context(spec.font_factor, spec.font_steps):
+            reqs = layout_route.plan(spec)
+            wide = max(layout_solve._solve_x(layout_solve._Model(spec), reqs)[0].values())
+            narrow = max(layout_solve._solve_x(layout_solve._Model(split), layout_route.plan(split))[0].values())
+    except M.LayoutError:
+        return chosen
+    if narrow > wide - COMPACT_MIN:
+        return chosen
+    cols = ", ".join(dict.fromkeys(aliases.values()))
+
+    def judge(cand):
+        """None when the candidate may replace the chosen drawing, else why not."""
+        (cb, cd, _, cp, *_), _, guard = cand
+        if cb.geom.canvas_w > b.geom.canvas_w - COMPACT_MIN:
+            return "it is not narrower"
+        if cb.geom.canvas_h > b.geom.canvas_h + 1e-9:
+            return "it is taller"
+        # text above the target is not a gain (auto scale only grows it to make up for the
+        # shrink of a canvas wider than the column): compare what counts, up to the target
+        (new_size, _, target, _), (old_size, *_) = drawn_text(cb.spec, cd)[0], drawn_text(b.spec, data)[0]
+        if min(new_size, target) < min(old_size, target) - 1e-9:
+            return "its text is smaller"
+        if problem_count(cp) > problem_count(probs):
+            return "it has more check problems"
+        if shape_misses(cb) > shape_misses(b) or sum(REFUSED in w for w in cb.warnings) > sum(
+                REFUSED in w for w in b.warnings):
+            return "more lines miss their shape"
+        if len(labels_on_line(cb)) > len(labels_on_line(b)):
+            return "a label lands on its line"
+        before = rule_guard.verdict(b, data, probs, enabled=False)
+        after = guard.verdict(cb, cd, cp, enabled=False)
+        old, new = rule_guard.check(b.spec, b.geom, data), guard.check(cb.spec, cb.geom, cd)
+        if before is None or after is None or old is None or new is None:
+            return "the rule checker did not run"
+        if after > before:
+            return f"it scores worse ({tuple(before)} → {tuple(after)})"
+        if tier0_identities(new) - tier0_identities(old):
+            return "it adds a tier-0 violation"
+        return None
+
+    def draw(sp):
+        try:
+            return draw_selected(sp, source, scratch, False)
+        except M.LayoutError:
+            return None
+
+    cand = draw(split)
+    why = "the split spec does not solve" if cand is None else judge(cand)
+    if why == "a label lands on its line":
+        # give the columns under each such label their unsplit distance back, then narrow it
+        cb = cand[0][0]
+        lifts = {}
+        for where in set(labels_on_line(cb)) - set(labels_on_line(b)):
+            pair = _label_columns(cb.spec, where)
+            if pair is None:
+                lifts = {}
+                break
+            a, c = pair
+            full = b.geom.cols[aliases.get(c, c)] - b.geom.cols[aliases.get(a, a)]
+            lifts[pair] = (cb.geom.cols[c] - cb.geom.cols[a], full)
+        if lifts and all(full > now for now, full in lifts.values()):
+            def lifted(share):
+                gaps = tuple((a, c, math.ceil(now + share * (full - now))) for (a, c), (now, full) in sorted(lifts.items()))
+                return draw(dataclasses.replace(split, col_gaps=gaps))
+            best = lifted(1.0)
+            if best is not None and judge(best) is None:
+                lo, hi = 0.0, 1.0
+                for _ in range(COMPACT_LIFTS):
+                    mid = (lo + hi) / 2
+                    trial = lifted(mid)
+                    if trial is not None and judge(trial) is None:
+                        best, hi = trial, mid
+                    else:
+                        lo = mid
+                cand, why = best, None
+    if why:
+        return result, selection + [f"compact: columns {cols} not split, {why}"], rule_guard
+    cres, csel, cguard = cand
+    line = (f"compact: columns {cols} split, each box on them at its own x "
+            f"({M.fmt_num(b.geom.canvas_w)} → {M.fmt_num(cres[0].geom.canvas_w)} wide; `shared: true` on a column "
+            f"keeps it on one x)")
+    return cres, csel + [line], cguard
+
+
+def draw_selected(spec: Spec, source: str, scratch: Path, no_check: bool = False):
+    """The default build of `spec` with its feedback rounds, a guarded repair when the check
+    still has problems, then rule-checked selection. Returns (result, selection lines, rule
+    guard); result as render_readable's."""
     rule_guard = RuleGuard()
     default_guard = RuleGuard(protect=False, build_cache={}, ignore_codes=PRE_SELECTION_IGNORED)
     rule_guard.build_cache = default_guard.build_cache
@@ -2968,9 +3301,6 @@ def draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
     else:
         rule_guard.selection = True
         result, selection = select_drawing(result, source, scratch, rule_guard, spec)
-    result, line = center_in_box(result, source, scratch, rule_guard, no_check)
-    if line:
-        selection.append(line)
     return result, selection, rule_guard
 
 
@@ -3108,6 +3438,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("explain:")
         for line in b.geom.explain:
             print(f"  {named_tokens(spec, line)}")
+        for line in imposed_lines(b):
+            print(line)
     if a.no_check:
         print("check skipped (--no-check)")
         return 0
