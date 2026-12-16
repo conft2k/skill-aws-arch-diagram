@@ -38,19 +38,24 @@ draft. The engine does not count them; you do.
 - **What counts.** A re-run whose spec change only tunes size or width: a `text_scale`
   value, shorter labels, rearranged tracks, pads or gaps. A re-run that adds a missing
   item or applies `try:` lines for other problems does not count; when one edit does
-  both, count it.
+  both, count it. A run whose spec fails to load does not count. Moving boxes (accounts,
+  AZs, the note) is the one layout change below, not a tuning run, whenever you make it.
 - **Widest columns first.** Before the first tuning run, run `--explain` once and read
   which columns set the width. A larger `text_scale` makes the text bigger and the
   canvas wider, so it helps only while the text grows faster. When a larger value gave
   smaller effective text, stop scaling: the width is set by the layout, not the text.
 - **When it ends early.** At once, with no tuning run, when the `next:` line says the
-  text is under the floor (N4 in the table below).
+  text is under the floor (N4 in the table below). Go straight to the layout change in
+  the next item.
 - **What comes next.** Change the diagram itself, in the medium the user asked for.
   First change the layout, once: move the boxes that set the width (from `--explain`)
   so the picture is narrower and taller. For example, stack accounts as rows rather
-  than side by side, or put a box under the one it hangs from. This run is outside the
-  budget, and it is where the one-page goal is usually won: a hybrid DNS request with
-  three accounts that missed by tuning came to 1542px and 10.1px this way. If it still
+  than side by side, or put a box under the one it hangs from. A left legend pane adds
+  its width to a document: put the note under the drawing (`note: {place: panel}`).
+  This run is outside the budget, and it is where the one-page goal is usually won: a
+  hybrid DNS request with three accounts, twelve steps and the note as a left pane came
+  to 1542px and 10.1px with the note in the bottom panel; another drawing of the same
+  request that kept the pane stayed at 1596px and 7.5px. If it still
   misses but the text is at or above the floor and the page draws more than one flow,
   stop there and deliver it under "The document floor exception" below. Split only
   if the text is under the floor, or the drawing has one flow. Split by Region, or by flow when the flows use different parts
