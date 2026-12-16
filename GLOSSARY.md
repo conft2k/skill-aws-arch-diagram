@@ -54,6 +54,16 @@ _Avoid_: binding
 **Hub**:
 The node that a route table's associated lines meet, such as a Transit Gateway or firewall endpoint. The loader finds it or `via:` names it; `references/layout_spec.md` (nodes → `for:`) gives when a table has none.
 
+**Request list**:
+What the reader must find in a diagram, written from the request before any spec: components, boundaries, connections, flows with their steps, the design intent and the medium. A drawing that misses an item of it is not delivered, whatever the engine says.
+_Avoid_: requirements, checklist
+
+**`request:`**:
+The optional spec key that declares the request list (items, flows, medium), so the engine compares the drawing with it. Its findings are `REQUEST` problems: missing, flow and medium. Changed only when the user changes the request.
+
+**`next:` line**:
+The one line `layout.py` prints before its last line: the action to take now, chosen in the order content, story, looks. Its IDs (N1–N11) are explained in `references/text_fit.md`.
+
 **Note**:
 The text block beside or under a diagram: numbered steps that match the badges on the lines, or unnumbered summary rows.
 _Avoid_: caption, footer

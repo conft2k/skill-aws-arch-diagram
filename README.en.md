@@ -161,7 +161,11 @@ The diagram labels are in Korean.
 ## Layout
 
 ```
-SKILL.md                     the skill: workflow, rules, what not to do
+SKILL.md                     the skill: what a diagram is for and when it is done, workflow, what never to do
+references/starting_points.md  picking a template or example spec
+references/text_fit.md       text size (R-fit), the tuning budget, what each next: line asks
+references/draft_path.md     the draft path (changing a diagram, what the engine cannot draw)
+references/output.md         export formats, output rules, files, updating the icon set
 references/diagram_guide.md  AWS visual grammar, group colors, VPC resource table,
                              draft subset and skeleton, layout, text-size and font rules
 references/layout_spec.md    the layout spec (`*.layout.yaml`) format
@@ -283,9 +287,9 @@ python3 scripts/fetch_icons.py --force
 ```
 
 Services dropped from the new package disappear from the bundle. After rebuilding,
-update the package date and set counts in `SKILL.md`, and re-check the
+update the package date and set counts in `references/output.md`, and re-check the
 group colors in `references/diagram_guide.md` (see the "Updating the icon set" section
-of `SKILL.md`).
+of `references/output.md`).
 
 ## License
 

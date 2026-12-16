@@ -151,7 +151,11 @@ python3 ~/.claude/skills/skill-aws-arch-diagram/scripts/fetch_icons.py
 ## 구성
 
 ```
-SKILL.md                     skill 본문: 작업 순서, 규칙, 하지 말 것
+SKILL.md                     skill 본문: 그림의 목적과 완료 기준, 작업 순서, 하지 말 것
+references/starting_points.md  템플릿과 예시 spec 고르기
+references/text_fit.md       글자 크기(R-fit), 조정 예산, next: 줄의 뜻
+references/draft_path.md     draft 경로(기존 그림 고치기, 엔진이 못 그리는 그림)
+references/output.md         export 형식, 출력 규칙, 파일 목록, 아이콘 세트 갱신
 references/diagram_guide.md  AWS 시각 문법, 그룹 색, VPC 리소스 표, 초안 문법과 골격,
                              레이아웃·글자 크기·글꼴 규칙
 references/layout_spec.md    레이아웃 spec(`*.layout.yaml`) 형식
@@ -261,8 +265,8 @@ python3 scripts/fetch_icons.py --force
 ```
 
 새 패키지에서 빠진 서비스는 번들에서도 빠집니다. 다시 만든 뒤에는
-`SKILL.md`의 패키지 날짜와 세트별 개수를 고치고, `references/diagram_guide.md`의 그룹 색을
-다시 확인하세요(`SKILL.md`의 "Updating the icon set" 참고).
+`references/output.md`의 패키지 날짜와 세트별 개수를 고치고, `references/diagram_guide.md`의 그룹 색을
+다시 확인하세요(`references/output.md`의 "Updating the icon set" 참고).
 
 ## 라이선스
 
