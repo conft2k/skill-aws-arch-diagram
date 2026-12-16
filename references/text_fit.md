@@ -18,7 +18,7 @@ pass as a slide and fail as a document. Fix a document in this order: drop a col
 request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
 then set a fixed `text_scale` (about 1.2–1.5; the value `auto` reports): text grows faster than the canvas, since icons
 keep their size. `text_scale` is one key for both modes, so when a slide is wanted too, check it again with
-`--mode slide` (and `--no-title`); the `multi-account-egress` template (`text_scale: auto`) passes both
+`--mode slide` (and `--no-title`); the `multi-account-egress` template (`text_scale: 1.6`) passes both
 this way. When no scale passes both, keep two specs — the document one with `text_scale`
 and a slide one (`docs/examples/specs/slides/` style) — and tell the user; `dx-vpn-tgw`
 ships that way. Never drop a subnet box (or any container the request names) to win
