@@ -510,7 +510,9 @@ a short hop and a description under ~40 characters per row. What a step must say
 first (guide, "Step legend": the route with its CIDRs, what happens at the hop, the
 return path where it matters): when that runs longer in a document, keep it, let the
 steps take the left pane (`place: pane` — a long row deepens it instead of widening the
-canvas) or split the diagram, and clear R-fit again. Detail beyond that goes in the
+panel) when the pane sits in room the drawing leaves free or the canvas with it stays
+within 1200px (a pane that moves the Cloud right widens the canvas by its own width),
+or split the diagram, and clear R-fit again. Detail beyond that goes in the
 text around the figure. On a slide's plain lines the hop and its description are joined by
 one space (`EC2 → TGW ENI App RT 기본 → TGW` reads as one path), so end each hop with a
 colon (`"EC2 → TGW ENI:"`) or put the description in parentheses; the same rows then read
