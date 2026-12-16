@@ -486,6 +486,54 @@ class PaneTest(legacy_type.TestCase):
         self.assertTrue(any("push" in w for w in nb.warnings))
 
 
+class DocumentPaneWidthTest(unittest.TestCase):
+    """The width test of a document's pane, at today's sizes (10px note text)."""
+
+    WIDEN = K.PANE_X + K.PANE_W + K.PANE_GAP - 16              # how far a 300px pane moves the Cloud
+
+    @staticmethod
+    def place(canvas_with_pane, h=1100, factor=1.0, raw=(), mode="document"):
+        """The auto place for a Cloud-only drawing whose canvas with a 300px pane is that wide."""
+        w = canvas_with_pane - 32 - DocumentPaneWidthTest.WIDEN
+        box = M.Box(16, 16, 16 + w, 16 + h)
+        spec = M.Spec("t", mode=mode, groups={"cloud": M.Group("cloud", "cloud", "AWS Cloud")}, nodes={},
+                      note=M.NoteSpec(steps=[("A → B:", "what happens")] * 3),
+                      raw=[M.RawSpec("above", svg) for svg in raw])
+        spec.font_factor = factor
+        geom = M.Geometry(mode, K.S_DEFAULT, w + 32, h + 32, {}, {},
+                          groups={"cloud": M.GroupGeom("cloud", box)}, nodes={}, drawing=box)
+        with font_context(factor):
+            return N.block(spec, geom).place
+
+    def test_the_width_follows_the_smallest_text_the_drawing_holds_raw_text_included(self):
+        """text_scale 1.2: the note is 12px (pane up to 1440px), a raw font-size 9 text is 11px:
+        a 1356px pane would show it at 9.73px, the panel at 11px."""
+        raw = '<text x="20" y="20" font-size="9">note</text>'
+        self.assertEqual(self.place(1356, factor=1.2), "pane")
+        self.assertEqual(self.place(1356, factor=1.2, raw=[raw]), "panel")
+        self.assertEqual(self.place(1320, factor=1.2, raw=[raw]), "pane")      # 11px × 1200 / 10
+        self.assertEqual(self.place(1321, factor=1.2, raw=[raw]), "panel")
+        inherited = '<g font-size="9"><text x="20" y="20">note</text></g>'
+        self.assertEqual(self.place(1356, factor=1.2, raw=[inherited]), "panel")
+        blank = '<text x="20" y="20" font-size="9"> </text><text font-size="9" display="none">x</text>'
+        self.assertEqual(self.place(1356, factor=1.2, raw=[blank]), "pane")   # nothing drawn at 9
+
+    def test_the_widened_pane_meets_the_width_test_too(self):
+        """300 pushes what sits under it too far, 320 does not, but takes the canvas from 1190
+        to 1210: the panel."""
+        push = lambda spec, geom, cloud, tw: 100.0 if tw < K.PANE_W_WIDE else 0.0   # noqa: E731
+        with mock.patch.object(N, "pane_push", push):
+            self.assertEqual(self.place(1190), "panel")
+            self.assertEqual(self.place(1180), "pane")         # 320 wide: 1200, still in the column
+        self.assertEqual(self.place(1190), "pane")             # no push: the 300px pane stands
+
+    def test_a_canvas_within_the_column_costs_nothing_whatever_the_text_size(self):
+        """text_scale 0.9: 9px text is 9px in either place while the canvas is ≤ 1200."""
+        self.assertEqual(self.place(1106, factor=0.9), "pane")
+        self.assertEqual(self.place(1200, factor=0.9), "pane")
+        self.assertEqual(self.place(1201, factor=0.9), "panel")
+
+
 class WrapTest(legacy_type.TestCase):
     def test_wrap(self):
         self.assertEqual(N.wrap("aa bb cc", M.text_width("aa bb", 12)), ["aa bb", "cc"])
