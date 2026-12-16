@@ -39,8 +39,8 @@ nodes:
   - {id: sd_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: ["↔ production: send-via, dual-hop", "→ Internet: send-to"], in: ru, at: [sD, uS]}
   - {id: sp_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: ["↔ development: send-via, dual-hop", "→ Internet: send-to"], in: re, at: [sP, eS]}
   - {id: sd_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: ["↔ production: send-via, dual-hop", "→ Internet: send-to"], in: re, at: [sD, eS]}
-  - {id: nfg_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection, sub: "network function group, both Regions", in: ru, at: [cC, uS]}
-  - {id: nfg_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection, sub: "network function group, both Regions", in: re, at: [cC, eS]}
+  - {id: nfg_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection NFG, sub: "network function group, both Regions", in: ru, at: [cC, uS]}
+  - {id: nfg_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection NFG, sub: "network function group, both Regions", in: re, at: [cC, eS]}
   - {id: ed_u, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, in: ru, at: [cC, u1]}
   - {id: ed_e, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, in: re, at: [cC, e1]}
   - {id: eni_u, icon: resource/Amazon-VPC_Elastic-Network-Interface, label: Cloud WAN ENI, in: iu, at: [cC, u0]}
@@ -56,6 +56,11 @@ nodes:
 
 edges:
   - {e: "pu -> ed_u", verb: production, step: 1}
+  # the segment policy: dashed, no heads, no badge (not a packet path)
+  - {e: "sp_u .. nfg_u", verb: send-via · send-to}
+  - {e: "sd_u .. nfg_u", verb: send-via · send-to}
+  - {e: "sp_e .. nfg_e", verb: send-via · send-to}
+  - {e: "sd_e .. nfg_e", verb: send-via · send-to}
   - {e: "ed_u -- nfg_u"}
   - {e: "nfg_u -- eni_u", verb: Inspection VPC attachment}
   - {e: "eni_u <-> fw_u", verb: VPC route, step: 2}

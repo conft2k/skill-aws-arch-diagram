@@ -1275,7 +1275,7 @@ examples:
   - path: ../../docs/examples/specs/cloudwan-service-insertion.layout.yaml
     rules: [R-flow, R-label, R-fit]
     good: [R-label]
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}, R-flow: {slide: edge:9, slide-no-title: edge:9}}   # a document example: Layout OK at 10.0px in the 1200px column; as a slide 5.1pt, and the Core network's border meets the eu Development VPC's where the 5 line ends (F4)
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}, R-flow: {slide: edge:13, slide-no-title: edge:13}}   # a document example: Layout OK at 10.0px in the 1200px column; as a slide 5.1pt, and the Core network's border meets the eu Development VPC's where the 5 line ends (F4)
     what: "Cloud WAN service insertion on one page: two flows in one picture (1–5 inter-Region send-via dual-hop, 6–10 send-to egress), a line per flow where they part (ENI ⇄ firewall 4 and ENI → firewall 7; edge → VPC 5 and VPC → edge 6, side by side with from_offset / to_offset), a note with a summary and a heading per flow; Regions as rows, segments and the NFG as nodes, each Inspection VPC attached through a Cloud WAN ENI"
   - path: ../../docs/examples/specs/example.layout.yaml
     rules: [R-flow, R-label]
