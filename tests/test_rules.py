@@ -685,6 +685,34 @@ class BorderRules(unittest.TestCase):
             group("cloud", 0, 0, 600, 500), group("region", 30, 50, 250, 300), node("n", 100, 100))))
         self.assertEqual(good, [])
 
+    def test_b5_borders_of_two_boxes_side_by_side(self):
+        """Two boxes, neither inside the other, whose borders touch or run closer than
+        BOX_BORDER_CLEAR along a stretch: an overlay beside a VPC (the Cloud WAN example),
+        an overlay crossing a box with a border along that box's border."""
+        sp = spec(nodes=["n"], groups=[("cloud", "cloud"), ("vpc", "vpc"), ("core", "cloudwan")])
+        sp.groups["vpc"].parent = "cloud"
+        sp.groups["core"].over = ["n"]
+        clear = K.BOX_BORDER_CLEAR
+
+        def b5(*boxes):
+            d = rules.Drawn.parse(svg(group("cloud", 0, 0, 900, 600), *boxes, node("n", 500, 200)))
+            return codes(rules.box_gap_rules(sp, d), "B5")
+        vpc = group("vpc", 100, 100, 200, 150)                         # x 100–300, y 100–250
+        touching = b5(vpc, group("core", 300, 50, 400, 400))           # the overlay's left border on the VPC's right
+        self.assertEqual([v.owners for v in touching], [("group:vpc", "group:core")])
+        self.assertIn("left / right border lies on", touching[0].message)
+        self.assertIn("`min_gap_before`", touching[0].hint[0])
+        self.assertIn("smaller `pad` on", touching[0].hint[0])
+        self.assertEqual(len(b5(vpc, group("core", 300 + clear - 1, 50, 400, 400))), 1)
+        self.assertEqual(b5(vpc, group("core", 300 + clear, 50, 400, 400)), [])     # at the clearance: passes
+        below = b5(vpc, group("core", 150, 252, 400, 300))             # top border 2px under the VPC's bottom
+        self.assertIn("top / bottom border runs 2px from", below[0].message)
+        crossing = b5(vpc, group("core", 200, 100, 400, 400))          # crosses the VPC, its top along the VPC's top
+        self.assertEqual(len(crossing), 1)
+        self.assertEqual(b5(vpc, group("core", 200, 150, 400, 400)), [])            # crosses it clearly
+        self.assertEqual(b5(vpc, group("core", 108, 108, 100, 100)), [])            # inside it: the pad, not judged
+        self.assertEqual(b5(vpc, group("core", 300, 250, 400, 300)), [])            # corner to corner: no shared stretch
+
     def test_b4_wrong_sibling_containment_and_partial_intersection(self):
         sp = spec(nodes=["n"], groups=[("cloud", "cloud"), ("a", "account"), ("b", "account")])
         sp.groups["a"].parent = sp.groups["b"].parent = "cloud"

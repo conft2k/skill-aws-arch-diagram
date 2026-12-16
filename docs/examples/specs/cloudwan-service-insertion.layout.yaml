@@ -15,7 +15,7 @@ request:
   flows:
     - {what: "1: us Production EC2 → eu Development EC2 (send-via, dual-hop)", path: [ec_pu, pu, ed_u, nfg_u, eni_u, fw_u, eni_u, nfg_u, ed_u, ed_e, nfg_e, eni_e, fw_e, eni_e, nfg_e, ed_e, de, ec_de], steps: [1, 5]}
     - {what: "2: eu Development EC2 → Internet (send-to)", path: [ec_de, de, ed_e, nfg_e, eni_e, fw_e, nat_e, igw_e, inet_e], steps: [6, 10]}
-cols: [pc, sP, {id: cC, min_gap_before: 80}, sD, {id: dc, min_gap_before: 170}, xc]   # 170: the segment sub-captions widen the Core network box; the gap keeps its right border clear of the Development VPCs
+cols: [pc, sP, {id: cC, min_gap_before: 80}, sD, dc, xc]
 rows: [rI1, u0, uS, u1, e1, eS, e2, rI2]
 
 groups:

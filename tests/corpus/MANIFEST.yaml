@@ -1199,7 +1199,8 @@ cases:
   # rules.py 미검출: overlay title collisions are reported only by check_layout.
   - path: qa/t4-overlay-headers.layout.yaml
     rules: [R-border]
-    what: "2 EC2 nodes share ASG/target-group/SG overlays whose titles overlap; rules.py 미검출"
+    bad: {R-border: {document: "group:asg", slide: "group:asg", slide-no-title: "group:asg"}}   # B5: the ASG's borders lie on the target group's and the security group's (overlays over the same members are not nested with a gap)
+    what: "2 EC2 nodes share ASG/target-group/SG overlays whose titles overlap; R-border B5 reports the borders that lie on each other"
   # T2 repro-alb-trunk-header의 slide는 797f782에서도 관통합니다.
   # `LINE IN HEADER`와 `R-border B2`가 나오고 exit 1입니다.
   - path: qa/t2-alb-trunk-header.layout.yaml
@@ -1273,9 +1274,9 @@ examples:
     good: [R-flow, R-rt, R-label]   # golden: Spoke RT between the spoke attachments, Firewall RT between the Security VPC ones
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
   - path: ../../docs/examples/specs/cloudwan-service-insertion.layout.yaml
-    rules: [R-flow, R-label, R-fit]
-    good: [R-label]
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}, R-flow: {slide: edge:13, slide-no-title: edge:13}}   # a document example: Layout OK at 10.0px in the 1200px column; as a slide 5.1pt, and the Core network's border meets the eu Development VPC's where the 5 line ends (F4)
+    rules: [R-flow, R-label, R-fit, R-border]
+    good: [R-label, R-flow, R-border]
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # a document example: Layout OK at 10.1px in the 1200px column (11px text at 1302 wide); as a slide 5.1pt. The Core network overlay keeps the sibling gap from the VPCs beside, above and below it (B5; its border lay on theirs, and the 5 line's arrowhead on both: F4)
     what: "Cloud WAN service insertion on one page: two flows in one picture (1–5 inter-Region send-via dual-hop, 6–10 send-to egress), a line per flow where they part (ENI ⇄ firewall 4 and ENI → firewall 7; edge → VPC 5 and VPC → edge 6, side by side with from_offset / to_offset), a note with a summary and a heading per flow; Regions as rows, segments and the NFG as nodes, each Inspection VPC attached through a Cloud WAN ENI"
   - path: ../../docs/examples/specs/example.layout.yaml
     rules: [R-flow, R-label]

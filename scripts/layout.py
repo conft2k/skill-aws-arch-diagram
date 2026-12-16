@@ -1505,8 +1505,8 @@ def unfixable_warnings(spec: Spec, geom: Geometry, violations, problems: Sequenc
         owners = list(v.owners)
         if v.rule == "R-fit":
             tip = "text_scale / shorten labels / rearrange tracks / split the diagram"
-        elif v.rule == "R-twin" and v.code == "TWR":
-            tip = v.hint[0] if v.hint else ""      # the row order to write: no draft geometry
+        elif (v.rule, v.code) in (("R-twin", "TWR"), ("R-border", "B5")):
+            tip = v.hint[0] if v.hint else ""      # the row order / the gap to write: no draft geometry
         else:
             problem = next((p for p in problems if p.iss.kind in check_kind.get(v.code, ())
                             and set(owners) <= set(p.owners)), None)
