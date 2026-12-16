@@ -125,7 +125,7 @@ separate load balancers.
   Users, the IGW and the load balancer on the same line anyway. Break the line where
   the branches leave and rejoin it (≥40px apart, so it never looks like one direct
   connector), and add numbered step badges — a 10px-radius squid-ink circle with a
-  white bold 12px number on **every** hop from where the path leaves the main line until
+  white bold 10px number on **every** hop from where the path leaves the main line until
   it rejoins it (① IGW → GWLBe,
   ② GWLBe → GWLB, ...), its bottom 4px above that hop's own line, at the middle of the
   longest horizontal part of the line between container borders — except a hop whose
@@ -150,7 +150,7 @@ separate load balancers.
   "Short container labels" — draw a trunk in the gap between the tier columns (≥ 12px
   from both subnet borders, ~28px in a document) with one arrow (≥ 20px, ~48px in a
   document) into each AZ's target, and name the target group in the step description
-  or in a 12px sub-caption under the first target (the nlb-mtls example).
+  or in a 10px sub-caption under the first target (the nlb-mtls example).
 - **Zonal resources stay per AZ**: NAT gateways, subnets, EC2 instances, interface
   endpoint ENIs and RDS primary/standby are drawn in each AZ they live in. Never put a
   zonal private resource (RDS, an instance, an interface endpoint) outside its subnet
@@ -166,7 +166,7 @@ separate load balancers.
 
 Each service icon is a self-contained square SVG with the product's colored gradient
 tile. Always put a text label directly below the icon (product name), centered, at
-the node label size from "Text size" below (14px at S=48).
+the node label size from "Text size" below (12px at S=48).
 
 ### One icon size for every node
 
@@ -218,7 +218,7 @@ go inside their subnet.
 | Gateway Load Balancer endpoint | `resource/Amazon-VPC_Endpoints` (no dedicated icon) | one per AZ in its GWLBe subnet, labeled "GWLBe"; the GWLB itself is one node in the appliance VPC |
 | Virtual private gateway (VGW) / customer gateway | `resource/Amazon-VPC_VPN-Gateway` / `_Customer-Gateway` | on the VPC border / on-prem side |
 | VPC peering connection / TGW peering attachment | `resource/Amazon-VPC_Peering-Connection` (AWS uses it for both) | on the link between the two VPCs or the two TGWs, the line broken at the icon; across Regions or accounts, in the gap between their boxes (it belongs to neither); label "VPC peering" / "TGW peering" |
-| Route table (VPC subnet route table, TGW route table) | `resource/Amazon-Route-53_Route-Table` (the package's only route table icon; filed under Route 53 but used for every route table) | beside what it is associated with (see below): a subnet route table inside the VPC, outside the subnets, right next to the subnet(s) it serves — or only its routes, as that subnet node's sub-caption; a TGW route table between the TGW and the VPCs whose attachments use it, inside the bracket their lines draw (a TGW's only table: next to the TGW). The table name as label and the key route as a 12px sub-caption ("10.0.0.0/8 → TGW"); never a text chip |
+| Route table (VPC subnet route table, TGW route table) | `resource/Amazon-Route-53_Route-Table` (the package's only route table icon; filed under Route 53 but used for every route table) | beside what it is associated with (see below): a subnet route table inside the VPC, outside the subnets, right next to the subnet(s) it serves — or only its routes, as that subnet node's sub-caption; a TGW route table between the TGW and the VPCs whose attachments use it, inside the bracket their lines draw (a TGW's only table: next to the TGW). The table name as label and the key route as a 10px sub-caption ("10.0.0.0/8 → TGW"); never a text chip |
 | Router, NACL, ENI, Flow Logs | `resource/Amazon-VPC_Router`, `_Network-Access-Control-List`, `_Elastic-Network-Interface`, `_Flow-Logs` | as needed |
 
 #### A route table sits beside what it is attached to
@@ -232,7 +232,7 @@ In a layout spec, name the association on the node with `for: [ids]` — the att
 (the far ends of the TGW's lines) or subnets it is associated with, never the ones it only
 propagates from (layout_spec.md → nodes).
 
-- **Subnet route table:** its routes as the 12px sub-caption of the node in that subnet
+- **Subnet route table:** its routes as the 10px sub-caption of the node in that subnet
   (EC2 "0.0.0.0/0 → TGW", TGW ENI "0.0.0.0/0 → 같은 AZ 방화벽" — what the examples do),
   or, drawn as an icon, inside the VPC right next to that subnet's box (a table shared by
   several subnets between them). The IGW edge route table goes inside the VPC beside the
@@ -297,8 +297,8 @@ and the border.
   border line, which a text halo does not hide (the line still shows between glyphs).
   Size the rect from the label's width:
   - text width `tw` ≈ `0.6 × font-size` per Latin character, `1.0 × font-size` per
-    Hangul character (14px: "IGW" ≈ 25px, so the mask is just the icon width; a
-    spelled-out "Internet gateway" ≈ 135px needs a 143px mask);
+    Hangul character (12px: "IGW" ≈ 22px, so the mask is just the icon width; a
+    spelled-out "Internet gateway" ≈ 115px needs a 123px mask);
   - `mask_w = max(S, tw + 8)`, `mask_x = cx - mask_w/2`;
   - `mask_y = icon_y`, `mask_h = S + 24` in a document (icon plus the label line at +18 and its glyph box), `S + 22` on a slide whose 86px AZ gap leaves no more room (the glyph box ends at +21.5, so it is still covered); add 16 per extra line.
 
@@ -315,15 +315,15 @@ and the border.
 ```svg
 <!-- VPC: x=60 y=70 width=780 height=480 → right edge at x=840, left edge at x=60 -->
 <!-- IGW on the right edge, facing the Internet (S=48 → x = 840 - 24 = 816).
-     Label "IGW" at 14px ≈ 25px < S → mask_w = S = 48, mask_x = 816 -->
+     Label "IGW" at 12px ≈ 22px < S → mask_w = S = 48, mask_x = 816 -->
 <rect x="816" y="290" width="48" height="70" fill="#FFFFFF"/>
 <image href="bundle:resource/Amazon-VPC_Internet-Gateway" x="816" y="290" width="48" height="48"/>
-<text x="840" y="356" font-size="14" text-anchor="middle" fill="#232F3E">IGW</text>
-<!-- If the user wants the full name: "Internet gateway" ≈ 135px → mask_w = 143, mask_x = 840 - 71.5 = 768.5 -->
+<text x="840" y="356" font-size="12" text-anchor="middle" fill="#232F3E">IGW</text>
+<!-- If the user wants the full name: "Internet gateway" ≈ 115px → mask_w = 123, mask_x = 840 - 61.5 = 778.5 -->
 <!-- VGW on the left edge, facing on-prem (x = 60 - 24 = 36); label is narrower than the icon -->
 <rect x="36" y="400" width="48" height="70" fill="#FFFFFF"/>
 <image href="bundle:resource/Amazon-VPC_VPN-Gateway" x="36" y="400" width="48" height="48"/>
-<text x="60" y="466" font-size="14" text-anchor="middle" fill="#232F3E">VGW</text>
+<text x="60" y="466" font-size="12" text-anchor="middle" fill="#232F3E">VGW</text>
 ```
 
 Render resource icons at the same size `S` as service icons, with a short label
@@ -472,7 +472,7 @@ One draft is one slide; the export scales it to fit a
 ### Skeleton
 
 Copy this as the starting point; it follows the nesting order, compact 16–24px
-container padding, 14px labels, one icon size, AZs as rows and tiers as columns, one
+container padding, 12px labels, one icon size, AZs as rows and tiers as columns, one
 ALB node in the gap between the AZ rows, the IGW-on-the-border rule, and one arrow to
 a target group spanning the AZs with a zonal EC2 instance in each (it is
 `docs/example.svg`, exported with inlined icons; copy it as a draft the way
@@ -495,65 +495,65 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   <!-- AWS Cloud boundary -->
   <rect x="16" y="16" width="638" height="562" fill="none" stroke="#232F3E" stroke-width="2"/>
   <image href="bundle:group/AWS-Cloud-logo_32" x="16" y="16" width="32" height="32"/>
-  <text x="58" y="38" font-size="15" fill="#232F3E" font-weight="600">AWS Cloud</text>
+  <text x="58" y="38" font-size="13" fill="#232F3E" font-weight="600">AWS Cloud</text>
 
   <!-- Region: 20px inside the Cloud, below its header -->
   <rect x="36" y="56" width="598" height="502" fill="none" stroke="#00A4A6" stroke-width="2" stroke-dasharray="3,3"/>
   <image href="bundle:group/Region_32" x="36" y="56" width="24" height="24"/>
-  <text x="68" y="74" font-size="14" fill="#00A4A6" font-weight="600">Region ap-northeast-2</text>
+  <text x="68" y="74" font-size="12" fill="#00A4A6" font-weight="600">Region ap-northeast-2</text>
 
   <!-- VPC: left edge at x=96 leaves room for the IGW mask (72–120) inside the Region -->
   <rect x="96" y="88" width="518" height="450" fill="none" stroke="#8C4FFF" stroke-width="2"/>
   <image href="bundle:group/Virtual-private-cloud-VPC_32" x="96" y="88" width="24" height="24"/>
-  <text x="128" y="106" font-size="14" fill="#8C4FFF" font-weight="600">VPC</text>
-  <text x="128" y="122" font-size="12" fill="#232F3E">10.0.0.0/16</text>
+  <text x="128" y="106" font-size="12" fill="#8C4FFF" font-weight="600">VPC</text>
+  <text x="128" y="122" font-size="10" fill="#232F3E">10.0.0.0/16</text>
 
   <!-- AZs as rows (label only, long dashes); the 86px gap between them (288–374) — the slide minimum; a document uses ≥110 — holds
        the main line y=320: IGW → ALB → target group -->
   <rect x="106" y="134" width="498" height="154" fill="none" stroke="#00A4A6" stroke-width="1.5" stroke-dasharray="8,4"/>
-  <text x="118" y="152" font-size="14" fill="#00A4A6" font-weight="600">Availability Zone 1</text>
+  <text x="118" y="152" font-size="12" fill="#00A4A6" font-weight="600">Availability Zone 1</text>
   <rect x="106" y="374" width="498" height="154" fill="none" stroke="#00A4A6" stroke-width="1.5" stroke-dasharray="8,4"/>
-  <text x="118" y="392" font-size="14" fill="#00A4A6" font-weight="600">Availability Zone 2</text>
+  <text x="118" y="392" font-size="12" fill="#00A4A6" font-weight="600">Availability Zone 2</text>
 
   <!-- tiers as columns: public subnet (118–264) → app subnet (276–592), one of each per AZ.
        The public subnets hold the ALB's per-AZ nodes, which are not drawn: the ALB is one node. -->
   <rect x="118" y="164" width="146" height="116" fill="none" stroke="#7AA116" stroke-width="1.5"/>
   <image href="bundle:group/Public-subnet_32" x="118" y="164" width="24" height="24"/>
-  <text x="150" y="182" font-size="14" fill="#7AA116" font-weight="600">Public subnet</text>
+  <text x="150" y="182" font-size="12" fill="#7AA116" font-weight="600">Public subnet</text>
   <rect x="276" y="164" width="316" height="116" fill="none" stroke="#00A4A6" stroke-width="1.5"/>
   <image href="bundle:group/Private-subnet_32" x="276" y="164" width="24" height="24"/>
-  <text x="308" y="182" font-size="14" fill="#00A4A6" font-weight="600">App subnet</text>
+  <text x="308" y="182" font-size="12" fill="#00A4A6" font-weight="600">App subnet</text>
 
   <rect x="118" y="404" width="146" height="116" fill="none" stroke="#7AA116" stroke-width="1.5"/>
   <image href="bundle:group/Public-subnet_32" x="118" y="404" width="24" height="24"/>
-  <text x="150" y="422" font-size="14" fill="#7AA116" font-weight="600">Public subnet</text>
+  <text x="150" y="422" font-size="12" fill="#7AA116" font-weight="600">Public subnet</text>
   <rect x="276" y="404" width="316" height="116" fill="none" stroke="#00A4A6" stroke-width="1.5"/>
   <image href="bundle:group/Private-subnet_32" x="276" y="404" width="24" height="24"/>
-  <text x="308" y="422" font-size="14" fill="#00A4A6" font-weight="600">App subnet</text>
+  <text x="308" y="422" font-size="12" fill="#00A4A6" font-weight="600">App subnet</text>
 
   <!-- one Auto Scaling group / target group spanning both AZs, 8px inside the app subnets and
        right of their headers (so its border crosses no header); zonal EC2 instances stay per AZ -->
   <rect x="400" y="172" width="184" height="340" fill="none" stroke="#ED7100" stroke-width="1.5" stroke-dasharray="6,3"/>
   <image href="bundle:group/Auto-Scaling-group_32" x="400" y="172" width="24" height="24"/>
-  <text x="432" y="190" font-size="14" fill="#ED7100" font-weight="600">ASG · target group</text>
+  <text x="432" y="190" font-size="12" fill="#ED7100" font-weight="600">ASG · target group</text>
 
-  <!-- nodes: every node icon uses the same S=48; 14px labels, baseline 18px below the icon (icon.y + 66) -->
+  <!-- nodes: every node icon uses the same S=48; 12px labels, baseline 18px below the icon (icon.y + 66) -->
   <image href="bundle:service/Amazon-EC2" x="468" y="202" width="48" height="48"/>
-  <text x="492" y="268" font-size="14" text-anchor="middle" fill="#232F3E">EC2</text>
+  <text x="492" y="268" font-size="12" text-anchor="middle" fill="#232F3E">EC2</text>
   <image href="bundle:service/Amazon-EC2" x="468" y="434" width="48" height="48"/>
-  <text x="492" y="500" font-size="14" text-anchor="middle" fill="#232F3E">EC2</text>
+  <text x="492" y="500" font-size="12" text-anchor="middle" fill="#232F3E">EC2</text>
 
   <!-- one ALB (a managed multi-AZ service), in the gap between the AZ rows, in the public column -->
   <image href="bundle:resource/Elastic-Load-Balancing_Application-Load-Balancer" x="167" y="296" width="48" height="48"/>
-  <text x="191" y="362" font-size="14" text-anchor="middle" fill="#232F3E">ALB</text>
+  <text x="191" y="362" font-size="12" text-anchor="middle" fill="#232F3E">ALB</text>
 
   <!-- Internet gateway centered on the VPC left border (96 - 48/2 = 72), on the main line.
-       Label "IGW" (≈ 25px) is narrower than the icon → mask_w = 48, mask_h = S + 22 = 70 (the slide value,
+       Label "IGW" (≈ 22px) is narrower than the icon → mask_w = 48, mask_h = S + 22 = 70 (the slide value,
        for this 86px gap; S + 24 = 72 in a document, whose gap is ≥ 110),
        8px clear of both AZ rows and 36px clear of the Region border at x=36. -->
   <rect x="72" y="296" width="48" height="70" fill="#FFFFFF"/>
   <image href="bundle:resource/Amazon-VPC_Internet-Gateway" x="72" y="296" width="48" height="48"/>
-  <text x="96" y="362" font-size="14" text-anchor="middle" fill="#232F3E">IGW</text>
+  <text x="96" y="362" font-size="12" text-anchor="middle" fill="#232F3E">IGW</text>
 
   <!-- connectors on the main line, all pointing right; the first starts at the IGW's inner half,
        the second ends at the target group box (one arrow to the group, not one per instance) -->
@@ -628,9 +628,9 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   rules that need room get it: ≥8px around an IGW/VGW mask, ≥8px between labels and
   borders, and a gap between AZ rows tall enough for a load balancer and its label.
 - **Text size.** Labels must stay readable when the diagram is scaled down into a doc
-  or slide. At S=48: node labels **14px**, container labels **14px bold** (AWS Cloud
-  15px), connector and secondary labels (protocol, sub-captions, notes) **12px**.
-  Never go below 12px. Scale the sizes with `S` (≈ 0.3 × S for node labels) if you
+  or slide. At S=48: node labels **12px**, container labels **12px bold** (AWS Cloud
+  13px), connector and secondary labels (protocol, sub-captions, notes) **10px**.
+  Never go below 10px. Scale the sizes with `S` (≈ 0.25 × S for node labels) if you
   change it, and give each label line 16–18px of height when you compute spacing.
   On the slide the px sizes become points through the fit-to-slide scale, so the
   canvas size decides the result: every label must come out at **≥ 10pt**. The planning
@@ -654,7 +654,7 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   TGW / peering diagram the attachment lines are the only lines; never draw a second,
   parallel "data flow" line next to them. Make the connections explicit and the flow
   visible with what the grammar already has:
-  - **Label each attachment type once** with a 12px `#545B64` connector label on one of
+  - **Label each attachment type once** with a 10px `#545B64` connector label on one of
     its lines — "VPC attachment" on one spoke, "VPN attachment" on the VPN line (above it,
     beside a step badge when one sits on the same piece; when that spot crowds another
     line or reads as another node's caption, put it on another line of the same type:
@@ -665,7 +665,7 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
     "TGW A RT", "Spoke RT") beside the attachments associated with it (see "A route
     table sits beside what it is attached to"; a TGW's only table next to the TGW), with
     no line — its place says which attachments use it — and its propagations and static
-    routes as 12px sub-captions ("VPC·VPN 경로 전파", "10.16.0.0/13 → peering").
+    routes as 10px sub-captions ("VPC·VPN 경로 전파", "10.16.0.0/13 → peering").
   - **A TGW route table drawn as a table of routes may overlap containers** — an
     exception to the nesting convention (and to "only the IGW and VGW straddle a
     border"). Put it as close to the attachments associated with it (a TGW's only
@@ -706,7 +706,7 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
 - **Regional services row.** Services that live in the Region but outside the VPC
   (ACM, AWS WAF for an ALB/API Gateway, CloudWatch, S3 for logs) go in one row inside
   the Region, above the VPC, on an even grid (~160px apart), each with its name and a
-  12px sub-caption saying what it does here ("HTTPS 리스너 인증서", "ALB 액세스 로그").
+  10px sub-caption saying what it does here ("HTTPS 리스너 인증서", "ALB 액세스 로그").
   Draw a connector only for what is on the traffic path; a service attached to a
   resource (AWS WAF on an ALB, ACM on a listener) gets its caption, not a connector.
 - **Global services sit outside the Region.** Route 53, CloudFront, AWS Global
@@ -748,18 +748,18 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   header runs into the badge or border of a box that spans it (an ASG, a replication
   line), and the badge color already says public or private.
 - **Room outside the AWS Cloud.** Users/clients sit outside the AWS Cloud box; leave
-  enough space between them and the Cloud border (≈80px at 12px) for the connector's
+  enough space between them and the Cloud border (≈80px for a 10px label) for the connector's
   protocol label to sit clear of the Cloud and Region borders.
 - **The note — one place per diagram.** Everything that explains the drawing without
   being a node label or caption — the step legend, a one-line summary, routes that
-  don't fit as sub-captions — is the note. It is 12px text (`#545B64`; hops and row
+  don't fit as sub-captions — is the note. It is 10px text (`#545B64`; hops and row
   labels bold `#232F3E`), sits outside the AWS Cloud box, and goes in exactly one of
   three places, decided in this order:
   1. **Left legend pane** — when the diagram has a step legend and (document) the
      drawing without its note is taller than 0.7 × its width, or something already
      sits left of the AWS Cloud with free room above it for the pane; or (slide) the
-     pane plus the drawing fit the slide's width and the pane its height (1108 × 540
-     titled, 1108 × 600 untitled). In both, the pane may push what sits under
+     pane plus the drawing fit the slide's width and the pane its height (923 × 450
+     titled, 923 × 500 untitled). In both, the pane may push what sits under
      it down by at most 40px (widen it to 320 first). The pane makes the figure
      landscape, which suits slides. On the spec path `layout.py` starts from this test
      and may keep the other place when that clears R-fit; the place its `note:` line
@@ -774,9 +774,9 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   lowest element's), and the canvas ends 16px below it. Rows start at x = 28: first
   baseline at panel.y + 26, 24px apart, panel height = 26 + 24 × (rows − 1) + 18 (one
   row: 44). Three row kinds, never mixed in one panel: step rows (see **Step legend**);
-  label rows — a bold 12px `#232F3E` label at x = 28 and a 12px `#545B64` text column
+  label rows — a bold 10px `#232F3E` label at x = 28 and a 10px `#545B64` text column
   starting at one x for every row, 16px right of the widest label (the TGW example);
-  or one plain 12px `#545B64` summary row when there is a single line to say (the NLB
+  or one plain 10px `#545B64` summary row when there is a single line to say (the NLB
   and ALB examples).
 - **Left legend pane.** Same style as the panel. `x = 16`, `y` = the AWS Cloud's y,
   width 300 (320 only if a description would otherwise exceed four lines) — or, when
@@ -785,7 +785,7 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   AWS Cloud starts at the pane's right edge + 24; the client/Users node is centered on
   the pane's center x, on the main line, and the pane's bottom stays ≥ 16px above its
   icon. Inside the pane: first badge `cy = pane.y + 22` (`cx = 38`), the hop in bold at
-  x = 56, baseline cy + 4; the description in 12px `#545B64` at x = 56 from 20px below
+  x = 56, baseline cy + 4; the description in 10px `#545B64` at x = 56 from 20px below
   the hop, 16px line pitch, wrapped to pane width − 52; the next hop's baseline is the
   last description baseline + 28; the pane ends 14px below the last baseline. Only
   step rows go in the pane. Regional services move to a column right of the VPC (one
@@ -797,11 +797,11 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   Prefer 8px between the first badge's top and the drawing's bottom (badge
   `cy = drawing bottom + 18`, baseline cy + 4); a text-only first line has baseline
   ≥ bottom + 17.
-  At most three 12px lines, 16px apart; a flowed legend row counts as one line.
+  At most three 10px lines, 16px apart; a flowed legend row counts as one line.
   Reserve 4px below the last baseline and fit the whole badge, including half its
   stroke width. Reuse empty space above the legend (keep ≥ 4px clear of the drawing)
-  before growing the canvas. Every label must stay ≥ 10pt (12px text: a titled canvas
-  ≤ 540 high) — the Region's bottom padding may shrink to 8px to make room. If it still
+  before growing the canvas. Every label must stay ≥ 10pt (10px text: a titled canvas
+  ≤ 450 high) — the Region's bottom padding may shrink to 8px to make room. If it still
   doesn't fit and the routing is not the point of the diagram, drop the route line (the
   document version's step descriptions carry the routes) before shrinking anything.
   When the routing is the point ("When routes must be shown"), keep every route its
@@ -810,10 +810,10 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   still don't fit.
 - **Step legend.** A diagram with step badges explains them in the note with the
   **same badge** the diagram uses — a 10px-radius squid-ink `#232F3E` circle with the
-  white bold 12px number (baseline cy + 4) — never a circled-digit glyph (①) or a bare
-  "1.". Each item is the badge, then the hop in bold 12px `#232F3E`
+  white bold 10px number (baseline cy + 4) — never a circled-digit glyph (①) or a bare
+  "1.". Each item is the badge, then the hop in bold 10px `#232F3E`
   (`font-weight="600"`, e.g. "TGW ENI → 방화벽") starting 8px right of the badge
-  (`x = cx + 18`, baseline cy + 4), then the description in 12px `#545B64`. Everything
+  (`x = cx + 18`, baseline cy + 4), then the description in 10px `#545B64`. Everything
   is left-aligned; never center the legend.
   - **Document (panel or pane):** one step per row, in step order; in a panel the
     description is a column starting at one x for every row (16px right of the widest
@@ -840,29 +840,29 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   ```svg
   <!-- step rows in a bottom panel (panel x=16): rows start at x=28, badge cx=38, bold hop at x=56,
        one description column (x=172 here = 56 + widest hop + 16) -->
-  <circle cx="38" cy="660" r="10" fill="#232F3E"/><text x="38" y="664" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
-  <text x="56" y="664" font-size="12" font-weight="600" fill="#232F3E">IGW → GWLBe</text><text x="172" y="664" font-size="12" fill="#545B64">IGW 엣지 RT가 App 서브넷 CIDR을 같은 AZ의 GWLBe로 보내, 들어오는 트래픽이 EC2보다 먼저 검사 경로로 갑니다.</text>
-  <circle cx="38" cy="684" r="10" fill="#232F3E"/><text x="38" y="688" font-size="12" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
-  <text x="56" y="688" font-size="12" font-weight="600" fill="#232F3E">GWLBe ⇄ GWLB</text><text x="172" y="688" font-size="12" fill="#545B64">GWLBe는 PrivateLink로 GWLB에 연결된 엔드포인트로, 받은 패킷을 바꾸지 않고 넘깁니다.</text>
+  <circle cx="38" cy="660" r="10" fill="#232F3E"/><text x="38" y="664" font-size="10" font-weight="700" text-anchor="middle" fill="#FFFFFF">1</text>
+  <text x="56" y="664" font-size="10" font-weight="600" fill="#232F3E">IGW → GWLBe</text><text x="172" y="664" font-size="10" fill="#545B64">IGW 엣지 RT가 App 서브넷 CIDR을 같은 AZ의 GWLBe로 보내, 들어오는 트래픽이 EC2보다 먼저 검사 경로로 갑니다.</text>
+  <circle cx="38" cy="684" r="10" fill="#232F3E"/><text x="38" y="688" font-size="10" font-weight="700" text-anchor="middle" fill="#FFFFFF">2</text>
+  <text x="56" y="688" font-size="10" font-weight="600" fill="#232F3E">GWLBe ⇄ GWLB</text><text x="172" y="688" font-size="10" fill="#545B64">GWLBe는 PrivateLink로 GWLB에 연결된 엔드포인트로, 받은 패킷을 바꾸지 않고 넘깁니다.</text>
   ```
 - **A container's CIDR goes on its own line right under the title.** The title stays
   the name ("VPC mtls-beta-vpc", "Private subnet"); the CIDR is the next line, same x,
-  baseline 16px lower, 12px regular in squid ink `#232F3E` (not the container color).
+  baseline 16px lower, 10px regular in squid ink `#232F3E` (not the container color).
   Nested boxes and the first node icon then start at container.y + 46 instead of + 30 /
   + 28 (see **Fixed header geometry**). Never move the CIDR into the box's body or
   onto the title line. Show a CIDR only where "When routes must be shown" asks for it.
   check_layout.py reports CIDR IN TITLE, CIDR OFF HEADER and CIDR COLOR.
 
   ```svg
-  <text x="312" y="86" font-size="14" fill="#8C4FFF" font-weight="600">VPC</text>
-  <text x="312" y="102" font-size="12" fill="#232F3E">10.0.0.0/16</text>
+  <text x="312" y="86" font-size="12" fill="#8C4FFF" font-weight="600">VPC</text>
+  <text x="312" y="102" font-size="10" fill="#232F3E">10.0.0.0/16</text>
   ```
 - **When routes must be shown.** A diagram whose point is the routing — inspection
   (Network Firewall, GWLB), centralized egress, ingress routing, TGW / peering between
   VPCs or Regions — lists every route its flows need (sub-captions, a document's step
   descriptions, or a slide's route line). Other
   diagrams may leave routes out. When routes are shown, every VPC (and on-premises
-  network) carries its CIDR — on the line under its container title, or as a 12px sub-caption under a
+  network) carries its CIDR — on the line under its container title, or as a 10px sub-caption under a
   single-icon VPC node or the customer gateway — and the routes use those CIDRs, not
   placeholders like "app subnet CIDR". A route to a subnet CIDR names the subnet in
   parentheses: "10.0.1.0/24 (AZ1 App) → GWLBe". TGW propagation captions ("VPC A · B
@@ -893,13 +893,13 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
 - **Fixed header geometry.** A container's header label sits at baseline container.y +
   18 (x + 32 with a badge, x + 12 without); any box nested inside starts at container.y
   + 30 or lower (VPC → AZ, AZ → subnet) — **+ 46 when the container shows its CIDR**
-  (the CIDR line at y + 34 needs 8px under it). The AWS Cloud's 15px label sits at
+  (the CIDR line at y + 34 needs 8px under it). The AWS Cloud's 13px label sits at
   baseline Cloud.y + 22 (x + 42), so the Region starts at Cloud.y + 34 or lower. The
   first node icon inside a subnet starts at subnet.y + 28 or lower (6px under the
   header label) — + 46 when the subnet shows its CIDR. check_layout.py reports TITLE
   OFFSET and HEADER CLEARANCE.
 - **Side-by-side Regions** (or VPCs drawn as boxes) sit 24–40px apart.
-- **Slide vertical budget.** On a titled slide (540px high at 12px text) a two-AZ diagram fits with: Cloud
+- **Slide vertical budget.** On a titled slide (450px high at 10px text) a two-AZ diagram fits with: Cloud
   header 34, Region / VPC headers 30 each (VPC 46 when it shows its CIDR), AZ rows of
   144 (AZ header 30 + a 106px subnet: icon at +28, 48px icon, label baseline 18 below
   it, 8px under the label — + 8px padding; ≈152 when an ASG header sits in the row,
@@ -1044,8 +1044,8 @@ check every hop and caption against how the services actually behave:
   network"), one `resource/AWS-Cloud-WAN_Core-Network-Edge` node per Region on the main
   line, joined by an "AWS 백본" line; VPCs stay outside the core network, in their
   Region column, and each attachment is one line.
-  In a document, stack the Regions as rows: a 1200px column holds about 1300px of canvas
-  at 12px text, and Regions side by side run wider. In each Region, place one
+  In a document, stack the Regions as rows: a 1200px column holds a canvas up to 1200px wide
+  at 10px text (≈ 1500px at the 8px floor), and Regions side by side run wider. In each Region, place one
   `resource/AWS-Cloud-WAN_Segment-Network` node per segment on its own row between the
   edge and the Inspection VPC, inside the core network's `over:`, with the same label in
   every Region, and write "segments span both Regions" in a step row. Each attachment

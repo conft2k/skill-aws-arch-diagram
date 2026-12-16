@@ -43,7 +43,7 @@ edges:
 |---|---|
 | `name` | output stem (`<name>.draft.svg`); defaults to the file stem |
 | `mode` | `document` (default) or `slide` (slide spacing; reports the slide pt size) |
-| `title` | slide only: `true` (default) = a title band, canvas limit 1108 × 540 for 12px text; `false` = 1108 × 600 |
+| `title` | slide only: `true` (default) = a title band, canvas limit 923 × 450 for 10px text; `false` = 923 × 500 |
 | `S` | node icon size, default 48 — leave it |
 | `font` | root font-family; leave it out when `fc-list` shows Noto Sans CJK KR or Pretendard (the default puts the installed one first). With neither installed the default still names them and the PNG drops Hangul: set `font` to a Korean family that is installed, or keep the labels in English and tell the user (guide, "Font") |
 | `text_scale` | `auto` (default), `off`, or a positive numeric font multiplier (e.g. `1.4`); see below |
@@ -80,7 +80,7 @@ gap row: the AZs' lines end at it), and two diagonal nodes, separate on the axis
 tracks are farther apart (equal: on y). The weighing counts a px of width and a px of
 height alike; when that leaves a slide under 10pt with a pair below each other, the
 engine lays it out again with every such pair beside each other and keeps whichever gives
-the larger text (a 1108 × 540 slide has half as much room down as across). No empty
+the larger text (a 923 × 450 slide has half as much room down as across). No empty
 column is needed to keep a route table beside the spoke VPCs or a VPC beside the TGW, on
 a document or a slide, titled or not (slides/nfw, centralized-egress). An item is a name
 or `{id, min_gap_before: px, min_w: px, flow: px, align: top|center|bottom}`.
@@ -144,7 +144,7 @@ box, which reads as regional accounts); `templates/multi-account-egress.layout.y
 two workload accounts and a Network account this way.
 
 - `in`: parent group. Omitted = top level, outside the AWS Cloud (on-premises boxes).
-- `label`: the title; `cidr`: drawn as its own 12px line under the title.
+- `label`: the title; `cidr`: drawn as its own 10px line under the title.
 - `per: [az1, az2]`: a template — the group and everything inside it is copied once per
   row, ids get `.1`, `.2`, `{n}` in text becomes the instance number. Any field but `id,
   type, in, per, only, over, span, header, on` may differ per instance: `cidr: {1: 10.0.0.0/24,
@@ -267,7 +267,7 @@ two workload accounts and a Network account this way.
   score 85 and fail, and the error lists the candidates, or the closest names when nothing
   matches; a name with no icon of its own, `sg` or `vpc origin`, says what to draw instead) —
   write full refs.
-- `label` (required, 14px); `sub`: a string or a list of 12px grey lines under it.
+- `label` (required, 12px); `sub`: a string or a list of 10px grey lines under it.
   In a template, `label: {1: RDS Primary, 2: RDS Standby}`.
 - Position: `at: [col, row]`; `at: [b1..b2, main]` centers between two columns (a colspan
   node, tgw `tgwb`; its labels take room from that center, so a wide route table under two
@@ -411,8 +411,8 @@ two workload accounts and a Network account this way.
   end: from that point on a box group, and from the center of an overlay group (`over:`),
   which spans its members' rows (`to_offset: 0` is the overlay's center, not the other
   end's row).
-- `label`: protocol and port, 12px squid ink (`"HTTPS :443"`). `verb`: a verb or
-  attachment type, 12px grey (`DNS 조회`, `VPC attachment`). The loader rejects either one
+- `label`: protocol and port, 10px squid ink (`"HTTPS :443"`). `verb`: a verb or
+  attachment type, 10px grey (`DNS 조회`, `VPC attachment`). The loader rejects either one
   when a phrase in it, 3 characters or longer, scores ≥ 95 against a `service/` or
   `resource/` icon (SERVICE AS TEXT; `AWS Direct Connect`) — make it a node. Names the
   loader lets through — shorter ones (`S3`) and short forms that score lower (`IGW`,
@@ -586,7 +586,7 @@ of the widest free corridor between two tracks of one axis). Examples: `"besg.1.
 
 `raw: [{layer: below|above, svg: '…'}]` adds an SVG fragment of the draft subset with
 `{expression}` placeholders — for a mark nothing above can say; prefer `sub` for text.
-`- {layer: above, svg: '<text x="{alb.cx}" y="{alb.label.y1+16}" font-size="12" text-anchor="middle" fill="#545B64">internet-facing</text>'}`
+`- {layer: above, svg: '<text x="{alb.cx}" y="{alb.label.y1+16}" font-size="10" text-anchor="middle" fill="#545B64">internet-facing</text>'}`
 Raw text without `font-size` starts at 16px and scales with the other fonts.
 A parent `<g font-size="…">` is flattened onto its text before checking/export, so
 inherited sizes and explicit overrides use the same multiplier.
@@ -603,7 +603,7 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
 
 - Text is measured at the reader's size: the smallest drawn font on a fitted 16:9 slide
   (target 10pt, floor 8pt), or in a 1200px document/web column without enlargement
-  (target 11px, floor 9px). `text_scale: auto` enlarges all fonts together and lays out
+  (target 10px, floor 8px). `text_scale: auto` enlarges all fonts together and lays out
   again, at most twice, by `min(1.8, target / actual)` each time, rounded to integer px.
   It keeps the previous result if text becomes smaller or check/other rule counts increase.
   `text_scale: off` preserves the original layout; a number fixes the multiplier and
@@ -612,7 +612,7 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
 - **Spec errors** (exit 1, nothing written): one line each, located — `nodes[1] alb: icon:
   alias 'alb' has no match scoring ≥ 95; write the full ref — candidates: …`, then `N
   problems in the spec`. Fix them all, re-run.
-- **Summary**: `draft:` path, `canvas: W × H (mode); smallest text Fpx → Npx in a 1200px column (target 11)`
+- **Summary**: `draft:` path, `canvas: W × H (mode); smallest text Fpx → Npx in a 1200px column (target 10)`
   for documents, or `on a 16:9 slide the smallest text (Fpx) → N pt` (the smallest
   font-size the draft draws, at the size svg2pptx gives it; `SLIDE TOO SMALL` under 10pt),
   `note:` place and size, `icons`, `alias` resolutions, `warning:` lines (read them —

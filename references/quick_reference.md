@@ -4,7 +4,7 @@ A new diagram is written as a layout spec ([`layout_spec.md`](layout_spec.md)); 
 Start the spec from a starter template when one is close — `templates/multi-account-egress.layout.yaml`,
 `templates/dx-vpn-tgw.layout.yaml`, `templates/cloudfront-vpc-origin.layout.yaml` — copied into the scratchpad;
 each passes every rule as a document and as a slide, and marks the lines to change with `# EDIT`.
-Text size in a document: unscaled 12px text stays ≥ 11px in a 1200px column only on a canvas ≤ ~1300px wide (≥ 9px up to ~1600px);
+Text size in a document: unscaled 10px text stays ≥ 10px in a 1200px column on a canvas ≤ 1200px wide (≥ 8px up to ~1500px);
 wider, `text_scale` must enlarge it (auto stops after two steps; a fixed value then) — re-check the slide (`text_fit.md`, "Document R-fit").
 
 Every number and rule needed to draw a diagram, in one place, at the default icon size
@@ -17,7 +17,7 @@ its `fix:` lines give the exact values.
 ## Groups
 
 Every group is a square-cornered `<rect>` (no `rx`), `fill="none"`. Its title is in the
-border color, 14px bold (`font-weight="600"`); the badge `<image>` sits on the rect's
+border color, 12px bold (`font-weight="600"`); the badge `<image>` sits on the rect's
 top-left corner (`x`, `y` of the rect). A very light tint is allowed only behind
 subnets, then behind every subnet of both kinds ("Group border colors").
 
@@ -47,8 +47,8 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 | What | Value |
 |---|---|
 | Title baseline | `box.y + 18`; `x = box.x + 32` with a badge, `box.x + 12` without |
-| AWS Cloud title | 15px bold, baseline `Cloud.y + 22`, `x = Cloud.x + 42` |
-| CIDR line | same x as the title, baseline `box.y + 34`, 12px regular `#232F3E` (never the group color, never on the title line) |
+| AWS Cloud title | 13px bold, baseline `Cloud.y + 22`, `x = Cloud.x + 42` |
+| CIDR line | same x as the title, baseline `box.y + 34`, 10px regular `#232F3E` (never the group color, never on the title line) |
 | Nested box top | `≥ box.y + 30`; `≥ box.y + 46` when the box shows a CIDR |
 | Region inside the Cloud | `≥ Cloud.y + 34` (document examples 40, slides 34) |
 | First node icon in a subnet | `≥ subnet.y + 28`; `≥ subnet.y + 46` with a CIDR (slides 28; documents 26–56, icon centered in a taller row) |
@@ -64,12 +64,12 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 | AZ row height, two-AZ slide | — | 144; 152 with an ASG header in the row; +18 when subnets show a CIDR |
 | Canvas margin around the drawing | ≤ 24 (examples 16) | hug the content (examples 2–16) |
 | Side-by-side Regions or VPC boxes | 24–40 apart | 24–40 |
-| Users ↔ AWS Cloud border | ≈ 80 (room for a 12px protocol label) | same |
+| Users ↔ AWS Cloud border | ≈ 80 (room for a 10px protocol label) | same |
 | On-premises ↔ Cloud border, VPN path (Internet + VPN icons) | 220–280 | same |
 | On-premises ↔ Cloud border, Direct Connect alone | 140–180; with a VPN path too, the one gap takes the VPN row's 220–280 | same |
 | Regional services row above the VPC | ~160 between centers | column beside the VPC, one per AZ row or gap |
 
-Slide vertical budget (titled, 540px at 12px text): Cloud header 34, Region and VPC headers 30 each
+Slide vertical budget (titled, 450px at 10px text): Cloud header 34, Region and VPC headers 30 each
 (VPC 46 with a CIDR), AZ rows 144, AZ gap 86, 8px paddings, the note (one legend row
 ≈ 30, three lines ≈ 60).
 
@@ -94,9 +94,9 @@ font size.
 - Emphasis, only when asked: `E = 64` (≈ 1.33 × S) for those few icons, `x = cx − E/2`
   on the same grid center, label baseline `cy + E/2 + 18`, connectors end `E/2 + 4` from
   the center.
-- Node label: 14px `#232F3E`, `text-anchor="middle"` at the icon's center x, baseline
+- Node label: 12px `#232F3E`, `text-anchor="middle"` at the icon's center x, baseline
   `icon.y + S + 18` (= `icon.y + 66`; every example).
-- Sub-caption: 12px, 16px below the label line (every example), `#545B64` in the
+- Sub-caption: 10px, 16px below the label line (every example), `#545B64` in the
   examples; route captions ("0.0.0.0/0 → TGW") are sub-captions.
 - One load balancer (ALB, NLB, GWLB) is one node in the AZ gap, in its tier's column, on
   the main line with Users and an IGW on the inbound path; zonal resources (NAT gateway,
@@ -114,9 +114,9 @@ For a VPC `<rect x=X y=Y width=W height=H>`:
 | Icon x on the left / right edge | `X − S/2` / `X + W − S/2` (= `X − 24` / `X + W − 24`) |
 | Icon y on the top / bottom edge | `Y − S/2` / `Y + H − S/2` |
 | Edge | the one facing what it connects to (IGW → Internet/Users, VGW → on-premises); IGW and VGW on different edges, or well apart on one edge so their lines don't cross |
-| Label | "IGW" / "VGW", 14px, at the border x (icon center), baseline `icon.y + S + 18` |
+| Label | "IGW" / "VGW", 12px, at the border x (icon center), baseline `icon.y + S + 18` |
 | Mask | one `fill="#FFFFFF"` rect drawn before the icon and label: `mask_w = max(S, tw + 8)`, `mask_x = cx − mask_w/2`, `mask_y = icon.y`, `mask_h = S + 24 = 72` (document) or `S + 22 = 70` (slide), +16 per extra label line. Examples: 48 × 72 in documents, 48 × 70 on slides |
-| Text width `tw` | ≈ 0.6 × font size per Latin character, 1.0 × per Hangul ("IGW" at 14px ≈ 25 → mask = icon width). `check_layout.py` estimates 0.55 × per Latin character |
+| Text width `tw` | ≈ 0.6 × font size per Latin character, 1.0 × per Hangul ("IGW" at 12px ≈ 22 → mask = icon width). `check_layout.py` estimates 0.55 × per Latin character |
 | Connectors | outside flow ends at the outer half, inside flow starts at the inner half, both on the icon's center line |
 
 Only the IGW and VGW straddle the border. Gateway endpoints sit inside the VPC outside
@@ -141,15 +141,15 @@ for no hub; see layout_spec.md → nodes):
 
 | Text | Size | Weight | Color |
 |---|---|---|---|
-| Node label | 14 | regular | `#232F3E` |
-| Container title | 14 | 600 | the group's border color |
-| AWS Cloud title | 15 | 600 | `#232F3E` |
-| Protocol / port connector label ("HTTPS :443") | 12 | regular | `#232F3E` (examples) |
-| Verb or attachment-type label ("아웃바운드", "VPC attachment"), sub-caption, note text | 12 | regular | `#545B64` |
-| Legend hop, note row label | 12 | 600 | `#232F3E` |
-| Step badge digit | 12 | 700 | `#FFFFFF` |
+| Node label | 12 | regular | `#232F3E` |
+| Container title | 12 | 600 | the group's border color |
+| AWS Cloud title | 13 | 600 | `#232F3E` |
+| Protocol / port connector label ("HTTPS :443") | 10 | regular | `#232F3E` (examples) |
+| Verb or attachment-type label ("아웃바운드", "VPC attachment"), sub-caption, note text | 10 | regular | `#545B64` |
+| Legend hop, note row label | 10 | 600 | `#232F3E` |
+| Step badge digit | 10 | 700 | `#FFFFFF` |
 
-Never below 12px. Scale with S (≈ 0.3 × S for node labels) if S changes. Allow 16–18px
+Never below 10px. Scale with S (≈ 0.25 × S for node labels) if S changes. Allow 16–18px
 per label line. First root `font-family` is a Korean font installed on this machine
 (`fc-list | grep -iE 'CJK KR|Pretendard'`).
 
@@ -169,7 +169,7 @@ per label line. First root `font-family` is a Korean font installed on this mach
   right when entering from above or below). The same route from several AZs: one trunk,
   one arrowhead on the center line.
 - Where the path leaves and rejoins the main line, break it ≥ 40 apart.
-- Connector label: 12px, near the middle of the longest horizontal part between
+- Connector label: 10px, near the middle of the longest horizontal part between
   container borders, 4–8px above the line — with a step badge on that part, badge left
   and label 6px right of it, both above. Beside a vertical part: right of the line
   (anchor start, line x + 10 document / + 8 slide). No room there: on the line, over a
@@ -181,15 +181,15 @@ per label line. First root `font-family` is a Korean font installed on this mach
 
 ## Step badges and legend ("Step legend")
 
-- Badge: `<circle r="10" fill="#232F3E"/>` plus the digit, 12px 700 `#FFFFFF`,
+- Badge: `<circle r="10" fill="#232F3E"/>` plus the digit, 10px 700 `#FFFFFF`,
   `text-anchor="middle"`, baseline `cy + 4`. Never ① glyphs.
 - On the diagram: on every hop from where the path leaves the main line until it
   rejoins it, badge bottom 4px above the hop's line (`cy = line.y − 14`), at the middle
   of the longest horizontal part; a hop crossing between two containers gets its badge
   in the gap between them.
-- Legend item: badge, then the hop 12px 600 `#232F3E` at `x = cx + 18`, baseline
-  `cy + 4`, then the description 12px `#545B64`. Left-aligned, steps only. The slide
-  examples write each item as one plain 12px `#545B64` text after the badge (no bold
+- Legend item: badge, then the hop 10px 600 `#232F3E` at `x = cx + 18`, baseline
+  `cy + 4`, then the description 10px `#545B64`. Left-aligned, steps only. The slide
+  examples write each item as one plain 10px `#545B64` text after the badge (no bold
   hop).
 
 ## The note ("The note — one place per diagram")
@@ -222,9 +222,9 @@ a step must say comes first (layout_spec.md → note).
 | Format | Limit |
 |---|---|
 | Document SVG/PNG | as large as the content needs (examples 1020 × 850 to 1514 × 1072; the lane-folded pipeline 1328 × 1501), but under ~1800px wide: a pipeline of more than ~8 nodes in one row folds into lanes (layout_spec.md, "Long pipeline") |
-| Slide with a title | ≤ 1108 × 540 for 12px text ≥ 10pt (every limit here is for 12px, the smallest size; a draft whose smallest text is F px fits F/12 times as much; examples 920–1107 × 470–540) |
-| Slide without a title | ≤ 1108 × 600 |
-| Slide under `text_fit.md`'s "The 8pt exception" (a slide the user asked for) | down to 8pt: ≈ 1380 × 675 titled, 1380 × 755 untitled; tell the user |
+| Slide with a title | ≤ 923 × 450 for 10px text ≥ 10pt (every limit here is for 10px, the smallest size; a draft whose smallest text is F px fits F/10 times as much; examples 920–1107 × 470–540) |
+| Slide without a title | ≤ 923 × 500 |
+| Slide under `text_fit.md`'s "The 8pt exception" (a slide the user asked for) | down to 8pt: ≈ 1150 × 562 titled, 1150 × 629 untitled; tell the user |
 
 ## Draft subset ("Composing the layout SVG")
 

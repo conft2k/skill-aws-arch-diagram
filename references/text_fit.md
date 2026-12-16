@@ -2,8 +2,8 @@
 
 Read this when a `next:` or `rule:` line names R-fit, when a slide comes out under 10pt,
 or when one diagram is wanted in two media. How the engine measures text at the reader's
-size (target 10pt on a fitted 16:9 slide or 11px in a 1200px document column, floor 8pt /
-9px, `text_scale: auto | off | <number>`) is defined in `layout_spec.md`, "Running it and
+size (target 10pt on a fitted 16:9 slide or 10px in a 1200px document column, floor 8pt /
+8px, `text_scale: auto | off | <number>`) is defined in `layout_spec.md`, "Running it and
 reading the output". This file says what to do about the result.
 
 Text size is level 3 of SKILL.md's order ("What the diagram is for, and when it is
@@ -13,8 +13,7 @@ list drawn, and keeps the medium the user asked for.
 ## Document R-fit
 
 In a document the drawing is shrunk to a 1200px column (a wiki or doc page at full
-width), so unscaled 12px text reaches 11px only on a canvas ≤ ~1300px wide and the 9px
-floor on one ≤ ~1600px; a typical slide-size draft (1000–1100px) passes as it is. A slide is judged by its fit to the 16:9 slide, so the same draft can
+width), so unscaled 10px text stays ≥ 10px on a canvas ≤ 1200px wide (it passes at native size) and ≥ 8px (the floor) up to ~1500px; a typical slide-size draft (1000–1100px) passes as it is. A slide is judged by its fit to the 16:9 slide, so the same draft can
 pass as a slide and fail as a document. Fix a document in this order: drop a column (a layout track, never an item of the
 request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
 then set a fixed `text_scale` (about 1.1–1.3; the engine's `auto` line gives the value): text grows faster than the canvas, since icons
@@ -72,11 +71,13 @@ the engine's; this table says what each one asks for.
 
 ## Slide text
 
-Every label on the slide — the 12px connector and
+Every label on the slide — the 10px connector and
 secondary labels included — must land at **≥ 10pt**. The pt size `layout.py` and
-the export report is what decides; as a planning figure, 12px text reaches 10pt on a
-titled canvas of at most **1108 × 540** (1108 × 600 without a title), and a draft
-whose smallest text is F px fits F/12 times that. Aim close to 16:8 (16:9 without a
+the export report is what decides; as a planning figure, 10px text reaches 10pt on a
+titled canvas of at most **923 × 450** (923 × 500 without a title), and a draft
+whose smallest text is F px fits F/10 times that. On a slide `text_scale: auto`
+usually enlarges the text about 1.2× to reach 10pt, so slide text ends near the old
+size. Aim close to 16:8 (16:9 without a
 title) so it fills the slide — but the canvas still hugs its contents; never pad
 toward the ratio. Get there by tightening the layout, shortening labels or
 splitting the diagram over two slides.
@@ -92,8 +93,8 @@ never several architectures on one slide.
 A slide is delivered at 8–10pt only when all of these hold:
 the user asked for a slide (a document request never becomes a slide to use it);
 tightening, shortening and splitting would each lose something the diagram must
-show; its smallest text is ≥ 8pt (12px text: a canvas up to about 1380 × 675 with a
-title, 1380 × 755 without); and nothing else is open — in the `layout.py` output the
+show; its smallest text is ≥ 8pt (10px text: a canvas up to about 1150 × 562 with a
+title, 1150 × 629 without); and nothing else is open — in the `layout.py` output the
 only problem is `SLIDE TOO SMALL` and the only rule left is R-fit (draft path:
 `check_layout.py` prints "Layout OK" and the export prints only its under-10pt
 note). Tell the user which slide is under 10pt, its smallest size and why it
@@ -104,7 +105,7 @@ list; a document image has no such exception.
 
 When the same diagram is wanted as a document image *and* a slide, use one spec only
 if it passes R-fit in both modes (`--mode document` and `--mode slide`): fitting the
-slide limits is not enough, since a slide-size draft is usually too wide for 11px in a
+slide limits is not enough, since a slide-size draft is usually too wide for 10px in a
 document column ("Document R-fit" above). Otherwise draw a compact slide draft next
 to the document one (same grammar and icons, fewer rows or a split) and tell the user.
 

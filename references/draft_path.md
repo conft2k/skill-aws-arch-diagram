@@ -62,13 +62,13 @@ line is `N problems (M auto-fixable with --fix)` or "Layout OK". Apply all the f
 one run as one batch of Edit calls, re-run, and repeat until "Layout OK".
 
 It flags a connector or container border crossing a label, icon or badge, labels
-overlapping each other or an icon, text under 12px, an arrowhead on a stub under
+overlapping each other or an icon, text under 10px, an arrowhead on a stub under
 20px, a trunk squeezed against a container border, a container CIDR not on its own line under the title, and circled-digit step legends — the defects that otherwise
 only show up in a render. Masked crossings (IGW/VGW on the VPC border) are allowed.
 
 It checks the draft's own px sizes, not the size a reader gets. For a draft delivered as
 a document image, compute `smallest font-size × min(1, 1200 / canvas width)`: it must be
-≥ 11 (the R-fit target `layout.py` applies on the spec path). Below that, narrow the
+≥ 10 (the R-fit target `layout.py` applies on the spec path). Below that, narrow the
 draft or enlarge its text, and run the check again. A slide's size is reported by the
 export.
 
