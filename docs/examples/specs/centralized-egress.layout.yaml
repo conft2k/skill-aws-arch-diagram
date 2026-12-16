@@ -1,6 +1,7 @@
 # Centralized egress through a Security VPC: App VPC A and App VPC B (EC2 → TGW ENI per AZ) → TGW (Spoke RT on the spoke side, Firewall RT on the Security VPC side) → Security VPC over two AZs (TGW subnet → firewall subnet → public subnet with NAT) → IGW → Internet
 name: centralized-egress
 mode: document
+text_scale: 1.2     # fixed: ten columns make the document ~1780px wide, so in a 1200px column the text is 8.1px, above the 8px floor but under the 10px target (R-fit); automatic enlargement stops here because its first step would move step badge 6 off its trunk branch
 cols: [ec2, att, rtsp, tgw, rtfw, seni, fw, nat, igw, inet]
 rows: [a1, a2, main, b1, b2]   # App VPC A on a1/a2, App VPC B on b1/b2: one template each over the same columns, so both come out identical; the Security VPC's AZs share the inner rows a2/b1
 

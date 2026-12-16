@@ -2399,7 +2399,7 @@ class Advisor:
             route = (f" — or, if it is a route's destination, give it its target in the same label "
                      f"('{t['s']} → <target>') so it isn't a bare CIDR")
             if not inside:
-                return "put it right under its container's title (same x, baseline title.y + 16)" + route
+                return f"put it right under its container's title (same x, baseline title.y + {CIDR_PITCH})" + route
             r = min(inside, key=lambda r: r[2] * r[3])
             title = self.titles[id(r[4])]
             # Only a CIDR still in its box's header row is surely that box's CIDR.
@@ -2543,12 +2543,13 @@ class Advisor:
         rest = re.sub(r"\s+", " ", t["s"].replace(phrase, " ")).strip(" -·,()→")
         keep = f" and keep only {rest!r} on the connector" if rest else " and drop the connector label"
         return (f'draw {phrase!r} as a node: <image href="bundle:{ref}" width="48" height="48"/> on this '
-                f"connector with {phrase!r} as its label 18px below it{keep}")
+                f"connector with {phrase!r} as its label {NODE_LABEL_DY}px below it{keep}")
 
     def gateway_mask(self, i, s):
         """An icon centered on a container border sits there on purpose (IGW/VGW on the VPC
         edge): the fix is the white mask of the guide, mask_w = max(S, label width + 8),
-        mask_h = S + 24 (+ 16 per extra label line: the document mask_extra and SUB_PITCH)."""
+        mask_h = S + the document mask_extra (+ SUB_PITCH per extra label line), down to the
+        last label's glyph bottom at least."""
         (x1, y1), (x2, y2) = s["p"], s["q"]
         x0, y0, xe, ye = i["box"]
         cx, cy = (x0 + xe) / 2, (y0 + ye) / 2
@@ -2558,7 +2559,8 @@ class Advisor:
         size = xe - x0
         tw = max((t["box"][2] - t["box"][0] for t in labels), default=0)
         mw = max(size, math.ceil(tw + K.MASK_TEXT_PAD))
-        mh = size + K.DOCUMENT.mask_extra + SUB_PITCH * max(0, len(labels) - 1)
+        mh = size + K.MODES["document"].mask_extra + SUB_PITCH * max(0, len(labels) - 1)
+        mh = max(mh, math.ceil(max((t["box"][3] for t in labels), default=y0) - y0 - 1e-9))
         ox, oy = i["off"]
         mask = (f'<rect x="{fnum(cx - mw / 2 - ox)}" y="{fnum(y0 - oy)}" width="{fnum(mw)}" '
                 f'height="{fnum(mh)}" fill="#FFFFFF"/>')

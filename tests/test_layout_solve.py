@@ -25,16 +25,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-import pytest  # noqa: E402
 import legacy_type  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _v11_type():
-    """The coordinates below reproduce drawings made with the v1.1 text sizes (see legacy_type)."""
-    with legacy_type.scope():
-        yield
-
+# The coordinates below reproduce drawings made with the v1.1 text sizes: the test classes
+# derive from legacy_type.TestCase, which runs each test with them under either test runner.
 
 import check_layout as CL  # noqa: E402
 import embed  # noqa: E402
@@ -468,7 +463,7 @@ def contains(outer: M.Box, inner: M.Box, gap=0.0):
 # =======================================================================================
 # Tests
 
-class ExampleTest(unittest.TestCase):
+class ExampleTest(legacy_type.TestCase):
     """Solved coordinates against the example drafts."""
 
     def report(self, name, rows):
@@ -602,7 +597,7 @@ class ExampleTest(unittest.TestCase):
         self.report("alb", rows)
 
 
-class ContainerSeparationTest(unittest.TestCase):
+class ContainerSeparationTest(legacy_type.TestCase):
     def fixture(self, accounts=False, mode="document"):
         if accounts:
             groups = [
@@ -715,7 +710,7 @@ class ContainerSeparationTest(unittest.TestCase):
             self.assertTrue(contains(g.groups["cloud"].rect, foot))
 
 
-class ConstraintTest(unittest.TestCase):
+class ConstraintTest(legacy_type.TestCase):
     """Every generated constraint holds; structure invariants."""
 
     def all_hold(self, spec, reqs=()):
@@ -1154,7 +1149,7 @@ class ConstraintTest(unittest.TestCase):
         self.assertEqual(g2.canvas_h, g2.drawing.y1 + 16 + 140 + 16)
 
 
-class FlowColumnTest(unittest.TestCase):
+class FlowColumnTest(legacy_type.TestCase):
     """Flow columns: col-only nodes stacked top → bottom, aligned in the parent's height,
     no rows of their own."""
     IDS = ["acm", "waf", "cw", "s3"]
@@ -1224,7 +1219,7 @@ class FlowColumnTest(unittest.TestCase):
         self.assertIn("centered in region", lines[1])
 
 
-class CycleTest(unittest.TestCase):
+class CycleTest(legacy_type.TestCase):
     def test_positive_cycle_reports_why_and_owner(self):
         spec = mini_spec()
         reqs = [Requirement("x", "col:pub", "col:app", 400, "arrow 48 + label", "edge:1"),
@@ -1275,7 +1270,7 @@ class CycleTest(unittest.TestCase):
         self.assertIn("col:nope", cm.exception.problems[0])
 
 
-class DeterminismTest(unittest.TestCase):
+class DeterminismTest(legacy_type.TestCase):
     def test_same_result_twice(self):
         for mk in (alb_spec, nfw_spec):
             a, b = LS.solve(mk(), []), LS.solve(mk(), [])
@@ -1285,7 +1280,7 @@ class DeterminismTest(unittest.TestCase):
             self.assertEqual(sa, sb)
 
 
-class ExplainTest(unittest.TestCase):
+class ExplainTest(legacy_type.TestCase):
     def test_every_track_explained(self):
         spec = nfw_spec()
         g = LS.solve(spec, [Requirement("x", "col:tgw", "col:eni", 320, "trunk corridor 76 + insets", "edge:2")])
@@ -1296,7 +1291,7 @@ class ExplainTest(unittest.TestCase):
             print("\n" + "\n".join(g.explain))
 
 
-class DrawTest(unittest.TestCase):
+class DrawTest(legacy_type.TestCase):
     def test_elements(self):
         spec = nfw_spec()
         g = LS.solve(spec, [])
@@ -1332,7 +1327,7 @@ class DrawTest(unittest.TestCase):
                     self.assertEqual(check(spec, g), [])
 
 
-class DiagonalTest(unittest.TestCase):
+class DiagonalTest(legacy_type.TestCase):
     """Siblings disjoint on both axes: a box and a node beside it on x when x takes no more
     room than y, so the node does not push the box's rows (and every box on them) down."""
 
@@ -1487,7 +1482,7 @@ def ell_spec(mode="document"):
                     "groups": groups, "nodes": nodes})
 
 
-class OverlayColumnsTest(unittest.TestCase):
+class OverlayColumnsTest(legacy_type.TestCase):
     """An overlay over subnets side by side (an ASG across AZ columns): its left edge in the
     leftmost member subnets, its right edge in the rightmost, spanning the AZ gap."""
 
@@ -1612,7 +1607,7 @@ class OverlayColumnsTest(unittest.TestCase):
         self.assertEqual(LS.solve(bare, []).warnings, [])
 
 
-class TwinTest(unittest.TestCase):
+class TwinTest(legacy_type.TestCase):
     """Containers of one structure anywhere in the drawing (same group type tree, titles but
     a VPC's own, CIDR line or not, node icons and caption line counts, track ranks) are drawn
     the same shape: equal size and equal offsets of what they hold, at the larger value."""

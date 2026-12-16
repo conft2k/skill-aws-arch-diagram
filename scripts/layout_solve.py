@@ -151,6 +151,8 @@ def _footprint(spec: Spec, n) -> _Foot:
     if n.on:
         mask_w = _up(max(S, tw + K.MASK_TEXT_PAD))
         mask_h = S + mc.mask_extra + K.SUB_PITCH * max(0, len(lines) - 1)
+        # mask_extra is set for the default icon's label: a larger icon's larger label is covered too
+        mask_h = max(mask_h, S / 2 + bot)
         w = mask_w
         bot = max(bot, -S / 2 + mask_h)
     h = _up(w / 2)

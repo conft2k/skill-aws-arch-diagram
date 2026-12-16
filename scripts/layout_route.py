@@ -789,6 +789,8 @@ def plan(spec: Spec) -> List[Requirement]:
                     req(va, vb, need, f"arrow {need - oa - ob:g} + ends {e.a}→{e.b}", soft)
                 if hor:
                     _label_req(spec, e, d, na, nb, ae, be, outer, req, va, vb, oa, ob)
+                else:
+                    _vlabel_req(spec, e, A, B, ci, ri, add, owner)
             elif oab and ((shape == HVH and hor) or (shape == VHV and not hor)):
                 continue                # no bend between the ends: _out_and_back_reqs
             elif (shape == HVH and hor) or (shape == VHV and not hor):
@@ -1205,6 +1207,30 @@ def _label_req(spec, e, d, na, nb, ae, be, outer, req, va, vb, oa, ob):
         # preferred: room for the badge beside the label, both above the line
         need = end_a + 2 * K.BADGE_R + COMBO_GAP + w + end_b
         req(va, vb, need, f"badge {e.step} + label {texts[0]!r} run", True)
+
+
+def _vlabel_req(spec, e, A: _End, B: _End, ci, ri, add, owner) -> None:
+    """A straight vertical line's label sits beside it, level with the middle (and with the
+    hop's badge on the other side). A node of the next column on a row between the line's
+    ends stands in that stretch, so its column starts past the label: without the room the
+    label slides to an end of the line, into the row of a box title or past a border."""
+    texts = [s for s in (e.label, e.verb) if s]
+    if not texts or e.a_kind != "node" or e.b_kind != "node" or isinstance(e.label_at, Place):
+        return
+    if e.label_at not in (None, "right", "left") or None in (A.cext, B.cext, A.rext, B.rext):
+        return
+    if A.cext != B.cext or A.cext[0] != A.cext[1]:
+        return
+    side = -1 if e.label_at == "left" else 1
+    lo, hi = sorted((A.rext[0], B.rext[0]))
+    need = spec.const.vlabel_dx + max(M.layout_text_width(s, K.TEXT_PROTO.size) for s in texts) \
+        + K.ICON_CLEAR + spec.S / 2
+    for n in spec.nodes.values():
+        if n.xy is not None or n.col is None or n.col2 is not None or n.row is None:
+            continue
+        if ci[n.col] == A.cext[0] + side and lo < ri[n.row] < hi:
+            pair = (f"node:{e.a}", f"node:{n.id}") if side > 0 else (f"node:{n.id}", f"node:{e.a}")
+            add("x", *pair, need, f"label {texts[0]!r} beside the line", owner, True)
 
 
 # =======================================================================================

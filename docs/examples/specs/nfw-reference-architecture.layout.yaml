@@ -37,7 +37,7 @@ edges:
   - {e: "tgw <-> eni.*", shape: HVH, bend_x: "rtfw.label.x0-14", step: 2, step_at: gap}   # out of the TGW's right side (its top and bottom carry the spoke lines), up / down just left of the Firewall RT's label and across to each ENI, so the table sits inside their bracket; step_at: badge 2 on the piece left of the Inspection VPC, not inside the TGW subnet
   - {e: "eni.* <-> fwe.*", step: 3}
   - {e: "fwe.* -> nat.*", step: 4}
-  - {e: "nat.* -> igw", trunk: true, step: 5}
+  - {e: "nat.* -> igw", trunk: true, step: 5, step_at: branch}   # the badge on NAT gateway 1's branch, as drawn so far (the stem is the longer piece at 10px text)
   - {e: "igw -> inet"}
 
 note:

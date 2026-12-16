@@ -19,16 +19,11 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-import pytest  # noqa: E402
 import legacy_type  # noqa: E402
 
 
-@pytest.fixture(autouse=True)
-def _v11_type():
-    """The coordinates below reproduce drawings made with the v1.1 text sizes (see legacy_type)."""
-    with legacy_type.scope():
-        yield
-
+# The coordinates below reproduce drawings made with the v1.1 text sizes: the test classes
+# derive from legacy_type.TestCase, which runs each test with them under either test runner.
 
 import check_layout as CL  # noqa: E402
 import embed  # noqa: E402
@@ -162,7 +157,7 @@ def scoped_drafts():
             yield draft
 
 
-class GroupStyleTest(unittest.TestCase):
+class GroupStyleTest(legacy_type.TestCase):
     def test_every_container_has_a_style(self):
         for d in scoped_drafts():
             for r in d.boxes:
@@ -211,7 +206,7 @@ class GroupStyleTest(unittest.TestCase):
         self.assertGreater(n, 10)
 
 
-class NodeTest(unittest.TestCase):
+class NodeTest(legacy_type.TestCase):
     def test_label_stack(self):
         for d in scoped_drafts():
             for i in d.icons:
@@ -257,7 +252,7 @@ TIGHTER = {("bedrock-dx-reference-architecture", "region", "cloud"),
 SLIDE_AZ_GAPS = {"slides/serverless-order-pipeline-2": 90}
 
 
-class InsetTest(unittest.TestCase):
+class InsetTest(legacy_type.TestCase):
     """The style table's top insets are minimums every example keeps (but TIGHTER)."""
 
     def test_nested_box_top(self):
@@ -356,7 +351,7 @@ class InsetTest(unittest.TestCase):
         self.assertEqual(gap, K.MODES["slide"].az_gap)
 
 
-class EdgeTest(unittest.TestCase):
+class EdgeTest(legacy_type.TestCase):
     def _note_area(self, d):
         r = next((r for r in d.rects if r["fill"].upper() == K.NOTE_FILL), None)
         return r
@@ -400,7 +395,7 @@ class EdgeTest(unittest.TestCase):
         self.assertEqual(below, 0)          # labels go above a horizontal line, badge or not
 
 
-class NoteTest(unittest.TestCase):
+class NoteTest(legacy_type.TestCase):
     def test_panel(self):
         n = 0
         for d in scoped_drafts():
@@ -489,7 +484,7 @@ class NoteTest(unittest.TestCase):
         self.assertGreaterEqual(n, 3)
 
 
-class ConstTest(unittest.TestCase):
+class ConstTest(legacy_type.TestCase):
     def test_markers_and_font(self):
         for d in scoped_drafts():
             with self.subTest(draft=d.name):
@@ -499,6 +494,32 @@ class ConstTest(unittest.TestCase):
                     got = re.sub(r"\s*\n\s*", "", got).replace("ns0:", "").replace(" />", "/>")
                     want = K.MARKER_ARROW if m.get("id") == "arrow" else K.MARKER_ARROW_START
                     self.assertEqual(got, want)
+
+    def test_slide_fit(self):
+        src = (ROOT / "scripts/svg2pptx.py").read_text(encoding="utf-8")
+        emu = {k: int(v) for k, v in re.findall(r"^(MARGIN|TITLE_H)\s*=\s*Emu\((\d+)\)", src, re.M)}
+        w_emu, h_emu = map(int, re.search(r"SLIDE_W, SLIDE_H = Emu\((\d+)\), Emu\((\d+)\)", src).groups())
+        self.assertEqual((w_emu - 2 * emu["MARGIN"]) / 12700, K.SLIDE_AVAIL_W_PT)
+        self.assertEqual((h_emu - 2 * emu["MARGIN"] - emu["TITLE_H"]) / 12700, K.SLIDE_AVAIL_H_PT[True])
+        self.assertEqual((h_emu - 2 * emu["MARGIN"]) / 12700, K.SLIDE_AVAIL_H_PT[False])
+        self.assertEqual(int(re.search(r"^MIN_PT = (\d+)", src, re.M).group(1)), K.SLIDE_MIN_PT)
+        self.assertAlmostEqual(K.slide_pt(1108, 540), 10.0, places=1)
+        self.assertLess(K.slide_pt(1108, 544), 10.0)        # QR 190: the GWLB slide at 544 is 9.9pt
+        self.assertAlmostEqual(K.slide_pt(1108, 600, title=False), 10.0, places=1)
+
+    def test_group_type_lookup(self):
+        for st in K.GROUP_STYLES.values():
+            self.assertEqual(K.group_type_of(st.stroke.lower(), st.dash, st.badge), st.type)
+        self.assertEqual(K.group_type_of("#7D8998", "6,4", None), "generic")
+        self.assertIsNone(K.group_type_of("#123456", None, None))
+        self.assertEqual(K.top_inset("vpc", "document", "box", cidr=True), 46)
+        self.assertEqual(K.top_inset("private", "document", "icon", cidr=True), 50)
+        self.assertEqual(K.top_inset("private", "slide", "icon"), 28)
+        self.assertEqual(K.top_inset("cloud", "slide", "box"), 34)
+
+
+class CouplingTest(unittest.TestCase):
+    """Relations between the constants as they are now (not the v1.1 sizes)."""
 
     def test_couplings(self):
         """The engine's offsets stay inside the checker's reaches (check_layout imports the
@@ -539,30 +560,8 @@ class ConstTest(unittest.TestCase):
         self.assertFalse(CL.slide_fits(K.SLIDE_MAX_W + 4, K.SLIDE_MAX_H[True], True))
         self.assertFalse(CL.slide_fits(K.SLIDE_MAX_W, K.SLIDE_MAX_H[True] + 4, True))
 
-    def test_slide_fit(self):
-        src = (ROOT / "scripts/svg2pptx.py").read_text(encoding="utf-8")
-        emu = {k: int(v) for k, v in re.findall(r"^(MARGIN|TITLE_H)\s*=\s*Emu\((\d+)\)", src, re.M)}
-        w_emu, h_emu = map(int, re.search(r"SLIDE_W, SLIDE_H = Emu\((\d+)\), Emu\((\d+)\)", src).groups())
-        self.assertEqual((w_emu - 2 * emu["MARGIN"]) / 12700, K.SLIDE_AVAIL_W_PT)
-        self.assertEqual((h_emu - 2 * emu["MARGIN"] - emu["TITLE_H"]) / 12700, K.SLIDE_AVAIL_H_PT[True])
-        self.assertEqual((h_emu - 2 * emu["MARGIN"]) / 12700, K.SLIDE_AVAIL_H_PT[False])
-        self.assertEqual(int(re.search(r"^MIN_PT = (\d+)", src, re.M).group(1)), K.SLIDE_MIN_PT)
-        self.assertAlmostEqual(K.slide_pt(1108, 540), 10.0, places=1)
-        self.assertLess(K.slide_pt(1108, 544), 10.0)        # QR 190: the GWLB slide at 544 is 9.9pt
-        self.assertAlmostEqual(K.slide_pt(1108, 600, title=False), 10.0, places=1)
 
-    def test_group_type_lookup(self):
-        for st in K.GROUP_STYLES.values():
-            self.assertEqual(K.group_type_of(st.stroke.lower(), st.dash, st.badge), st.type)
-        self.assertEqual(K.group_type_of("#7D8998", "6,4", None), "generic")
-        self.assertIsNone(K.group_type_of("#123456", None, None))
-        self.assertEqual(K.top_inset("vpc", "document", "box", cidr=True), 46)
-        self.assertEqual(K.top_inset("private", "document", "icon", cidr=True), 50)
-        self.assertEqual(K.top_inset("private", "slide", "icon"), 28)
-        self.assertEqual(K.top_inset("cloud", "slide", "box"), 34)
-
-
-class ModelTest(unittest.TestCase):
+class ModelTest(legacy_type.TestCase):
     def test_text_width(self):
         self.assertAlmostEqual(M.text_width("IGW", 14), 3 * 0.55 * 14)
         self.assertAlmostEqual(M.layout_text_width("IGW", 14), 3 * 0.6 * 14)
