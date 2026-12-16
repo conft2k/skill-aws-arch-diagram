@@ -398,6 +398,9 @@ class _Model:
                      f"track:{t.id}")
         if axis == "x":
             self._alias_order()
+            for a, b, d in spec.col_gaps:
+                if a in self.ci and b in self.ci:
+                    self.add("x", (f"col:{a}", 0), (f"col:{b}", 0), d, f"label room {fmt_num(d)}", f"track:{b}")
         for g in self.tree:
             self._group(axis, g, L, R)
         for g in self.overlays:

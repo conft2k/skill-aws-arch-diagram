@@ -730,6 +730,9 @@ class Spec:
     font_factor: float = 1.0                # active multiplier for this render (not YAML state)
     font_steps: Tuple[float, ...] = ()      # automatic passes round each preceding font size
     request: Optional[RequestSpec] = None   # the request list; None = not given
+    # (col a, col b, px): b − a ≥ px on x. Not a spec key: layout.compact_tracks sets it on a
+    # split spec (layout_split) to give a label its room back between two columns
+    col_gaps: Tuple[Tuple[str, str, float], ...] = ()
 
     @property
     def const(self) -> K.Mode:
