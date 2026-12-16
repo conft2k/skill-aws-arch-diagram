@@ -128,16 +128,22 @@ def _breaks(spec) -> List[Tuple[int, int]]:
             if e.step is None or e.step > a:
                 adj.setdefault(e.a, set()).add(e.b)
                 adj.setdefault(e.b, set()).add(e.a)
-        start = {y for e in by[a] for x in (e.a, e.b) for y in g.same(x)}
-        goal = {y for e in by[b] for x in (e.a, e.b) for y in g.same(x)}
-        seen, todo = set(start), list(start)
-        while todo and not seen & goal:
-            for y in adj.get(todo.pop(), ()):
-                for z in g.same(y):              # a line to a box reaches the ends in it, on every hop
-                    if z not in seen:
-                        seen.add(z)
-                        todo.append(z)
-        if not seen & goal:
+        # Walk from line end to line end. Where a line arrives (y) the walk goes on over any
+        # line with an end at the same place — y itself, a box that holds y, an end inside y —
+        # and it has met step b when y is at one of b's line ends. Two ends that only share a
+        # box around them are not the same place: nothing drawn joins them.
+        goal = {x for e in by[b] for x in (e.a, e.b)}
+        seen = {x for e in by[a] for x in (e.a, e.b)}
+        todo = list(seen)
+        met = any(g.same(y) & goal for y in seen)
+        while todo and not met:
+            for z in g.same(todo.pop()):
+                for y in adj.get(z, ()):
+                    if y not in seen:
+                        seen.add(y)
+                        todo.append(y)
+                        met = met or bool(g.same(y) & goal)
+        if not met:
             out.append((a, b))
     return out
 
@@ -207,15 +213,28 @@ def _flow(spec, g: _Graph, f) -> List[str]:
             continue
         hops.append((a, b))
     on: List[List] = []                          # the lines of each hop
-    for a, b in hops:
-        ia, ib = _ids(spec, a), _ids(spec, b)
-        if any(x in g.boxes(y) or y in g.boxes(x) for x in ia for y in ib):
-            on.append([])                        # one holds the other (an EC2 and its VPC): no line needed
-            continue
-        edges = g.between(ia, ib)
+    dep: List[str] = []                          # the previous hop's ends as drawn: a split overlay's
+    arr: List[str] = []                          # box the path arrived at is the box it leaves from
+    for n, (a, b) in enumerate(hops):
+        ia = arr if n and hops[n - 1][1] == a and arr else dep if n and hops[n - 1][0] == a and dep else _ids(spec, a)
+        ib = _ids(spec, b)
+        # No line is needed only where the path enters or leaves the drawing's lines: from its
+        # first node to the box that holds it, and from a box to the last node in it. In the
+        # middle a box does not join two things inside it.
+        held = ((n == 0 and any(y in g.boxes(x) for x in ia for y in ib))
+                or (n == len(hops) - 1 and any(x in g.boxes(y) for x in ia for y in ib)))
+        if held:                                 # a line drawn between exactly these two still holds a badge
+            edges = [e for e in spec.edges if (e.a in ia and e.b in ib) or (e.a in ib and e.b in ia)]
+        else:
+            edges = g.between(ia, ib)
         on.append(edges)
-        if not edges:
-            fails.append(f"no line {a} – {b} ({_names(spec, ia)} – {_names(spec, ib)})")
+        if edges:
+            dep = [i for i in ia if any(g.at(x, i) for e in edges for x in (e.a, e.b))]
+            arr = [i for i in ib if any(g.at(x, i) for e in edges for x in (e.a, e.b))]
+        else:
+            dep, arr = ia, ib
+            if not held:
+                fails.append(f"no line {a} – {b} ({_names(spec, ia)} – {_names(spec, ib)})")
     lo, hi = f.steps
     by = _by_step(spec)
     have = [k for k in by if lo <= k <= hi]      # the badges drawn, never the whole range
@@ -236,7 +255,7 @@ def _flow(spec, g: _Graph, f) -> List[str]:
             fails.append(f"badge {k} on {_edges_name(spec, by[k])} comes before badge {have[have.index(k) - 1]} "
                          "on the path")
             continue
-        pos = min(later)
+        pos = max(later)                         # the next number starts after the last line of this one
     for hop in on:
         if hop and all(e.step is not None and not lo <= e.step <= hi for e in hop):
             fails.append(f"{M.edge_name(spec, hop[0].n)}: " + OTHER_FLOW.format(k=hop[0].step)

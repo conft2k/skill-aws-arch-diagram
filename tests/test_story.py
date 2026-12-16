@@ -276,3 +276,59 @@ def test_request_line_shows_each_flows_ends_and_steps():
     _, line = S.request_check(request(spec, flows=[("f", "abcd", (1, 2)), ("g", "bc", (2, 2))]))
     assert line == ("request: 0/0 items drawn; flows 2/2 follow their paths; "
                     "flow 1: a → d, steps 1–2; flow 2: b → c, step 2")
+
+
+# ---- review round 2: each scenario as the review wrote it
+
+def held(holds):
+    return [{"id": "g", "type": "generic", "label": "Box", "_holds": holds}]
+
+
+def test_request_flow_does_not_cross_between_siblings_through_their_box():
+    """g holds b and c and the only line is a → b: [a, b, g, c] does not reach c."""
+    spec = chain([{"e": "a -> b", "step": 1}], steps=[1], nodes="abc", groups=held("bc"))
+    problems, _ = S.request_check(request(spec, flows=[("f", ["a", "b", "g", "c"], (1, 1))]))
+    assert problems == ['REQUEST FLOW request.flows[0] "f": no line b – g (B – Box)']
+    # the two places a box joins without a line: the first node's box, the last node's box
+    spec = chain([{"e": "g -> c", "step": 1}], steps=[1], nodes="abcd", groups=held("ab"))
+    assert S.request_check(request(spec, flows=[("f", ["a", "g", "c"], (1, 1))]))[0] == []
+    spec = chain([{"e": "a -> g", "step": 1}], steps=[1], nodes="abcd", groups=held("bc"))
+    assert S.request_check(request(spec, flows=[("f", ["a", "g", "c"], (1, 1))]))[0] == []
+
+
+def test_request_flow_keeps_the_badge_of_a_line_between_a_node_and_its_box():
+    """Badge 1 sits on the line b → g drawn inside g: [b, g] holds it."""
+    spec = chain([{"e": "b -> g", "step": 1}], steps=[1], nodes="ab", groups=held("b"))
+    assert S.request_check(request(spec, flows=[("f", ["b", "g"], (1, 1))]))[0] == []
+
+
+def test_request_flow_leaves_a_split_overlay_from_the_box_it_arrived_at():
+    """`acm ..> og` is drawn to og.2 and `og ..> alb` from og: no line joins the two boxes."""
+    data = layout_spec._read(ROOT / "tests/corpus/flowcol/r2-overlay-mixed.layout.yaml")[0]
+    data["edges"] = [{"e": "acm ..> og", "step": 1}, "og ..> alb"]
+    data["note"] = {"steps": [["ACM → group", "one"]]}
+    spec = layout_spec.load(data)
+    assert [(e.a, e.b) for e in spec.edges] == [("acm", "og.2"), ("og", "alb")]
+    problems, _ = S.request_check(request(spec, flows=[("f", ["acm", "og", "alb"], (1, 1))]))
+    assert len(problems) == 1 and "no line og – alb" in problems[0], problems
+    # each hop alone is drawn
+    assert S.request_check(request(spec, items=[("x", ["acm -- og", "og -- alb"])]))[0] == []
+
+
+def test_request_flow_starts_the_next_number_after_the_last_line_of_this_one():
+    """1 on a → b and a → c, 2 on a → d: along [b, a, d, a, c] the badges read 1, 2, 1."""
+    edges = [{"e": "a -> b, c", "step": 1, "step_each": True}, {"e": "a -> d", "step": 2}]
+    spec = chain(edges, steps=[1, 2])
+    problems, _ = S.request_check(request(spec, flows=[("f", "badac", (1, 2))]))
+    assert problems == ['REQUEST FLOW request.flows[0] "f": badge 2 on edges[1] (A → D) comes before badge 1 '
+                        "on the path"]
+    assert S.request_check(request(spec, flows=[("f", "bacad", (1, 2))]))[0] == []
+
+
+def test_story_does_not_meet_through_a_box_two_ends_only_share():
+    """1 on g → x, 2 on a → b, b → u, 3 on c → d, with u and c inside g: after step 2 the
+    line g → x is behind, and u and c are only siblings."""
+    edges = [{"e": "g -> x", "step": 1}, {"e": "a -> b", "step": 2}, "b -> u", {"e": "c -> d", "step": 3}]
+    spec = chain(edges, steps=[1, 2, 3], nodes="xabucd", groups=held("uc"))
+    # 1 → 2 meets: g's line reaches u inside it, and u – b is a line
+    assert [line.split(" do not meet")[0] for line in S.step_breaks(spec)] == ["story: steps 2 → 3"]
