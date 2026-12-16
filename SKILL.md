@@ -40,14 +40,19 @@ Judge every drawing in this order; a lower level never buys a higher one:
 2. **The story reads.** Each flow can be followed by its numbers; each badge sits on a
    line of the path its legend row names; the intent shows in the drawing or the legend.
 3. **It looks right.** `layout.py` ends with `Layout OK` and no `rule:` line; `export.py`
-   exits 0.
+   exits 0. The one rule a delivered drawing may keep is R-fit under the document floor
+   exception (`references/text_fit.md`).
 
 Stop conditions:
 - Never drop, merge or blur an item of the request list to clear a level-3 problem
   (R-fit, a crossing, the slide height).
 - Level 3 has a budget: after the first draft, at most two re-runs that only tune size or
-  width. When the budget is spent, or a `next:` line says to split, split the diagram
-  (by Region or by flow) in the medium the user asked for, or ask the user.
+  width, then one layout change. When the text is still under the target but at or
+  above the floor, and splitting would put flows the request draws together on separate
+  pages, keep the one page and deliver it under the document floor exception: a split
+  costs the story (level 2) to win a level-3 target. Split the diagram (by Region or by
+  flow) in the medium the user asked for, or ask the user, only when the text is under
+  the floor or the split separates no flows.
 - A document request stays a document. The 8pt exception exists only for a slide the
   user asked for.
 - When the engine cannot draw an item of the list, draw it on the draft path or ask;
@@ -98,8 +103,9 @@ directions, or one returns where the other goes on, give each flow its own line 
 the two nodes (an arrow each way, side by side, 40px apart with `from_offset` /
 `to_offset` ∓20), so the arrow a badge sits on says where
 that flow goes next. The legend heads each flow's rows with its name. Split into more
-drawings only when one page cannot hold the request at a readable size within step 5's
-tuning budget. Note in the list whether the request asks for one page, or for the flows
+drawings only when one page cannot hold the request at or above the text floor (8px in
+a 1200px column) within step 5's tuning budget; a page between the floor and the target
+stays one page (the document floor exception). Note in the list whether the request asks for one page, or for the flows
 to be compared side by side: then ask the user before splitting (a smaller text size, a
 slide, or two pictures). Otherwise split on your own: each drawing keeps the whole
 topology and numbers one flow, its `request:` keeps that flow's full path, the files end

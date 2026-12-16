@@ -50,8 +50,10 @@ draft. The engine does not count them; you do.
   so the picture is narrower and taller. For example, stack accounts as rows rather
   than side by side, or put a box under the one it hangs from. This run is outside the
   budget, and it is where the one-page goal is usually won: a hybrid DNS request with
-  three accounts that missed by tuning came to 1542px and 10.1px this way. Split only
-  if that still misses. Split by Region, or by flow when the flows use different parts
+  three accounts that missed by tuning came to 1542px and 10.1px this way. If it still
+  misses but the text is at or above the floor and the page draws more than one flow,
+  stop there and deliver it under "The document floor exception" below. Split only
+  if the text is under the floor, or the drawing has one flow. Split by Region, or by flow when the flows use different parts
   of the topology. A split that keeps every box in each drawing keeps the width too.
   A document stays documents; a slide becomes more slides. Each split drawing starts
   its own budget. Write a `mode: slide` spec for a document spec only when the user asked for a
@@ -59,6 +61,22 @@ draft. The engine does not count them; you do.
 - **When no split fits the request.** Do not deliver the diagram as it is and do not keep
   tuning: tell the user which diagram misses the target, its smallest text and the
   target, and what was tried, and ask how to go on.
+
+## The document floor exception
+
+A document is delivered with R-fit open when all of these hold:
+- the drawing draws two or more of the request's flows, and a split would put them on
+  separate pages;
+- its smallest text is at or above the floor (8px in a 1200px column);
+- the tuning budget and the one layout change are spent;
+- nothing else is open: R-fit is the only `rule:` line, and there are no problems and no
+  `REQUEST` lines.
+
+Tell the user the smallest text and the target ("one page at 9.2px, under the 10px
+target; split by flow, each page would reach about N px"), so they can ask for the split.
+The reason: two pictures make the reader set the flows side by side (level 2), while
+text a little under the target is still readable (level 3). A split that reaches the
+target on neither page is never better than the one page.
 
 ## `next:` lines
 
@@ -78,7 +96,7 @@ the engine's; this table says what each one asks for.
 | N4 | R-fit, and the smallest text is under the floor | Stop tuning: split the diagram in the medium asked for, or ask the user ("The tuning budget") |
 | N7 | R-fit on a document spec drawn with `--mode slide` | Write a slide spec only if the user asked for a slide ("One diagram as a document and a slide"); otherwise judge it as a document |
 | N6 | a slide at 8–10pt whose only open items are `SLIDE TOO SMALL` and R-fit | On the numbers it meets the 8pt exception; use it only when "The 8pt exception" holds in full |
-| N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then split or ask |
+| N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then change the layout once; still N5 on a page of two or more flows: deliver under "The document floor exception"; otherwise split or ask |
 | N9 | nothing is left for the engine | Export, then check the request list, the steps and the PNG (SKILL.md step 7) |
 
 ## Slide text
