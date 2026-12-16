@@ -101,7 +101,7 @@ the engine's; this table says what each one asks for.
 | N8 | the rule checker itself failed | Resolve the checker error before anything else |
 | N1 | the spec did not load | Fix every spec line reported, in one edit, then re-run |
 | N2 | a problem, or a rule other than R-fit, is left | Apply every `try:` line in one batch, then re-run; for a rule without one, `layout_spec.md`, "What to try for a rule" |
-| N4 | R-fit, and the smallest text is under the floor | Stop tuning: split the diagram in the medium asked for, or ask the user ("The tuning budget") |
+| N4 | R-fit, and the smallest text is under the floor | Stop tuning: change the layout once (a document narrower and taller, a slide along the side that fills it first), then split the diagram in the medium asked for, or ask the user ("The tuning budget") |
 | N7 | R-fit on a document spec drawn with `--mode slide` | Write a slide spec only if the user asked for a slide ("One diagram as a document and a slide"); otherwise judge it as a document |
 | N6 | a slide at 8–10pt whose only open items are `SLIDE TOO SMALL` and R-fit | On the numbers it meets the 8pt exception; use it only when "The 8pt exception" holds in full |
 | N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then change the layout once. Still N5: when the line names the document floor exception (a document with two or more flows, text at or above the floor), deliver under "The document floor exception" if it holds in full; otherwise split or ask |

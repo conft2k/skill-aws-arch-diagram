@@ -1788,7 +1788,8 @@ NEXT = {
     "N1": "next: fix every spec line above in one edit, then re-run",
     "N2": "next: apply every try: line above in one batch, then re-run (rules without try: "
           'references/layout_spec.md "What to try for a rule")',
-    "N4": "next: text under the floor ({actual} < {floor}{unit}): stop tuning — {split}, or ask the user",
+    "N4": "next: text under the floor ({actual} < {floor}{unit}): stop tuning — change the layout once ({layout}: "
+          "--explain), then {split}, or ask the user",
     "N5": "next: R-fit: tune size or width (text_scale ≈ {need}; widest column: --explain) — at most two "
           "tuning runs after the first draft, then {then}{auto}",
     "N6": "next: on the numbers this slide meets the 8pt exception; use it only if the user asked for a slide "
@@ -1809,6 +1810,9 @@ NEXT_REQUEST = {
     "MEDIUM": "draw it in the requested medium",
 }
 NEXT_SPLIT = {"document": "split the diagram (by Region or by flow) as a document", "slide": "split over slides"}
+# N4's layout change, by the mode drawn: the axis that limits the text (references/text_fit.md
+# "The tuning budget", What comes next).
+NEXT_LAYOUT = {"document": "narrower and taller", "slide": "along the side that fills the slide first"}
 NEXT_AUTO = " (auto already enlarged twice)"
 # How N5 ends. A document page of two or more flows with its text at or above the floor may
 # be delivered as it is: references/text_fit.md "The document floor exception" holds the
@@ -1868,7 +1872,8 @@ def next_action(spec: Spec, problems: int, slide: Optional[str], verdict: Sequen
         return NEXT["N9"]
     medium = requested_medium(spec)
     if actual < floor:
-        return NEXT["N4"].format(actual=f"{actual:.1f}", floor=floor, unit=unit, split=NEXT_SPLIT[medium])
+        return NEXT["N4"].format(actual=f"{actual:.1f}", floor=floor, unit=unit, split=NEXT_SPLIT[medium],
+                                 layout=NEXT_LAYOUT["slide" if spec.mode == "slide" else "document"])
     if document_on_slide:
         return NEXT["N7"]
     if (spec.mode == "slide" and slide and len(fit) == 1 and K.SLIDE_FLOOR_PT <= actual < K.SLIDE_MIN_PT

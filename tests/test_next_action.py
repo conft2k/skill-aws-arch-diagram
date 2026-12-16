@@ -110,11 +110,12 @@ def test_nothing_left():
 # ---- R-fit: decided on the first run
 
 def test_under_the_floor_stops_tuning_and_stays_in_the_medium():
-    doc = (f"next: text under the floor ({UNDER} < {FLOOR}px): stop tuning — split the diagram (by Region or "
-           "by flow) as a document, or ask the user")
+    doc = (f"next: text under the floor ({UNDER} < {FLOOR}px): stop tuning — change the layout once (narrower and "
+           "taller: --explain), then split the diagram (by Region or by flow) as a document, or ask the user")
     assert layout.next_action(spec(), 0, None, [FIT], text(UNDER)) == doc
     assert layout.next_action(spec(medium="document"), 0, None, [FIT], text(UNDER)) == doc
-    slide = "next: text under the floor (7.5 < 8pt): stop tuning — split over slides, or ask the user"
+    slide = ("next: text under the floor (7.5 < 8pt): stop tuning — change the layout once (along the side that "
+             "fills the slide first: --explain), then split over slides, or ask the user")
     assert layout.next_action(spec("slide"), 0, SLIDE, [FIT], text(7.5, "slide")) == slide
     assert layout.next_action(spec("slide", medium="both"), 0, SLIDE, [FIT], text(7.5, "slide")) == slide
     # a document request drawn with --mode slide never reads "split over slides"
@@ -308,8 +309,9 @@ def test_under_the_floor_a_document_request_is_not_told_to_become_a_slide(capsys
     assert float(actual) < FLOOR
     assert warning == (f"warning: smallest text {actual}px below target {TARGET}px and floor {FLOOR}px; "
                        "split the diagram" + (" or write a mode: slide spec" if slide_advice else ""))
-    assert out[-2] == (f"next: text under the floor ({actual} < {FLOOR}px): stop tuning — split the diagram (by "
-                       "Region or by flow) as a document, or ask the user")
+    assert out[-2] == (f"next: text under the floor ({actual} < {FLOOR}px): stop tuning — change the layout once "
+                       "(narrower and taller: --explain), then split the diagram (by Region or by flow) as a "
+                       "document, or ask the user")
     assert out[-1].startswith("Layout OK — 1 rule violation remains (R-fit FIT ×1): text-size issue only")
 
 
