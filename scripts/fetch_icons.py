@@ -10,7 +10,7 @@ which does this on first use, so running it by hand is optional:
     python3 scripts/fetch_icons.py --force       # rebuild even if icons.json is current
     python3 scripts/fetch_icons.py --zip PKG.zip # build from a zip downloaded by hand
 
-To move to a newer package, update PACKAGE, URL and SHA256 below (see SKILL.md,
+To move to a newer package, update PACKAGE, URL and SHA256 below (see references/output.md,
 "Updating the icon set").
 """
 import argparse

@@ -5,7 +5,7 @@ Start the spec from a starter template when one is close — `templates/multi-ac
 `templates/dx-vpn-tgw.layout.yaml`, `templates/cloudfront-vpc-origin.layout.yaml` — copied into the scratchpad;
 each passes every rule as a document and as a slide, and marks the lines to change with `# EDIT`.
 Text size in a document: unscaled 12px text stays ≥ 11px in a 760px column only on a canvas ≤ ~830px wide;
-wider, `text_scale` must enlarge it (auto stops after two steps; a fixed value then) — re-check the slide (SKILL.md step 6, "Document R-fit").
+wider, `text_scale` must enlarge it (auto stops after two steps; a fixed value then) — re-check the slide (`text_fit.md`, "Document R-fit").
 
 Every number and rule needed to draw a diagram, in one place, at the default icon size
 S = 48 and `text_scale` 1 (a scale multiplies the text sizes and the header geometry). Each value comes from `diagram_guide.md` (the section is named after the
@@ -101,7 +101,7 @@ font size.
 - One load balancer (ALB, NLB, GWLB) is one node in the AZ gap, in its tier's column, on
   the main line with Users and an IGW on the inbound path; zonal resources (NAT gateway,
   GWLBe, instances, RDS primary/standby, endpoint ENIs) once per AZ (a slide may fold
-  identical AZs: SKILL.md, "Folding AZs on a slide").
+  identical AZs: guide, "Zonal resources stay per AZ").
 - Short labels: "IGW", "VGW", "ALB", "NLB", "GWLB", "GWLBe", "EICE"; subnets by role
   ("Public subnet", "App subnet", "DB subnet").
 
@@ -221,10 +221,10 @@ a step must say comes first (layout_spec.md → note).
 
 | Format | Limit |
 |---|---|
-| Document SVG/PNG | as large as the content needs (examples 1020 × 850 to 1514 × 1072; the lane-folded pipeline 1328 × 1501) |
+| Document SVG/PNG | as large as the content needs (examples 1020 × 850 to 1514 × 1072; the lane-folded pipeline 1328 × 1501), but under ~1800px wide: a pipeline of more than ~8 nodes in one row folds into lanes (layout_spec.md, "Long pipeline") |
 | Slide with a title | ≤ 1108 × 540 for 12px text ≥ 10pt (every limit here is for 12px, the smallest size; a draft whose smallest text is F px fits F/12 times as much; examples 920–1107 × 470–540) |
 | Slide without a title | ≤ 1108 × 600 |
-| Slide under SKILL.md's "8pt exception" | down to 8pt: ≈ 1380 × 675 titled, 1380 × 755 untitled; tell the user |
+| Slide under `text_fit.md`'s "The 8pt exception" (a slide the user asked for) | down to 8pt: ≈ 1380 × 675 titled, 1380 × 755 untitled; tell the user |
 
 ## Draft subset ("Composing the layout SVG")
 

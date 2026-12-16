@@ -152,8 +152,14 @@ separate load balancers.
   document) into each AZ's target, and name the target group in the step description
   or in a 12px sub-caption under the first target (the nlb-mtls example).
 - **Zonal resources stay per AZ**: NAT gateways, subnets, EC2 instances, interface
-  endpoint ENIs and RDS primary/standby are drawn in each AZ they live in (a slide may
-  fold identical AZs: SKILL.md, "Folding AZs on a slide").
+  endpoint ENIs and RDS primary/standby are drawn in each AZ they live in. Never put a
+  zonal private resource (RDS, an instance, an interface endpoint) outside its subnet
+  container; a load balancer, internal ones included, is one node in the AZ gap instead.
+  **Folding AZs on a slide:** when every AZ's path is identical, a slide may draw one
+  representative path if the drawing says so (a container header or the note names the
+  AZs it stands for) and no service, connection, direction or route is dropped
+  (`docs/examples/specs/slides/centralized-egress.layout.yaml`). AZs that differ, or AZ
+  boxes the request names, stay drawn — split the slide instead.
 - **Per-AZ nodes only on request**: draw one LB node per AZ only when the diagram is
   about that behavior (static EIP per AZ, cross-zone load balancing, AZ failover) and
   the user asked for it. Say so in the reply.
@@ -198,6 +204,9 @@ AgentCore layer", "what changes in this migration"). Then:
 
 Gateways and endpoints are resources, not services, so they live in the `resource`
 set. Draw every one of them as its icon — never as a text chip, pill or labeled box.
+Only an Internet gateway or a VGW sits on the VPC border; nothing else does. Gateway
+endpoints (S3, DynamoDB) go inside the VPC box, outside the subnets; interface endpoints
+go inside their subnet.
 
 | Thing in the system | Icon | Placement |
 |---|---|---|
@@ -325,19 +334,29 @@ halos (a white-stroked copy of the text): PowerPoint text boxes have no stroke, 
 export.py rejects stroked text — the white mask rect is the only way to keep a line
 off a label.
 
-**A service with an official icon is never just text.** If a connector would carry
-the name of an AWS service or resource — "Site-to-Site VPN", "Direct Connect",
-"PrivateLink", "VPC peering" — and `find_icon.py` finds its icon, put that icon on the
-path as a node (with its label below, the same size `S` as every node) and keep only
-the protocol on the connector ("IPsec", "GENEVE :6081"). Place it where the reader
+**A service with an official icon is never just text.** Every AWS service or resource
+in the diagram that has an official icon is drawn as that icon — including the ones that
+are easy to leave as a connector label or a text box: Site-to-Site VPN, Direct Connect,
+PrivateLink, VPC peering, TGW peering, Transit Gateway, Global Accelerator, CloudFront,
+WAF, NAT gateway, endpoints, route tables. Run `find_icon.py` on every service or
+resource you are about to write as text; if it returns a score-95 `service/` or
+`resource/` hit, put that icon on the path as a node (with its label below, the same
+size `S` as every node). Connector labels carry only protocols, ports and verbs
+("IPsec", "HTTPS :443", "GENEVE :6081", "read/write"). Place the icon where the reader
 expects it on the path: Site-to-Site VPN follows the same placement as Direct Connect —
 both are AWS services built for the external connection, so both icons sit **outside the
 AWS Cloud box**, between the on-premises group and the Cloud border (see below and
-"Technical correctness"). Don't add a duplicate when
-another node already is that service (a GWLBe is the PrivateLink endpoint). A TGW
+"Technical correctness"). A TGW
 peering is drawn the way the AWS docs draw it: the peering connection icon
-(`resource/Amazon-VPC_Peering-Connection`) on the TGW–TGW line, labeled "TGW peering".
-Only a connection with no icon in the bundle stays a connector label.
+(`resource/Amazon-VPC_Peering-Connection`) on the TGW–TGW line, labeled "TGW peering" —
+across Regions, in the gap between the Region boxes.
+Three exceptions: a service already shown by another node (the GWLBe *is* the
+PrivateLink endpoint — drop "PrivateLink" from the label rather than adding a second
+icon); a connection type with no icon in the bundle stays a connector label; and a
+subnet route table shown only by its routes (the sub-caption of that subnet's node)
+needs no node — the icon is required when the table itself is drawn.
+`check_layout.py` flags connector labels that name a service with an icon (SERVICE AS
+TEXT), and the spec loader rejects them.
 
 **Show what a hybrid connection runs over.** A Site-to-Site VPN is IPsec over the
 public Internet, so its path is customer gateway → `resource/Internet` →
@@ -361,8 +380,9 @@ Site-to-Site VPN on the Internet path). check_layout.py reports OUTSIDE CLOUD fo
 Internet or VPN icon drawn inside the Cloud.
 
 **Never invent or hand-draw a service icon.** If a service isn't in the bundle,
-use the closest category icon or a plain labeled rounded rect — don't approximate the
-official mark.
+use the closest category icon or a plain labeled rounded rect, and say so to the user —
+don't approximate the official mark, and don't swap in PowerPoint's built-in icons or
+clip art ("Finding the right icon" says where to look before concluding there is none).
 
 ## Bedrock and AgentCore
 
@@ -385,8 +405,23 @@ skill's directory, `${CLAUDE_SKILL_DIR}` in SKILL.md):
 python3 <skill-dir>/scripts/find_icon.py "s3" "step functions" "cloudfront"
 ```
 
-It prints ranked `set/name` references. List a whole set with
-`python3 <skill-dir>/scripts/find_icon.py --list service`.
+It prints ranked `set/name` references (e.g. `service/AWS-Lambda`,
+`group/AWS-Cloud-logo_32`, `resource/Amazon-VPC_Internet-Gateway`). Common abbreviations
+and names are aliased (alb, ecs, s3, vpc, igw, nat, vpce, eice, rtb, tgw attachment, dx,
+dxgw, vpn/s2s, ram, sso, ecs task, aurora writer, on-prem, users, and Korean words such
+as 사용자, 온프레미스, 데이터센터, 전용선), each word of a longer query too
+(`"s3 bucket"`); a query with no match prints the closest names, and one with no icon of
+its own (`az`, `sg`, `vpc origin`) says what to draw instead. The sets are `service`,
+`resource`, `group` and `category`; list a whole set with
+`python3 <skill-dir>/scripts/find_icon.py --list resource`. Write the full `set/name`
+ref as the spec's `icon:` (an abbreviation there works only when it scores 95 alone;
+container badges come from the group `type`).
+
+If nothing in `service` matches, search `resource` before concluding there is no icon —
+gateways, endpoints, instances, tables and buckets are resources. An icon filed under
+another service still counts when it is the package's only icon for the thing (route
+tables are `resource/Amazon-Route-53_Route-Table`). Only if neither set has it, follow
+"Never invent or hand-draw a service icon" above.
 
 ## Composing the layout SVG
 
@@ -440,8 +475,8 @@ Copy this as the starting point; it follows the nesting order, compact 16–24px
 container padding, 14px labels, one icon size, AZs as rows and tiers as columns, one
 ALB node in the gap between the AZ rows, the IGW-on-the-border rule, and one arrow to
 a target group spanning the AZs with a zonal EC2 instance in each (it is
-`docs/example.svg`, exported with inlined icons; copy it as a draft the way SKILL.md's
-draft path copies an example, or start from `docs/examples/specs/example.layout.yaml`). Grow containers only as far as their contents need.
+`docs/example.svg`, exported with inlined icons; copy it as a draft the way
+`draft_path.md` copies an example, or start from `docs/examples/specs/example.layout.yaml`). Grow containers only as far as their contents need.
 
 ```svg
 <svg viewBox="0 0 670 594" xmlns="http://www.w3.org/2000/svg" font-family="'Noto Sans CJK KR', 'Pretendard', Arial, sans-serif">
@@ -598,10 +633,9 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   Never go below 12px. Scale the sizes with `S` (≈ 0.3 × S for node labels) if you
   change it, and give each label line 16–18px of height when you compute spacing.
   On the slide the px sizes become points through the fit-to-slide scale, so the
-  canvas size decides the result: every label must come out at **≥ 10pt** (12px text:
-  a titled canvas of at most 1108 × 540; larger text fits a proportionally larger
-  canvas). Tighten or split the diagram before going under 10pt; 8–10pt (12px text:
-  ~1380 × 675) is delivered only under SKILL.md's "8pt exception", and never less.
+  canvas size decides the result: every label must come out at **≥ 10pt**. The planning
+  figures and the ways to get there are in `text_fit.md`, "Slide text"; 8–10pt is
+  delivered only under its "The 8pt exception", and never less.
 - **Color discipline.** Icons carry their own colors; keep containers, text, and
   connectors in the AWS neutrals (squid ink `#232F3E`, group border colors above).
   Don't add rainbow connectors.
@@ -996,7 +1030,26 @@ check every hop and caption against how the services actually behave:
 - **Container (EKS/ECS)**: VPC > subnets > cluster; show ALB, node groups, ECR.
 - **Hybrid (EKS Hybrid Nodes, Direct Connect)**: Corporate-data-center group on one side,
   AWS Cloud on the other, connected via Direct Connect / VPN / Transit Gateway icon.
-- **Global network (AWS Cloud WAN)**: Regions as columns. The **core network is a
+- **Global network (AWS Cloud WAN)**: Regions as columns.
+  **What the drawing must show**, whichever way it is drawn:
+  - the core network, and one core network edge per Region, joined by the backbone;
+  - every segment, and that a segment is the same segment in every Region;
+  - for every VPC in every Region, which segment its attachment belongs to;
+  - each network function group (NFG) and the inspection VPCs attached to it;
+  - the policy intent, in a line label or a legend description: which segment pairs are
+    inspected (send-via, single hop or dual hop) and where traffic leaves (send-to).
+
+  **How to draw it on the engine path** (a new diagram): the core network is a
+  `cloudwan` group with `over:` (its badge is `service/AWS-Cloud-WAN`, label "Core
+  network"), one `resource/AWS-Cloud-WAN_Core-Network-Edge` node per Region on the main
+  line, joined by an "AWS 백본" line; VPCs stay outside the core network, in their
+  Region column, and each attachment is one line.
+  <!-- E6: segment pattern -->
+  The engine draws no segment row across Regions and no junction dot
+  (`layout_spec.md`, "What the engine cannot do yet, and the way out").
+
+  **How to draw it on the draft path** (when the request asks for segment rows):
+  The **core network is a
   container** that holds everything that belongs to it — the segments and the core
   network edges: a purple `#8C4FFF` dashed 2px band across every Region, with the
   `service/AWS-Cloud-WAN` icon as its 24px corner badge and the label "Core network"

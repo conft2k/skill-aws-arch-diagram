@@ -49,6 +49,7 @@ edges:
 | `text_scale` | `auto` (default), `off`, or a positive numeric font multiplier (e.g. `1.4`); see below |
 | `cols` / `rows` | the tracks, left → right / top → bottom |
 | `groups`, `nodes`, `edges`, `note`, `raw` | below |
+| `request` | optional: what the reader must find, checked against the drawing ("request" below) |
 
 Ids match `[A-Za-z0-9_-]+`; node and group ids share one namespace; track ids are unique
 across cols and rows (a node may share its track's name, `igw` above).
@@ -418,7 +419,9 @@ two workload accounts and a Network account this way.
   `ALB`) — must become nodes all the same: look for them yourself.
 - Step badges: `step: n` (first instance only), plus `step_each: true` (every instance),
   or `steps: {gwlbe.1: 4, gwlbe.2: 4}` per instance. Every number needs exactly one
-  `note.steps` row and the reverse (the loader checks).
+  `note.steps` row and the reverse (the loader checks). One line instance holds one
+  badge: when two flows run over the same line, only one of them can number it, so draw
+  one diagram per flow.
 - `step_at`: `mid` (default: the longest piece), `start`, `end`, `gap` (the piece outside
   every container), `stem` / `branch` (trunks), or `[x, y]` expressions. `label_at`: auto
   (above a horizontal piece, right of a vertical one; with a badge on the piece the two
@@ -520,6 +523,45 @@ note:
     - ["IGW → GWLBe", "IGW 엣지 RT가 App 서브넷 CIDR(10.0.1.0/24, 10.0.2.0/24)을 같은 AZ의 GWLBe로 보내, 들어오는 트래픽이 EC2보다 먼저 검사 경로로 갑니다."]
 ```
 
+## request
+
+Optional. The request list of SKILL.md step 1, written before the rest of the spec: what
+the reader must find, which flows there are and the medium. The engine compares the
+drawing with it; a spec without `request:` draws and reports as before.
+
+```yaml
+request:
+  medium: document              # document | slide | both
+  items:                        # what the reader must find; has: spec ids or "a -- b" lines (any op, either way)
+    - {what: "us Prod VPC attached to production", has: "pvu -- spu"}
+    - {what: "Network Firewall in each Inspection VPC", has: [fwu, fwe]}
+    - {what: "IGW → Internet in each Region", has: ["igwu -- inu", "igwe -- ine"]}
+  flows:
+    - {what: "1: us Prod EC2 → eu Dev EC2 (dual-hop)", path: [ec2pu, spu, cwu, fwu, cwu, cwe, fwe, cwe, sde, ec2de], steps: [1, 6]}
+    - {what: "2: eu Dev EC2 → Internet (send-to)", path: [ec2de, sde, cwe, fwe, nate, igwe, ine], steps: [7, 11]}
+```
+
+- `items[].has`: a node id, a group id, a `*` pattern, or a line `"a -- b"`; one or a
+  list. A line matches an edge between the two in either direction, whatever its
+  operator, and an end that is a group also matches an edge ending inside it. Write
+  `what` in step 1 and add `has` as you give the nodes and edges their ids.
+- `flows[].path`: the node ids the flow passes, in order; `steps: [first, last]` is the
+  range of its badge numbers. Every neighboring pair of the path needs a line, and every
+  badge of the range must sit on a line of the path, rising along it. Going straight
+  back over a line (A → B → A) is one hop.
+- `medium` must agree with the spec's `mode` (or `--mode`); `both` agrees with either.
+
+Each mismatch is a `REQUEST` line and counts as a problem, so the last line cannot be
+`Layout OK` until the drawing holds every item: a `has` target that is not drawn, a
+path pair with no line, a badge off its path (or a path line that carries the step of
+another flow, since one line holds one badge), a medium that differs. An id in `has` or
+`path` that the spec does not define is reported the same way, not as a spec error: the
+drawing is still written. Only a malformed `request:` is a spec error.
+
+The engine sees presence and connection only. Whether a line really is the attachment
+its `what` names, or a label says what the request meant, is still yours to check
+(SKILL.md step 7). Change `request:` only when the user changes the request.
+
 ## Expressions and raw
 
 Hints that take a position (`bend_x`, `bend_y`, `points`, `step_at` / `label_at` `[x, y]`,
@@ -553,7 +595,8 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   again, at most twice, by `min(1.8, target / actual)` each time, rounded to integer px.
   It keeps the previous result if text becomes smaller or check/other rule counts increase.
   `text_scale: off` preserves the original layout; a number fixes the multiplier and
-  disables retries. Text still below the floor needs a split diagram or a `mode: slide` spec.
+  disables retries. Text still below the floor needs a split diagram, in the medium the
+  user asked for (`text_fit.md`, "The tuning budget").
 - **Spec errors** (exit 1, nothing written): one line each, located — `nodes[1] alb: icon:
   alias 'alb' has no match scoring ≥ 95; write the full ref — candidates: …`, then `N
   problems in the spec`. Fix them all, re-run.
@@ -646,14 +689,43 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   starts with `Layout OK` (exit 0) or `N problems` (exit 1), followed, when needed, by
   `— 3 rule violations remain (R-flow F3 ×2, R-flow F5 ×1): fix them with the spec hints before delivering`.
   Change the spec and re-run until `Layout OK` **and no rule violations remain** (the
-  one other way to deliver is SKILL.md's "8pt exception", for a slide only); see
-  [the rule-to-spec table in SKILL.md](../SKILL.md#6-run-the-engine-until-layout-ok-with-no-rule-violations).
-  R-fit alone is a text-size issue: adjust `text_scale`, shorten labels, rearrange tracks
-  or split the diagram — for at most the two tuning re-runs SKILL.md step 6 allows
-  ("When to stop re-running", which also covers several specs and changes after a clean run). For a document spec run with `--mode slide`, write a slide spec
-  (see `docs/examples/specs/slides/`) and check again. A rule checker error also appears
+  one other way to deliver is the 8pt exception, for a slide the user asked for only:
+  `text_fit.md`, "The 8pt exception"); see "What to try for a rule" below.
+  R-fit alone is a text-size issue, with a budget of tuning re-runs: `text_fit.md`
+  ("Document R-fit", "The tuning budget"). A rule checker error also appears
   in the last line; resolve it before delivering. Then look at the PNG.
   The same spec always gives a byte-identical draft.
+- **Request and story lines**, after the `rule:` lines and before the last line, in this
+  order. None of them changes the draft.
+  - `REQUEST …` lines: one per mismatch between `request:` and the drawing; each counts
+    as a problem ("request" above). Then one `request:` line with the totals.
+  - `steps:` and one line per badge number: the line the badge sits on, by its two ends,
+    next to the legend row for that number. Nothing is judged; compare the two yourself.
+  - `story:` lines: two consecutive steps whose lines do not meet through a line without
+    a lower step. Either the badge is on the wrong line, or the later step starts
+    another flow or a setup action — then say so in its legend row.
+  - `no line:` the nodes that no line reaches, themselves or through a group that holds
+    them (route tables with `for:` left out). Information only: many nodes rightly have
+    no line (ACM, CloudWatch); check each against the request list.
+  - `next:` exactly one line, the one action to take now (`text_fit.md`, "`next:` lines").
+
+### What to try for a rule
+
+For a remaining rule, use its named owners to find the spec items and try these existing
+keys (syntax and constraints: ["edges"](#edges)). Check the PNG after the rules pass;
+moving a label must keep it visibly attached to its own flow.
+
+| Rule left | What to try in the spec |
+|---|---|
+| R-flow F1: flows overlap | Separate ports with `from_offset` / `to_offset`; change `shape` or `bend_x` / `bend_y`. Use `trunk: true` only for instances of one flow meant to merge. |
+| R-flow F2: flows align across a short gap | Change the end sides or offsets, or separate tracks with `min_gap_before`. |
+| R-flow F3: crossing reads as a junction | Move a bend with `bend_x` / `bend_y`, change `shape`, or move the nodes to other tracks so the crossing clears bends and end icons. |
+| R-flow F4: arrowhead target is ambiguous | Check `e:` names the intended node/group; adjust `from_side` / `to_side`, offsets or tracks. If using `points`, correct the endpoint too. |
+| R-flow F5: label/badge belongs to another line | Try `label_at: above` / `right` and `step_at: start` / `end` / `stem` / `branch`; separate nearby routes or tracks. A point placement must still read beside its own line. |
+| R-label L1: label is on the wrong side | Use `label_at: above` for a horizontal piece or `right` for a vertical one; make room with `min_gap_before` or container padding. |
+| R-label L2: badges and legend disagree | Match `step` / `steps` / `step_each` to `note.steps`, with one note row per step number. |
+| R-twin TWR: twins' rows in another order | Reorder `rows:` as the `try:` says, so each box lists the same subnets top to bottom; when the boxes share rows, change the `at` row of the nodes it names instead. |
+| R-rt RT1–RT5: table association is unclear | Check `for:` / `via:`; move the table's `at` tracks or `dx` / `dy` beside its associated lines/subnets, within their bracket and clear of other flows. |
 
 ## Common patterns (all from `docs/examples/specs/`)
 
@@ -719,15 +791,21 @@ rows: [{id: svc, flow: 160}, az1, main, az2]
 ## What the engine cannot do yet, and the way out
 
 - **Slides from a document spec**: `--mode slide` uses slide spacing but shortens nothing;
-  the document examples come out at 7.4–8.2pt. Write a slide spec (short labels and
-  captions, a note of ≤ 3 short lines, the services row as a column), or take the draft
-  path from `docs/examples/slides/`.
+  the document examples come out at 7.4–8.2pt. When the user asked for a slide, write a
+  slide spec (short labels and captions, a note of ≤ 3 short lines, the services row as
+  a column), or take the draft path from `docs/examples/slides/`.
 - **A bus with drops** (`fork: bus`, phase 2) is drawn as a trunk fork with a warning;
   bedrock-dx draws its buses as `points` edges, one per segment.
 - **Gateways on a top / bottom border**, border nodes inside a template, nested or
-  multi-row templates, emphasis size (64), a TGW route table drawn as a table, Cloud WAN:
+  multi-row templates, emphasis size (64), a TGW route table drawn as a table:
   not in the engine. Multi-account diagrams need no layout of their own: `account` boxes
   nest like the other groups (see "groups").
+- **Cloud WAN**: the engine draws the core network as a `cloudwan` group with `over:`
+  (its dash pattern is a guess: the guide gives none) and everything else from ordinary
+  nodes, groups and edges (guide, "Common diagram types", Cloud WAN, engine path). It
+  does not draw a segment row box across Regions or a junction dot where an attachment
+  crosses it; a request that needs those takes the draft path.
+- **Two badges on one line**: a line instance holds one step badge ("edges").
 - **No key picks the label / badge piece** beyond `step_at` / `label_at`; **no key aligns a
   node to another group's side**; `gap()` treats every icon footprint as an obstacle.
 - **`points`** reserve no space (widen with `min_gap_before` / `pad_top`) and cannot use
