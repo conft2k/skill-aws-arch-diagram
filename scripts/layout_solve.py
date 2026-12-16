@@ -67,7 +67,7 @@ from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import layout_const as K  # noqa: E402
 from layout_model import (  # noqa: E402
-    Box, Element, Expr, Geometry, GroupGeom, NodeGeom, Requirement, SolveError, Spec, TextLine,
+    Box, Element, Expr, Geometry, GroupGeom, LayoutError, NodeGeom, Requirement, SolveError, Spec, TextLine,
     el_image, el_rect, el_text, fmt_num, layout_text_width, split_eid, union_all,
 )
 
@@ -3108,6 +3108,8 @@ def sub_spec(spec: Spec, gid: str) -> Optional[Spec]:
     used = set(tracks(nodes))
     for g in groups.values():
         used.update(g.cols or ())
+        if g.id in keep:
+            used.update(g.span_cols or ())        # a span's own columns, also between the nodes'
     plain = [t for t in spec.cols if t.id in used and (t.alias_of is None or t.alias_of not in used)]
     plain.sort(key=lambda t: place[t.id])          # stable: an alias standing alone takes its column's place
     cols = []
@@ -3145,23 +3147,25 @@ def _alone(spec: Spec, gid: str, reqs: Sequence[Requirement], decisions: Optiona
             return v[5:] in sub.nodes
         return v.startswith("group:") and v[6:].rpartition(".")[0] in sub.groups
 
-    ends = set(sub.nodes) | set(sub.groups)
-    kept = {e.n for e in spec.edges if e.a in ends and e.b in ends}
-
     def mine(r):
-        """A route requirement of a line the subtree keeps, between two of its variables (a
-        line that leaves the subtree can ask for room between two nodes inside it)."""
-        kind, ref, _ = split_eid(r.owner)
-        return own(r.a) and own(r.b) and (kind != "edge" or (ref.isdigit() and int(ref) in kept))
+        return own(r.a) and own(r.b)
 
     try:
+        # the subtree's own lines planned among themselves: the whole spec's plan keeps one
+        # owner per requirement, so a line that leaves the subtree may own the room a line
+        # inside it asks for as well; from `reqs` only what no line owns
+        import layout_route
+        routes = [r for r in layout_route.plan(sub) if mine(r)] \
+            + [r for r in reqs if mine(r) and split_eid(r.owner)[0] != "edge"]
         # the whole solve, as the drawing's: which diagonal pairs go apart on x is decided
-        # with y, and a pair inside the subtree is its own need
-        xv = _solve_once(sub, [r for r in reqs if mine(r)], None, decisions, [])[2]
-    except (SolveError, KeyError):
+        # with y, a pair inside the subtree is its own need, and so is the room that keeps
+        # its sibling boxes apart (_separate_containers)
+        geom = solve(sub, routes, None, decisions)
+    except (LayoutError, KeyError):
         return None
-    return (xv[f"group:{gid}.R"] - xv[f"group:{gid}.L"],
-            {t.id: xv[f"col:{t.id}"] for t in sub.cols if f"col:{t.id}" in xv})
+    if gid not in geom.groups:
+        return None
+    return geom.groups[gid].rect.w, {t.id: geom.cols[t.id] for t in sub.cols if t.id in geom.cols}
 
 
 def imposed_widths(spec: Spec, reqs: Sequence[Requirement], geom: Geometry,

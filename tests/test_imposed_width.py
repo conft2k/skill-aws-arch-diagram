@@ -246,3 +246,40 @@ def test_gaps_are_compared_in_the_boxs_column_order():
     b, got = widths(out, [wide])
     assert [(a, c) for a, c, *_ in got["low"].gaps] == [("c1~1", "c2~1")]
     assert got["low"].imposed > 100
+
+
+# review of ab9839a..bfe34cb
+
+@pytest.mark.parametrize("outside_first", [True, False])
+def test_room_two_lines_ask_for_alike_stays_when_only_one_of_them_leaves_the_box(outside_first):
+    """The plan keeps one owner per requirement (the first line to ask): with the line that
+    leaves the VPC written first, the same room the line inside asks for went with it."""
+    long_label = "a label long enough to need a great deal of room beside its line"
+    edges = [{"e": "a -> c", "label": long_label}, {"e": "a -> d", "label": long_label}]
+    spec = boxes([node("a", "vpc", "c1", "r1"), node("b", "vpc", "c2", "r2"), node("d", "vpc", "c1", "r3"),
+                  node("c", "cloud", "c1", "r4")], ["c1", "c2"], ["r1", "r2", "r3", "r4"],
+                 edges=edges if outside_first else edges[::-1], groups=("vpc",))
+    b, got = widths(layout_spec.load(spec))
+    assert got["vpc"].alone == pytest.approx(got["vpc"].drawn) and got["vpc"].drawn > 300
+
+
+def test_room_that_keeps_sibling_boxes_apart_is_the_boxs_own_need():
+    spec = {"name": "t", "mode": "document", "cols": ["c1", {"id": "c2", "min_gap_before": 180}], "rows": ["r1", "r2"],
+            "groups": [{"id": "cloud", "type": "cloud"},
+                       {"id": "one", "type": "account", "label": "One", "in": "cloud"},
+                       {"id": "two", "type": "account", "label": "Two", "in": "cloud"}],
+            "nodes": [node("a", "one", "c1", "r1"), node("b", "one", "c2", "r2"), node("c", "two", "c2", "r1")],
+            "edges": []}
+    b, got = widths(layout_spec.load(spec))
+    assert got["cloud"].alone == pytest.approx(got["cloud"].drawn) and got["cloud"].imposed == 0
+
+
+def test_a_span_column_between_the_boxs_nodes_keeps_its_gaps():
+    spec = boxes([node("a", "vpc", "c1", "r1"), node("b", "vpc", "c3", "r1")],
+                 ["c1", {"id": "c2", "min_gap_before": 300}, {"id": "c3", "min_gap_before": 300}], ["r1"],
+                 groups=("vpc",))
+    spec["groups"][1]["span"] = {"cols": ["c2", "c2"]}
+    loaded = layout_spec.load(spec)
+    assert [t.id for t in LS.sub_spec(loaded, "vpc").cols] == ["c1", "c2", "c3"]
+    b, got = widths(loaded)
+    assert got["vpc"].alone == pytest.approx(got["vpc"].drawn) and got["vpc"].drawn > 600

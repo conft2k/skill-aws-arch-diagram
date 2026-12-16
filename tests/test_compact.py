@@ -132,3 +132,40 @@ def test_a_gap_hint_never_names_a_split_column(tmp_path, monkeypatch):
     plain = chosen(sticks_out(), tmp_path)[0]
     tip = layout.spec_fix(plain.spec, plain.geom, layout.Problem(iss, [], []))
     assert "min_gap_before" in tip and "shared" not in tip
+
+
+def tail_node(data, n=0):
+    """The node the tail of edge n is drawn on, or None."""
+    d = rules.Drawn.parse(data)
+    hit = rules.CL.end_icon(d.points(d.edge_paths[n][0])[0], d.feet)
+    return d.icon_node.get(id(hit)) if hit is not None else None
+
+
+def test_a_split_that_takes_a_node_from_under_a_hand_placed_line_end_is_refused(tmp_path):
+    """Review of ab9839a..bfe34cb: `a -> d` by `points` from A's right border. Split, A moves
+    left and the tail comes to lie 2px from B: the line reads B → D, with no check problem
+    and no rule violation (F4 looks at arrowheads, LOOSE END passes an end on any node)."""
+    spec = sticks_out()
+    spec["edges"] = [{"e": "a -> d", "points": [[198, 111], [220, 111], [220, 192], [442, 192], [442, 212]]},
+                     {"e": "c -> d"}]
+    before = chosen(spec, tmp_path)
+    assert tail_node(before[1]) == "a"
+    (b, data, *_), selection = final(spec, tmp_path)
+    assert tail_node(data) == "a"
+    assert b.geom.canvas_w == before[0].geom.canvas_w and b.geom.col_alias == {}
+    assert any(s.startswith("compact: columns c1, c2 not split, a line end comes off") for s in selection)
+
+
+def test_a_split_that_leaves_a_badge_row_no_clear_place_is_refused(tmp_path):
+    """Review of ab9839a..bfe34cb: the row of badges 1–2 at a step_at point is clear in the
+    drawing as chosen; split, the piece is too short for it and the router warns, with no
+    check problem and no rule violation."""
+    spec = sticks_out()
+    spec["edges"][0] = {"e": "a -> b", "step": [1, 2], "step_at": ["a.cx+46", 75]}
+    spec["note"] = {"steps": [["A → B", "one"], ["A → B", "two"]]}
+    before = chosen(spec, tmp_path)[0]
+    assert not [w for w in before.warnings if "step_at puts badges" in w]
+    (b, *_), selection = final(spec, tmp_path)
+    assert not [w for w in b.warnings if "step_at puts badges" in w]
+    assert b.geom.canvas_w == before.geom.canvas_w
+    assert any(s.startswith("compact: columns c1, c2 not split, a badge lands") for s in selection)

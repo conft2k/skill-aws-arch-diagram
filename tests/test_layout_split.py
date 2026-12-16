@@ -315,6 +315,25 @@ def test_a_line_into_a_box_from_a_column_between_its_own_keeps_the_boxs_columns_
     assert classes(spec) == {}
 
 
+def test_a_line_into_a_box_from_an_xy_node_tied_to_a_column_between_its_own_keeps_them_whole():
+    """Review of ab9839a..bfe34cb: the router reads `xy: [col.c2, …]` as on c2 (layout_route._end),
+    so the line runs straight up c2 into the VPC on c1 and c3 just the same."""
+    spec = {"name": "t", "mode": "document", "cols": ["c1", {"id": "c2", "min_gap_before": 500}, "c3", "c4"],
+            "rows": ["r1", "r2", "r3"],
+            "groups": [{"id": "cloud", "type": "cloud"},
+                       {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                       {"id": "sn", "type": "private", "label": "Subnet", "in": "cloud"}],
+            "nodes": [node("a", "vpc", "c1", "r1"), node("b", "vpc", "c3", "r1"),
+                      node("c", "sn", "c1", "r2"), node("e", "sn", "c3", "r2"), node("f", "sn", "c4", "r2"),
+                      {"id": "x", "icon": EC2, "label": "X", "in": "cloud", "xy": ["col.c2", "row.r3"]}],
+            "edges": []}
+    assert {"c1", "c3"} <= set(classes(spec))
+    spec["edges"] = [{"e": "x -> vpc"}]
+    assert not {"c1", "c3"} & set(classes(spec))
+    loaded = layout_spec.load(spec)
+    assert layout_split._range(loaded, "x", loaded.col_index()) == (1, 1)
+
+
 def test_a_line_ties_only_columns_both_of_its_ends_are_on():
     spec = rows(cols=["c1", "c2", "c3"], edges=[{"e": "cloud -> x"}])
     spec["nodes"].append(node("x", None, "c3", "r1"))
