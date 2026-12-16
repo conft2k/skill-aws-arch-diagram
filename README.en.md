@@ -109,7 +109,7 @@ python3 ~/.claude/skills/skill-aws-arch-diagram/scripts/fetch_icons.py
   instead; cloning elsewhere and symlinking also works.
 - **Version**: the version in use is `metadata.version` at the top of `SKILL.md`; what changed is in [CHANGELOG.md](CHANGELOG.md) (written in Korean).
 - **Update**: `git -C ~/.claude/skills/skill-aws-arch-diagram pull`
-- **Pin a version**: `git -C ~/.claude/skills/skill-aws-arch-diagram checkout v1.1.0`; back to the latest with `checkout main` then `pull`.
+- **Pin a version**: first get the release tags with `git -C ~/.claude/skills/skill-aws-arch-diagram fetch --tags` (a version whose tag the remote does not have cannot be pinned), then `git -C ~/.claude/skills/skill-aws-arch-diagram checkout v1.1.0`. Back to the latest: `git -C ~/.claude/skills/skill-aws-arch-diagram checkout main`, then `git -C ~/.claude/skills/skill-aws-arch-diagram pull`.
 - **Uninstall**: `rm -rf ~/.claude/skills/skill-aws-arch-diagram`
 
 ### Details

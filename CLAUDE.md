@@ -22,13 +22,15 @@ The skill is versioned with SemVer. One value, kept in three places that `tests/
 - a `vX.Y.Z` tag on the release commit
 
 **Bump:**
-- MAJOR: a spec that drew before no longer draws the same way on purpose (a key removed or redefined, an output format changed).
-- MINOR: specs still load, but drawings or guidance change (a routing or placement rule, a spec key, a template, a rule in SKILL.md or `references/`).
+- MAJOR: a spec the previous version accepted now fails to load or means something else (a key removed or redefined, an output format changed).
+- MINOR: every such spec still loads and means the same, but drawings or guidance change (a routing or placement rule, a new spec key, a template, a rule in SKILL.md or `references/`).
 - PATCH: fixes that keep what a drawing means, wording, tests and corpus.
 - Changes under `docs/dev/` alone, or under `tests/` alone, need no release.
 
 **Release:** in the commit that lands the change on main:
 1. Raise `metadata.version`.
 2. Add the CHANGELOG entry: what changes in the drawings, what changes in the guidance, what is left (ticket paths).
-3. Run `tests/test_version.py` with the rest.
-4. Tag that commit `git tag -a vX.Y.Z -m "vX.Y.Z"`. Push the tag only when the user asks for a push.
+3. Before committing, run `tests/test_version.py` with the rest. This checks the two files; the tag test compares a tag on HEAD with HEAD's committed files, so the previous release's tag does not fail it.
+4. Commit, then tag that commit `git tag -a vX.Y.Z -m "vX.Y.Z"`.
+5. Confirm `git tag --points-at HEAD` prints `vX.Y.Z`, then run `tests/test_version.py` again: only now does the tag test compare the new tag (with no tag on HEAD it skips).
+6. Push the tag only when the user asks for a push.

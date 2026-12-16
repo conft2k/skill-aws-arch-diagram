@@ -105,7 +105,7 @@ python3 ~/.claude/skills/skill-aws-arch-diagram/scripts/fetch_icons.py
   다른 곳에 clone하고 심볼릭 링크를 걸어도 됩니다.
 - **버전 확인**: 지금 쓰는 버전은 `SKILL.md` 맨 위의 `metadata.version`에 있고, 바뀐 내용은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 - **업데이트**: `git -C ~/.claude/skills/skill-aws-arch-diagram pull`
-- **버전 고정**: 특정 버전으로 맞추려면 `git -C ~/.claude/skills/skill-aws-arch-diagram checkout v1.1.0`을 실행합니다. 최신으로 돌아오려면 `checkout main` 뒤에 `pull`을 실행합니다.
+- **버전 고정**: 먼저 `git -C ~/.claude/skills/skill-aws-arch-diagram fetch --tags`로 릴리스 태그를 받아 옵니다(받아 온 태그에 없는 버전은 고정할 수 없습니다). 그다음 `git -C ~/.claude/skills/skill-aws-arch-diagram checkout v1.1.0`을 실행합니다. 최신으로 돌아오려면 `git -C ~/.claude/skills/skill-aws-arch-diagram checkout main` 뒤에 `git -C ~/.claude/skills/skill-aws-arch-diagram pull`을 실행합니다.
 - **제거**: `rm -rf ~/.claude/skills/skill-aws-arch-diagram`
 
 ### 자세히

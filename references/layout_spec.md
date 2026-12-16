@@ -239,16 +239,23 @@ two workload accounts and a Network account this way.
   evenly between the two sides (on y below the header: the top inset stays, the room past
   it and past the bottom pad is split), to the px. Content on a shared track moves with
   it: two VPCs stacked on one column move that column once, by the smaller move of the
-  two, and a column that also holds a node of the parent box (or of no box) keeps the box
-  as it was. A box that spans a moved column (`span`) moves with it, so its pads hold too.
+  two, and only when both ask for a move the same way — when they ask opposite ways, or
+  one is centered already, the column stays; the placement's other constraints can
+  shorten a move further. A column that also holds a node of the parent box (or of no
+  box) keeps the box as it was. A box that spans a moved column (`span`) moves with it, so its pads hold too.
   Twins and template instances move alike. A box keeps its content where it is on x when
   it gives `pad_left` or `pad_right`, on y when it gives `pad_top` or `pad_bottom`; a box
   that holds a flow row (x) or a flow column (y) itself keeps that row's centering or that
-  column's `align`. An `xy` number, an `on:` border node and every other placement hold,
-  and no box grows. The engine centers the drawing it chose and keeps it only when its
-  canvas and text stay as they were and the check and the rules find it no worse, with no
-  new tier-0 violation (`--no-check` skips the check, not the canvas and text comparison);
-  otherwise the summary says `center-in-box: not applied, …` with the reason.
+  column's `align`. An `xy` number keeps its coordinates. An `on:` border node, an `xy`
+  that names a track and every other placement keep their constraint, not their
+  coordinates: they move with a shared track or with what they refer to (in a VPC with a
+  large `min_h`, an `on:` node stays on the left border while its y follows its row). No
+  box grows. The engine centers the drawing it chose and keeps it unless its canvas is
+  larger, its text is smaller, the check and the rules find it worse, or it adds a tier-0
+  violation; then the summary says `center-in-box: not applied, …` with the reason.
+  `--no-check` skips the check and the rule verdict, the tier-0 comparison included, and
+  compares the canvas and the text size only. With no content to move, or when the
+  redraw moves nothing, the summary has no `center-in-box` line at all.
 
 ## nodes
 
@@ -430,16 +437,25 @@ two workload accounts and a Network account this way.
   VHV / HV / VH by which sides are free; headless spokes from one node up — or down — to
   both its left and its right are all VHV, so a hub's two sides mirror; a spoke forced to
   another shape takes no part, a spoke forced VHV does). Other diagonal lines, arrowed ones
-  included, from one node up (or down) to both its left and its right mirror too: each
-  leaves (enters) that node through its top (bottom) at ±10 from its center and turns at
-  the other end's row into its facing side (VH out of the hub, HV into it), so a hub with
-  lines into all four quadrants draws a cross (`tests/corpus/sides/hub-cross.layout.yaml`).
-  This needs the hub's boxes to hold the other ends too, the other end's facing side free
-  (a group end only when the group spans one row), and no node on either leg; a line with
-  `shape`, `from_side` / `to_side`, `from_offset` / `to_offset`, `bend_x` / `bend_y`,
-  `points` or `trunk` takes no part, and when the mirrored pair does not draw clean (a leg
-  over text, a header or a border, or a leg another line would read as one with) both
-  lines go back to the HVH / HV / VH the rules above give.
+  included, between one node (the hub) and other ends above it — or below it — on both
+  its left and its right mirror too. Where the other end lies picks the hub's side, not
+  the line's direction: a line to or from an end above the hub meets the hub's top, one
+  to or from an end below it the hub's bottom. Each turns at the other end's row into
+  that end's facing side (VH out of the hub, HV into it), so a hub with lines into all
+  four quadrants draws a cross (`tests/corpus/sides/hub-cross.layout.yaml`). On a hub
+  side that holds only these lines the two inner ones sit ±10 from its center, and more
+  lines on one half take ports 12px apart outward; a side shared with another line is
+  split as any node side.
+  A line takes part only when the hub's boxes hold its other end too, that end's facing
+  side is free (a group end only when the group spans one row), no node lies on either
+  leg, and its corner lies in no box that holds neither end. A hub placed with `on:` or
+  `xy:`, a `fork` line and a line with `shape`, `from_side` / `to_side`, `from_offset` /
+  `to_offset`, `bend_x` / `bend_y`, `points` or `trunk` take no part. The rule applies
+  only when lines that pass all this are left on both the left and the right of one hub
+  side. When any of that side's mirrored lines does not draw clean (a leg over an icon,
+  text, a header or a border, a short arrow, or a leg another line would read as one
+  with), all of them go back — two on the left and one on the right: all three — each to
+  the shape the rules above gave it (HVH, VHV, HV or VH).
   Override only when the render shows a bad path:
   `shape: H|V|HVH|VHV|HV|VH`, `bend_x` / `bend_y` (an expression or `gap`), `from_side` /
   `to_side` (`left|right|top|bottom`), `from_offset` / `to_offset` (px along the side),
