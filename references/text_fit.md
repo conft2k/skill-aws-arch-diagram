@@ -1,0 +1,116 @@
+# Text fit: R-fit, the tuning budget, slide text and `next:` lines
+
+Read this when a `next:` or `rule:` line names R-fit, when a slide comes out under 10pt,
+or when one diagram is wanted in two media. How the engine measures text at the reader's
+size (target 10pt on a fitted 16:9 slide or 11px in a 760px document column, floor 8pt /
+9px, `text_scale: auto | off | <number>`) is defined in `layout_spec.md`, "Running it and
+reading the output". This file says what to do about the result.
+
+Text size is level 3 of SKILL.md's order ("What the diagram is for, and when it is
+done"): it never buys content. Whatever is tried here keeps every item of the request
+list drawn, and keeps the medium the user asked for.
+
+## Document R-fit
+
+In a document the drawing is shrunk to a 760px column, so unscaled 12px text
+reaches 11px only on a canvas ≤ ~830px wide; a typical slide-size draft (1000–1100px)
+comes out at 8–9px. A slide is judged by its fit to the 16:9 slide, so the same draft can
+pass as a slide and fail as a document. Fix a document in this order: drop a column (a layout track, never an item of the
+request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
+then set a fixed `text_scale` (1.5–1.8): text grows faster than the canvas, since icons
+keep their size. `text_scale` is one key for both modes, so when a slide is wanted too, check it again with
+`--mode slide` (and `--no-title`); the `multi-account-egress` template (1.8) passes both
+this way. When no scale passes both, keep two specs — the document one with `text_scale`
+and a slide one (`docs/examples/specs/slides/` style) — and tell the user; `dx-vpn-tgw`
+ships that way. Never drop a subnet box (or any container the request names) to win
+R-fit: it reads as a VPC without subnets — one case of SKILL.md's stop condition that no
+item of the request list is dropped for a level-3 problem. Keep the boxes and narrow the document layout
+(a route table between the two VPCs it serves instead of in its own column), or split it. `auto` stops after two enlargements, which is not enough on a canvas
+over ~1000px wide.
+
+A copied spec does not guarantee the text size either: only a starter template passes
+R-fit as copied, and any label, column or note row you add widens the canvas.
+
+## The tuning budget
+
+SKILL.md's stop conditions give R-fit a budget of two tuning re-runs after the first
+draft. The engine does not count them; you do.
+
+- **What counts.** A re-run whose spec change only tunes size or width: a `text_scale`
+  value, shorter labels, rearranged tracks, pads or gaps. A re-run that adds a missing
+  item or applies `try:` lines for other problems does not count.
+- **When it ends early.** At once, with no tuning run, when the `next:` line says the
+  text is under the floor or that `text_scale` alone cannot reach the target (the table
+  below).
+- **What comes next.** Change the diagram itself, in the medium the user asked for:
+  split it by Region or by flow (a document stays documents, a slide becomes more
+  slides). Write a `mode: slide` spec for a document spec only when the user asked for a
+  slide; a slide the user asked for that meets the 8pt exception is delivered under it.
+- **When no split fits the request.** Do not deliver the diagram as it is and do not keep
+  tuning: tell the user which diagram misses the target, its smallest text and the
+  target, and what was tried, and ask how to go on.
+
+## `next:` lines
+
+`layout.py` prints exactly one `next:` line before its last line: the one action to
+take now. It is chosen in the order content, story, looks, so a `next:` about the
+request list or a step comes before any about R-fit. The lines above it (`REQUEST`,
+`story:`, `spec:`, `try:`, `rule:`) are the material for that action. The wording is
+the engine's; this table says what each one asks for.
+
+| ID | Printed when | What to do |
+|---|---|---|
+| N10 | the spec has `request:` and one or more `REQUEST` lines | Draw the missing items or fix the flow or the medium the `REQUEST` lines name; never deliver without them, and never edit `request:` to clear them |
+| N11 | a `story:` line: a step does not continue the step before it | Check on the `steps:` lines that the step's badge is on a line of the path its legend row names, and move the badge; when the step starts another flow or a setup action, say so in its legend row |
+| N8 | the rule checker itself failed | Resolve the checker error before anything else |
+| N1 | the spec did not load | Fix every spec line reported, in one edit, then re-run |
+| N2 | a problem, or a rule other than R-fit, is left | Apply every `try:` line in one batch, then re-run; for a rule without one, `layout_spec.md`, "What to try for a rule" |
+| N4 | R-fit, and the smallest text is under the floor | Stop tuning: split the diagram in the medium asked for, or ask the user ("The tuning budget") |
+| N3 | R-fit, and the scale it needs is above what `text_scale` can give | Shorten the labels of the widest column once (`--explain` names it); if R-fit stays, split in the medium asked for or ask |
+| N7 | R-fit on a document spec drawn with `--mode slide` | Write a slide spec only if the user asked for a slide ("One diagram as a document and a slide"); otherwise judge it as a document |
+| N6 | a slide at 8–10pt whose only open items are `SLIDE TOO SMALL` and R-fit | On the numbers it meets the 8pt exception; use it only when "The 8pt exception" holds in full |
+| N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then split or ask |
+| N9 | nothing is left for the engine | Export, then check the request list, the steps and the PNG (SKILL.md step 7) |
+
+## Slide text
+
+Every label on the slide — the 12px connector and
+secondary labels included — must land at **≥ 10pt**. The pt size `layout.py` and
+the export report is what decides; as a planning figure, 12px text reaches 10pt on a
+titled canvas of at most **1108 × 540** (1108 × 600 without a title), and a draft
+whose smallest text is F px fits F/12 times that. Aim close to 16:8 (16:9 without a
+title) so it fills the slide — but the canvas still hugs its contents; never pad
+toward the ratio. Get there by tightening the layout, shortening labels or
+splitting the diagram over two slides.
+
+The export prints a note for each slide under 10pt (deliverable only under the 8pt
+exception) and a WARNING under 8pt — a slide with that warning is not deliverable. A
+slide ready to deliver has no note: all its text is ≥ 10pt; 8–10pt only under the
+exception; never under 8pt. Splitting means more slides, one architecture on each;
+never several architectures on one slide.
+
+## The 8pt exception
+
+A slide is delivered at 8–10pt only when all of these hold:
+the user asked for a slide (a document request never becomes a slide to use it);
+tightening, shortening and splitting would each lose something the diagram must
+show; its smallest text is ≥ 8pt (12px text: a canvas up to about 1380 × 675 with a
+title, 1380 × 755 without); and nothing else is open — in the `layout.py` output the
+only problem is `SLIDE TOO SMALL` and the only rule left is R-fit (draft path:
+`check_layout.py` prints "Layout OK" and the export prints only its under-10pt
+note). Tell the user which slide is under 10pt, its smallest size and why it
+couldn't be avoided. This is the only delivery without "Layout OK" and a clean rule
+list; a document image has no such exception.
+
+## One diagram as a document and a slide
+
+When the same diagram is wanted as a document image *and* a slide, use one spec only
+if it passes R-fit in both modes (`--mode document` and `--mode slide`): fitting the
+slide limits is not enough, since a slide-size draft is usually too wide for 11px in a
+document column ("Document R-fit" above). Otherwise draw a compact slide draft next
+to the document one (same grammar and icons, fewer rows or a split) and tell the user.
+
+A document spec run with `--mode slide` shortens nothing and usually misses R-fit. When
+the user asked for a slide, write a slide spec (`docs/examples/specs/slides/`; see
+`starting_points.md`, "Slide versions") and check it again; when they did not, the
+slide run is not the one to clear.
