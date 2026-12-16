@@ -633,8 +633,9 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   quick_reference.md, "Spacing". Don't leave
   empty quadrants or a subnet much larger than its contents; shrink the box or the
   canvas instead. On the engine path the usual causes are in the spec: a column shared
-  by boxes of unrelated rows (each row's widest needs widen the others; give them their
-  own columns), a box spanning a column of a node it does not hold, and a
+  by boxes of unrelated rows (each row's widest needs widen the others; the engine splits
+  such a column when that makes the drawing narrower, and says `compact: … not split,
+  <why>` when it does not: then give them their own columns), a box spanning a column of a node it does not hold, and a
   `min_gap_before` no longer needed (layout_spec.md, "Top level" and "groups"). The diagram should fill its canvas with ≤24px outer margin. Only the
   rules that need room get it: ≥8px around an IGW/VGW mask, ≥8px between labels and
   borders, and a gap between AZ rows tall enough for a load balancer and its label.

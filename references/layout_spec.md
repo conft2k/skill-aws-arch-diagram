@@ -646,7 +646,11 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   an LB inside a template, note text past the canvas, a phase-2 key drawn another way;
   `drew X instead of Y`: something blocks the planned shape — the engine re-solves with
   the gaps the edge spans widened (a feedback round, even when the check is clean) and
-  keeps the warning only when that didn't help; run `--explain` to see
+  keeps the warning only when that didn't help. When the text is under the target (or a
+  slide too small), the engine then takes back the room those rounds added, one gap at a
+  time, wherever the drawing holds without it, and says so:
+  `feedback: room added for check problems taken back … (5 dropped, 3 narrowed; 1596×1630 →
+  1510×1534)`. Run `--explain` to see
   which tracks coincide, then separate them with `min_gap_before`; when Y was your own
   `shape` / `from_side` / `to_side`, the line goes on with `refusing the requested …`, what
   blocked it (`bend_y tgwa.y0-60 = 148: LINE OVER TEXT '10.1.0.0/16' of svcs`) and what to
