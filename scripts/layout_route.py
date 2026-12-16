@@ -794,8 +794,10 @@ def plan(spec: Spec) -> List[Requirement]:
                     texts = [s for s in (e.label, e.verb) if s] if hor and e.label_at in (None, "above") else []
                     if texts:
                         row += COMBO_GAP + max(M.layout_text_width(s, K.TEXT_PROTO.size) for s in texts)
-                    ends = [spec.S / 2 + K.ICON_CLEAR if k == "node" else o + K.LABEL_CLEAR
-                            for k, o in ((e.a_kind, oa), (e.b_kind, ob))]
+                    # a vertical line leaves a node below its captions: the row starts past
+                    # that port (_off), not past the icon
+                    ends = [max(spec.S / 2 + K.ICON_CLEAR, 0 if hor else o + BADGE_CLEAR) if k == "node"
+                            else o + K.LABEL_CLEAR for k, o in ((e.a_kind, oa), (e.b_kind, ob))]
                     req(va, vb, sum(ends) + row, f"badges {e.step}–{e.step_nums[-1]} in a row", False)
                 if hor:
                     _label_req(spec, e, d, na, nb, ae, be, outer, req, va, vb, oa, ob)
