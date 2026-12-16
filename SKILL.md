@@ -231,6 +231,7 @@ exception: the 8pt exception for a slide (Diagram rules, "Slide text is 10pt or 
 adjust `text_scale`, shorten labels, rearrange tracks or split the diagram. If a document
 spec was run with `--mode slide`, write a slide spec (see `docs/examples/specs/slides/`)
 and check it again. Resolve a `rule: checker error` before delivering.
+The loop has an end: see "When to stop re-running" at the end of this step.
 Read the `warning:` lines too. On the spec path ignore `fix:` lines — they
 are draft coordinates. When no spec key clears a problem, use the escape hatches in that
 reference ("the way out"); its last one is editing the generated draft by hand, and from
@@ -278,6 +279,24 @@ R-fit: it reads as a VPC without subnets. Keep the boxes and narrow the document
 (a route table between the two VPCs it serves instead of in its own column), or split it. `auto` stops after two enlargements, which is not enough on a canvas
 over ~1000px wide.
 
+**When to stop re-running.** Most of a session's time goes into re-runs after the first
+draft, so each of these ends one kind of loop:
+
+- **R-fit that stays.** For one diagram, make at most two re-runs whose spec changes only
+  tune size or width (a `text_scale` value, shorter labels, rearranged tracks, pads or
+  gaps). If R-fit is still left after the second — or at once when the summary warns that
+  the text is under the floor — stop tuning and change the diagram itself: split it, or
+  write a `mode: slide` spec for a document spec. A slide that meets the 8pt exception
+  is delivered under it. When neither a split nor a slide spec fits the request, do not
+  deliver the diagram as it is and do not keep tuning: tell the user which diagram
+  misses the target, its smallest text and the target, and what was tried, and ask how
+  to go on.
+- **Several diagrams.** Re-run `layout.py` only for the spec you changed. The same spec
+  always gives a byte-identical draft, so the other drafts stay as they are.
+- **After "Layout OK" with no rule violations.** Change the spec again only for an item
+  of the step 7 checklist that the PNG fails, or for something the user asked. Do not
+  polish what no checklist item names; re-run that one spec and re-check that item.
+
 ### 7. Export and verify
 Export the formats you need — any combination, from the same drafts:
 
@@ -315,7 +334,7 @@ The single-format scripts behind it also run on their own: `embed.py draft.svg o
 Look at every PNG / slide render before delivering — the check estimates text widths,
 and balance, whitespace and readability still need eyes. When the render shows a
 problem, fix it in the spec and regenerate (or in the draft, once you have edited it).
-Go through this checklist:
+Fix only what this checklist catches (step 6, "When to stop re-running"):
 
 - [ ] The main traffic path follows "Traffic flows left → right" (Diagram rules; its
       solid exceptions and a requested direction included); every other arrow that goes
@@ -379,7 +398,8 @@ Go through this checklist:
       layout_spec.md → note gives; on the draft path choose by the guide's "The note —
       one place per diagram".
 - [ ] `layout.py` prints "Layout OK" with no remaining `rule:` violations (resolve R-fit
-      as in step 6; the 8pt exception is the only other way to deliver). On the draft
+      as in step 6, within its "When to stop re-running" limit; the 8pt exception is
+      the only other way to deliver). On the draft
       path, `check_layout.py` prints "Layout OK" and a document image passes the 760px
       column check of [the draft path](#the-draft-path). `export.py` exits 0.
 

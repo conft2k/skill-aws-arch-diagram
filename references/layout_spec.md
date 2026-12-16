@@ -649,7 +649,8 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   one other way to deliver is SKILL.md's "8pt exception", for a slide only); see
   [the rule-to-spec table in SKILL.md](../SKILL.md#6-run-the-engine-until-layout-ok-with-no-rule-violations).
   R-fit alone is a text-size issue: adjust `text_scale`, shorten labels, rearrange tracks
-  or split the diagram. For a document spec run with `--mode slide`, write a slide spec
+  or split the diagram — for at most the two tuning re-runs SKILL.md step 6 allows
+  ("When to stop re-running", which also covers several specs and changes after a clean run). For a document spec run with `--mode slide`, write a slide spec
   (see `docs/examples/specs/slides/`) and check again. A rule checker error also appears
   in the last line; resolve it before delivering. Then look at the PNG.
   The same spec always gives a byte-identical draft.
