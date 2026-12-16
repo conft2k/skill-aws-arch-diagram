@@ -53,12 +53,10 @@ draft. The engine does not count them; you do.
   width, so move the boxes that set it (from `--explain`) and make the picture narrower
   and taller; on a slide whichever side fills the slide first (wider than 16:9 → the
   width, taller → the height). For example, stack accounts as rows rather
-  than side by side, or put a box under the one it hangs from. A left legend pane adds
-  its width to a document: put the note under the drawing (`note: {place: panel}`).
-  This run is outside the budget, and it is where the one-page goal is usually won: a
-  hybrid DNS request with three accounts, twelve steps and the note as a left pane came
-  to 1542px and 10.1px with the note in the bottom panel; another drawing of the same
-  request that kept the pane stayed at 1596px and 7.5px. If it still
+  than side by side, or put a box under the one it hangs from. This run is outside the
+  budget, and it is where the one-page goal is usually won: a hybrid DNS request with
+  three accounts went from 1648px and 9.5px to 1542px and 10.1px by moving the TGW
+  route table out of a column of its own into the TGW's column. If it still
   misses, deliver it when it meets every condition of "The document floor exception"
   below; otherwise split or ask. Split by Region, or by flow when the flows use different parts
   of the topology. A split that keeps every box in each drawing keeps the width too.
