@@ -204,7 +204,7 @@ T4 한계 시험, 새 spec 16개 × document·slide)에서 나온 차단 결함 
 ## 2026-12-16 v1.1.0에서 넘긴 일
 
 - **hub-symmetry 02**: 힌트가 있는 선(`bend_x`, `from_offset`)이 대칭 짝 옆에 있을 때 겹침을 놓치고, 되돌아간 짝에 원래 모양의 공간이 없다. → `docs/dev/hub-symmetry/tickets/02-pair-vs-hinted-lines.md`
-- **center-in-box 02**: slide에서 feedback widening 때문에 가운데 정렬이 막힌다. 테두리 노드 배지 여백, 검사 문제를 종류가 아니라 개수로 비교하는 문제도 있다. → `docs/dev/center-in-box/tickets/02-slide-feedback-widening.md`
+- **center-in-box 02**: slide에서 feedback widening 때문에 가운데 정렬이 막힌다. 그 밖에 남은 문제가 세 가지 있다. 테두리 노드의 배지 여백, 검사 문제를 종류가 아니라 개수로 비교하는 문제, 확인 리뷰의 P2 세 건(선언 순서가 남은 경우, overlay 패딩)이다. → `docs/dev/center-in-box/tickets/02-slide-feedback-widening.md`
 - **지침 문서**: diagram_guide의 trunk 통로 절과 "Slide vertical budget"에 남은 1108px·540px는 12px 글자를 전제로 한 계획값이다. 글자가 커지면 같은 종류의 지적이 다시 나올 수 있다.
 
 ## 알려진 문제 (막는 문제 아님)

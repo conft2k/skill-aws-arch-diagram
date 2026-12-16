@@ -20,8 +20,17 @@
 - `sides/two-document-l` (document): after centering, the `replication` label's TEXT NEAR ICON becomes TEXT OVERLAP. The count stays 2, so the redraw is judged the same.
 - **Fix direction:** refuse a redraw that brings a check problem code it did not have before.
 
+## 4. Codex confirmation review (round 2) P2, left for this ticket
+
+Source: the Codex confirmation review of commit 264c0a8 (2026-12-16), three P2 findings. Reviews stop at two rounds, so v1.1.0 keeps them open.
+
+- **Declaration order still decides one case.** VPC A and D share the first column. VPC B uses the next column on another row, and both columns start at x = 88. With A and D declared first, the track order holds the first column at 88. With B declared first, the next column moves first and the first column follows to 158. Settle moves by the track constraints, or evaluate a blocked unit again after a neighbour unit has made room.
+- **An overlay without `span` loses its `pad_left`.** The overlay wraps the nodes of two VPCs side by side on one row and sets `pad_left: 40`. Centering the left VPC widens the gap from the overlay's left border to the first icon from 40 to 118. The pad guard checks only `span` end tracks. Refuse a move of any member that sets the overlay's padded side.
+- **The overlay decision comes before the unit is complete.** The overlay spans one column, holds the nodes of two stacked VPCs and sets `pad_left: 40`. The unit stops when the overlay is outside it, before the second VPC joins. Without `span` the whole unit moves 49px and keeps the pad. Block only when the overlay is still outside once every box linked by shared tracks has joined.
+
 ## Done when
 
 - [ ] `sides/hub-cross` centers in all three modes, and the MANIFEST entry covers the slide modes.
 - [ ] A redraw that brings a new check problem kind is refused.
+- [ ] The three section 4 repros are corpus cases. Each one gives the same result in either declaration order and keeps every author pad.
 - [ ] Corpus worse 0.
