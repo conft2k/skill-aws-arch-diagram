@@ -270,7 +270,11 @@ and the border.
   `x = X + W - S/2`, on the top edge `y = Y - S/2`, on the bottom edge `y = Y + H - S/2`.
   The other coordinate lines it up with the flow it carries.
 - **Pick the edge that faces what it connects to.** IGW on the side toward
-  Internet/Users; VGW on the side toward the corporate data center / customer gateway.
+  Internet/Users — the left border, on the load balancer's line, for inbound traffic;
+  the border facing the Internet node when it only carries egress
+  (`templates/multi-account-egress.layout.yaml`: the right border); VGW on the side
+  toward the corporate data center / customer gateway. An IGW no flow passes
+  (CloudFront VPC origin) sits on the border clear of every flow line.
   When both exist, put them on different edges (or well apart on the same edge) so
   their connectors don't cross.
 - **Center the label under the icon**: `text-anchor="middle"` at the icon's center x
@@ -347,9 +351,10 @@ Connect path is private and never passes the Internet icon: customer router →
 "private VIF" (or "transit VIF") as its sub-caption → the Direct Connect gateway, an AWS
 resource: inside the AWS Cloud, outside every Region (a global resource), on the same
 line → VGW / TGW. Leave 140–180px between the on-premises group and the Cloud border for
-the DX icon and its label. When both exist, draw them as two separate paths so the
-difference is visible, with the VPN icon in the same outside-the-Cloud column as the
-Direct Connect icon (`templates/dx-vpn-tgw.layout.yaml`: Direct Connect on the DX path,
+the DX icon and its label when Direct Connect is the only path. When both exist, draw
+them as two separate paths so the difference is visible, with the VPN icon in the same
+outside-the-Cloud column as the Direct Connect icon; the one gap they share takes the
+VPN path's 220–280px (`templates/dx-vpn-tgw.layout.yaml`: Direct Connect on the DX path,
 Site-to-Site VPN on the Internet path). check_layout.py reports OUTSIDE CLOUD for a DX,
 Internet or VPN icon drawn inside the Cloud.
 
@@ -506,9 +511,10 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   <text x="191" y="362" font-size="14" text-anchor="middle" fill="#232F3E">ALB</text>
 
   <!-- Internet gateway centered on the VPC left border (96 - 48/2 = 72), on the main line.
-       Label "IGW" (≈ 25px) is narrower than the icon → mask_w = 48, mask_h = S + 24 = 72 (70 on a slide),
+       Label "IGW" (≈ 25px) is narrower than the icon → mask_w = 48, mask_h = S + 22 = 70 (the slide value,
+       for this 86px gap; S + 24 = 72 in a document, whose gap is ≥ 110),
        8px clear of both AZ rows and 36px clear of the Region border at x=36. -->
-  <rect x="72" y="296" width="48" height="72" fill="#FFFFFF"/>
+  <rect x="72" y="296" width="48" height="70" fill="#FFFFFF"/>
   <image href="bundle:resource/Amazon-VPC_Internet-Gateway" x="72" y="296" width="48" height="48"/>
   <text x="96" y="362" font-size="14" text-anchor="middle" fill="#232F3E">IGW</text>
 
@@ -526,28 +532,48 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   the left (an on-premises group goes on the left; only when it cannot, at the bottom —
   never on the right or on top, even when larger text forces a vertical layout),
   entry points (Route 53, CloudFront, IGW, VGW) next, then load balancers,
-  compute, and data stores on the right. Every main-path arrow points right; only
-  return, outbound (e.g. to a NAT gateway) or control/management connectors may go
-  another way, and those are dashed. To make that work in a VPC, put the **tiers in
+  compute, and data stores on the right. Every main-path arrow along a row points
+  right; return, outbound (e.g. to a NAT gateway) or control/management connectors may
+  go another way, and those are dashed. To make that work in a VPC, put the **tiers in
   columns** (public subnet → private subnet → data subnet) and the **AZs in rows**;
-  the IGW then sits on the VPC's left border. Use top-to-bottom only for diagrams that
-  aren't about traffic (account/org structure, a deployment pipeline) or when the user
-  asks for it.
-- **Numbered steps read in reading order.** When step badges tell the path of a packet
-  (`step: 1, 2, …`), place the nodes so the badges are met in the order a reader scans a
-  page: left → right along a row, then the next row down (a Z): every move goes right,
-  down, or to the start of the next row, never back up or left otherwise on the main
-  path. Before writing `at:`, list each step's two ends and give the
-  first step's source the top-left slot, the next step's far end the next slot in that
-  order, and so on; the last hop (the Internet, an on-premises site) ends bottom-right
-  or right. Through a hub in the middle (a TGW, a Cloud WAN edge, an inspection
-  firewall) that means the spokes take the quadrants in step order — the source top-left,
-  the first stop top-right, the next one bottom-left, the exit bottom-right — so each
-  step crosses the hub once, as a Z through it, instead of a U back to the side it came
-  from. Two nodes that only differ in their role (PROD / DEV, VPC A / VPC B) go where
-  their step puts them, not in alphabetical or environment order: `DEV → hub → inspection
-  → hub → PROD → hub → egress` puts DEV top-left and PROD bottom-left. Check the PNG by
-  following the badges 1, 2, 3… in order and confirming that each move is one of those.
+  an IGW that carries inbound traffic then sits on the VPC's left border. Use
+  top-to-bottom only for diagrams that aren't about traffic (account/org structure, a
+  deployment pipeline) or when the user asks for it. Three kinds of main-path hop stay
+  solid though they point another way:
+  - the **wrap** from the end of one lane to the start of the next, in a pipeline folded
+    into lanes (layout_spec.md, "Long pipeline") — each lane itself still reads left → right;
+  - a **hub hop**: a hop into or out of a central hub (a TGW, a Cloud WAN edge) that the
+    flow passes more than once — the hop back into the hub points left or up;
+  - a **detour branch** that leaves the main line and rejoins it (IGW → per-AZ GWLBe →
+    GWLB; "Keep the main nodes on one line" above).
+- **Numbered steps read in reading order.** When the step badges number one flow — the
+  hops of one packet or request, in order (`step: 1, 2, …`) — place the nodes so the
+  badges are met in the order a reader scans a page: left → right along a row, then the
+  next row down (a Z). The rule orders where the badges sit; it does not ask every arrow
+  to point right or down. Before writing `at:`, list each step's two ends and give the
+  first step's source the top-left slot, the next node the flow reaches for the first
+  time the next slot in that order, and so on; a last hop to the Internet ends
+  bottom-right or right. Through a hub in the middle that means the spokes take the
+  quadrants in the order the flow first reaches them — the source top-left, the first
+  stop top-right, the next one bottom-left, the exit bottom-right — so the flow draws a
+  Z through the hub instead of a U back to the side it came from. Two nodes that only
+  differ in their role (PROD / DEV, VPC A / VPC B) go where their step puts them, not in
+  alphabetical or environment order: `DEV → hub → inspection → hub → PROD → hub →
+  egress` puts DEV top-left, inspection top-right, PROD bottom-left and egress
+  bottom-right, with one hub. Three rules come before this one; where they apply, the
+  badges and the step legend carry the order:
+  - an **on-premises group** stays on the left (or at the bottom) whatever its step,
+    also as the last hop;
+  - a **detour branch** keeps the alignment of "Keep the main nodes on one line" (one
+    GWLB on the IGW's line, a GWLBe per AZ), so its badges go up into one AZ row and
+    come back;
+  - badges that number **separate flows, alternatives or a setup action** (a trust store
+    loaded from S3 before the client connects) stay on their own flow; move no node to
+    put them in a Z.
+
+  Check the PNG by reading the badges 1, 2, 3… in order: each one sits to the right of
+  the one before or in a lower row, except a badge on the hop back into a hub (it shares
+  the spoke of the step before) and the cases above.
 - **Align icons on a grid.** Same y for a horizontal tier, same x for a vertical tier.
   Even spacing. Misaligned icons look amateurish.
 - **Label everything.** Every icon gets a product-name label. Every connector that
@@ -568,9 +594,10 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   Never go below 12px. Scale the sizes with `S` (≈ 0.3 × S for node labels) if you
   change it, and give each label line 16–18px of height when you compute spacing.
   On the slide the px sizes become points through the fit-to-slide scale, so the
-  canvas size decides the result: every label must come out at **≥ 10pt** (a titled
-  canvas of at most 1108 × 540), and only when that is unavoidable down to **8pt**
-  (~1380 × 675), never smaller. Tighten or split the diagram before going under 10pt.
+  canvas size decides the result: every label must come out at **≥ 10pt** (12px text:
+  a titled canvas of at most 1108 × 540; larger text fits a proportionally larger
+  canvas). Tighten or split the diagram before going under 10pt; 8–10pt (12px text:
+  ~1380 × 675) is delivered only under SKILL.md's "8pt exception", and never less.
 - **Color discipline.** Icons carry their own colors; keep containers, text, and
   connectors in the AWS neutrals (squid ink `#232F3E`, group border colors above).
   Don't add rainbow connectors.
@@ -611,10 +638,13 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
     Tie it to its TGW with a short purple dashed line (`#8C4FFF`, the TGW icon color,
     1.5px, `stroke-dasharray="4 3"`, no arrowhead), straight or with one bend, crossing
     nothing, so the reader sees at once which TGW the table belongs to.
-  - **Show one representative flow** — the path that crosses the most attachment types
-    (e.g. on-premises → a VPC in the remote Region) — as step badges on the attachment
-    lines it uses, explained in the step legend with the route that sends it each way
-    and the return path. One flow, not every pair: the route-table nodes cover the rest.
+  - **Show one representative flow** when the diagram explains how traffic is routed —
+    the path that crosses the most attachment types (e.g. on-premises → a VPC in the
+    remote Region) — as step badges on the attachment lines it uses, explained in the
+    step legend with the route that sends it each way and the return path. One flow, not
+    every pair: the route-table nodes cover the rest. A topology asked for its
+    connectivity only (which links exist, which is the backup) has no steps:
+    `templates/dx-vpn-tgw.layout.yaml`.
 - **Several connectors into one node: separate when they are separate things, one
   trunk when they are the same route.** When each line is its own attachment, ENI or
   endpoint (spoke VPCs → TGW, GWLBe ⇄ GWLB per AZ), give each its own arrowhead, entering
@@ -668,7 +698,9 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   a GWLBe, a firewall endpoint, a NAT gateway or a TGW is private (teal), even when its
   instances have public IPs.
 - **Write routes in full CIDR form** — "0.0.0.0/0", "10.0.0.0/8", "10.1.0.0/16" — the
-  same way everywhere; add "같은 AZ" when the target is per-AZ.
+  same way everywhere; add "같은 AZ" when the target is per-AZ. A slide may write a
+  short name instead ("기본", "앱") only when the same slide defines it with its CIDR
+  (a note line: "기본 = 0.0.0.0/0").
 - **ASG and target group boxes inside a subnet** keep 8px from the subnet's borders
   and 8px between their own border and every label inside; start the box to the right
   of the subnet's header label, or below it.
@@ -684,10 +716,14 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   don't fit as sub-captions — is the note. It is 12px text (`#545B64`; hops and row
   labels bold `#232F3E`), sits outside the AWS Cloud box, and goes in exactly one of
   three places, decided in this order:
-  1. **Left legend pane** — when the diagram has a step legend and either (document)
-     the drawing without its note is taller than 0.7 × its width, or (slide) the pane
-     plus the drawing fit in the 1108px slide width. The pane makes the figure
-     landscape, which suits slides.
+  1. **Left legend pane** — when the diagram has a step legend and (document) the
+     drawing without its note is taller than 0.7 × its width, or something already
+     sits left of the AWS Cloud with free room above it for the pane; or (slide) the
+     pane plus the drawing fit the slide's width and the pane its height (1108 × 540
+     titled, 1108 × 600 untitled). In both, the pane may push what sits under
+     it down by at most 40px (widen it to 320 first). The pane makes the figure
+     landscape, which suits slides. `layout.py` applies exactly this test for
+     `note.place: auto`.
   2. **Bottom note panel** — every other document note.
   3. **Plain lines below the Cloud** — every other slide note. A slide never gets a
      bottom panel.
@@ -724,11 +760,14 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   At most three 12px lines, 16px apart; a flowed legend row counts as one line.
   Reserve 4px below the last baseline and fit the whole badge, including half its
   stroke width. Reuse empty space above the legend (keep ≥ 4px clear of the drawing)
-  before growing the canvas. The canvas must stay ≤ 540 with every label
-  ≥ 10pt — the Region's bottom padding may shrink to 8px to make room; if it still
-  doesn't fit, drop the route line (the document version's step descriptions carry the
-  routes) before shrinking anything. A qualifier shared by several routes may be said
-  once ("방화벽 · NAT 경로는 같은 AZ").
+  before growing the canvas. Every label must stay ≥ 10pt (12px text: a titled canvas
+  ≤ 540 high) — the Region's bottom padding may shrink to 8px to make room. If it still
+  doesn't fit and the routing is not the point of the diagram, drop the route line (the
+  document version's step descriptions carry the routes) before shrinking anything.
+  When the routing is the point ("When routes must be shown"), keep every route its
+  flows need: shorten them (a qualifier shared by several routes said once — "방화벽 ·
+  NAT 경로는 같은 AZ"; short names defined on the slide), and split the slide if they
+  still don't fit.
 - **Step legend.** A diagram with step badges explains them in the note with the
   **same badge** the diagram uses — a 10px-radius squid-ink `#232F3E` circle with the
   white bold 12px number (baseline cy + 4) — never a circled-digit glyph (①) or a bare
@@ -793,7 +832,8 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   the same box check_layout.py uses.
 - **Clearances at a glance:** label ↔ container border 8px (a container's own header
   label follows the fixed header geometry instead, 7.5px below its top border);
-  label ↔ an icon it doesn't label 8px; group badge ↔ node icon 8px; connector ↔ a
+  label ↔ an icon it doesn't label 8px (a container's header label ↔ the icon under
+  it 6px); group badge ↔ node icon 8px; connector ↔ a
   node or header label 4px; label ↔ label side by side 4px. check_layout.py enforces
   all of them.
 - **Connector labels** (protocol, name) sit near the middle of the longest horizontal
@@ -804,7 +844,11 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   centered on it (baseline = line y + 3 on a horizontal part), with a rect in the
   background color (`#FFFFFF`) 2px larger than the text right behind it, both drawn last
   in the file so they sit on top of every line and box; the line shows on both sides of
-  the label. The other side (below / left) is the last resort.
+  the label. The other side (below / left) is the last resort, for a hand-edited draft.
+  On the spec path the engine walks this order itself and warns when it leaves the
+  preferred side; a label it put on the other side is an R-label L1 violation, cleared
+  by making room on the preferred side or moving the label to another line of the same
+  type (layout_spec.md → edges, `label_at`).
 - **Fixed header geometry.** A container's header label sits at baseline container.y +
   18 (x + 32 with a badge, x + 12 without); any box nested inside starts at container.y
   + 30 or lower (VPC → AZ, AZ → subnet) — **+ 46 when the container shows its CIDR**
@@ -822,10 +866,14 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   (one legend row ≈ 30, three lines ≈ 60). When split connectors (±8) and a step badge
   share the gap and there is no room beyond the 86px minimum, keep the badge
   horizontally clear of the AZ boxes instead. Budget these before placing nodes; if
-  they don't add up, drop the route line, then split the diagram — never shrink icons
+  they don't add up, drop the route line (only when the routing is not the diagram's
+  point — "Plain lines on a slide"), then split the diagram — never shrink icons
   or fonts.
-- **Padding between nested containers:** 16–24px in a document; on a slide it may
-  shrink to 8px to fit the 540px height. One draft shared by the document
+- **Padding between nested containers:** 16–24px in a document; on a slide 8px (the
+  engine's slide default) to fit the height. An outer box that holds only boxes (AWS
+  Cloud, Region) may go down to 5px on a side when those few px are what keeps the
+  slide ≥ 10pt (`pad_left` / `pad_right` / `pad_bottom`; slide examples alb 5, gwlb 6);
+  every label and icon clearance still holds. One draft shared by the document
   and the slide follows the slide values. Wider gaps are expected
   where something sits in them: the IGW/VGW mask on a VPC border, the global-services
   strip, a regional-services row or column, a connector and its label, or the width a
@@ -836,7 +884,9 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   right of that subnet's header label (8px clear of it, any height) or 8px below it,
   and 8px clear of every icon.
 - **Symbol legend** (line styles, junction dots) only if the diagram has non-obvious
-  symbols; it is one label row of the note. A step legend is covered above.
+  symbols. Without a step legend it is one label row of the note; with one, the note
+  stays steps only and the description of the first step that meets the symbol says
+  what it means.
 
 ## Font
 

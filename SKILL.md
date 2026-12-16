@@ -174,9 +174,11 @@ Accelerator, CloudFront, WAF, NAT gateway, endpoints, route tables. Run `find_ic
 on every service or resource you are about to write as text; if it returns a score-95
 `service/` or `resource/` hit, it becomes a node with its icon. Connector labels carry
 only protocols, ports and verbs ("IPsec", "HTTPS :443", "GENEVE :6081", "read/write").
-Two exceptions: a service already shown by another node (the GWLBe *is* the
+Three exceptions: a service already shown by another node (the GWLBe *is* the
 PrivateLink endpoint — drop "PrivateLink" from the label rather than adding a second
-icon), and a connection type with no icon in the bundle stays a label. A TGW peering
+icon); a connection type with no icon in the bundle stays a label; and a subnet route
+table shown only by its routes (the sub-caption of that subnet's node) needs no node —
+the icon is required when the table itself is drawn. A TGW peering
 is the peering connection icon (`resource/Amazon-VPC_Peering-Connection`) on the
 TGW–TGW line, as in the AWS docs — across Regions, in the gap between the Region boxes.
 `check_layout.py` flags connector labels that name a service with an icon (and the spec
@@ -222,7 +224,8 @@ make). It also prints `rule:` lines for the written draft. The last line starts 
 exit 0 alone is not the delivery criterion.
 `references/layout_spec.md`, "Running it and reading the output", explains every line.
 Change the spec as the `try:` lines say, all problems in one batch, and re-run until
-"Layout OK" **and no rule violations remain**. For R-fit, resolve the text-size issue:
+"Layout OK" **and no rule violations remain** — the delivery criterion, with one
+exception: the 8pt exception for a slide (Diagram rules, "Slide text is 10pt or larger"). For R-fit, resolve the text-size issue:
 adjust `text_scale`, shorten labels, rearrange tracks or split the diagram. If a document
 spec was run with `--mode slide`, write a slide spec (see `docs/examples/specs/slides/`)
 and check it again. Resolve a `rule: checker error` before delivering.
@@ -299,8 +302,8 @@ uv run --with python-pptx --with cairosvg python ${CLAUDE_SKILL_DIR}/scripts/exp
   group container, or anything outside the draft subset (`<path>`, scale/rotate
   transforms, `style=`, text halos). The export exits with status 1, writes nothing and
   lists the offending elements; fix them and re-run until it exits 0.
-- For each slide under 10pt it prints a note, and under 8pt a WARNING — a slide with
-  that warning is not deliverable.
+- For each slide under 10pt it prints a note (deliverable only under the 8pt
+  exception), and under 8pt a WARNING — a slide with that warning is not deliverable.
 
 The single-format scripts behind it also run on their own: `embed.py draft.svg out.svg`,
 `svg2pptx.py drafts... -o deck.pptx [--title ...]`, `render_pptx.py deck.pptx preview`.
@@ -310,34 +313,42 @@ and balance, whitespace and readability still need eyes. When the render shows a
 problem, fix it in the spec and regenerate (or in the draft, once you have edited it).
 Go through this checklist:
 
-- [ ] Main traffic path reads left → right; only return/outbound/management arrows
-      go another way, and those are dashed.
-- [ ] Tiers are columns, AZs are rows; Users and the IGW sit in the gap between the
-      AZ rows, on one line with the load balancer.
+- [ ] Main traffic path reads left → right along each row; return/outbound/management
+      arrows that go another way are dashed, and the only solid ones that do are a lane
+      wrap, a hub hop and a detour branch (Diagram rules, "Traffic flows left → right").
+- [ ] Badges that number one flow are met in reading order (a Z), within the limits of
+      "Numbered steps read like text".
+- [ ] Tiers are columns, AZs are rows; Users and an IGW that carries inbound traffic sit
+      in the gap between the AZ rows, on one line with the load balancer.
 - [ ] Every arrowhead sits on a segment ≥ 20px long (~48px in a document), and a trunk
       that joins or forks per-AZ lines keeps ≥ 12px (~28px in a document) from the
       boxes it passes (widen the corridor, not the canvas on a slide).
 - [ ] Each ALB/NLB/GWLB is one node in the AZ gap; zonal resources (NAT gateway,
-      GWLBe, instances, RDS primary/standby) appear once per AZ.
+      GWLBe, instances, RDS primary/standby) appear once per AZ, unless a slide folds
+      identical AZs (Diagram rules, "Folding AZs on a slide").
 - [ ] A path that leaves the main line and comes back has numbered step badges, and
       the note's legend repeats those same badges (not ①), left-aligned — in a
       document one step per row with a bold hop and a sentence on the route and what
       happens there; on a slide short items flowed in one row (a second row only when
       the first runs past the canvas). The legend holds only the steps — no
       unnumbered rows mixed in.
-- [ ] Every CIDR that is shown is its own 12px #232F3E line right under its container
-      title — not on the title line and not a caption inside the box — and nested
-      boxes start 46px below that container's top.
+- [ ] Every CIDR that is shown is its own #232F3E line in the secondary text size right
+      under its container title — not on the title line and not a caption inside the
+      box — and nested boxes start below it (12px and 46px below the container's top
+      at `text_scale` 1).
 - [ ] Group containers are square-cornered, in the official colors and dash styles.
-- [ ] Containers hug their contents; no empty areas; text 14px (nodes, containers) /
-      12px (connectors, notes); a slide is filled without crowding the title.
-- [ ] Slides: the export printed no note — all slide text is ≥ 10pt; 8–10pt only when
-      unavoidable and the user is told; never under 8pt.
+- [ ] Containers hug their contents; no empty areas; text is 14px (nodes, containers) /
+      12px (connectors, notes) at `text_scale` 1 and scaled together above it; a slide is
+      filled without crowding the title.
+- [ ] Slides: the export printed no note — all slide text is ≥ 10pt; 8–10pt only under
+      the 8pt exception; never under 8pt.
 - [ ] Every AWS service/resource with an official icon is an icon node, not a label or
       text box.
 - [ ] A TGW / peering topology labels each attachment type once, draws each TGW route
-      table as a node with its routes, and numbers one representative flow on the
-      attachment lines — no separate flow lines.
+      table as a node with its routes, and — when it explains how traffic is routed —
+      numbers one representative flow on the attachment lines, with no separate flow
+      lines. A connectivity-only topology (which links exist, which is the backup:
+      `templates/dx-vpn-tgw.layout.yaml`) has no steps.
 - [ ] Every route table sits beside what it is associated with, so its owner is plain
       without the legend: a subnet's by that subnet (or as its node's sub-caption); a
       TGW's between the TGW and the VPCs whose attachments use it, inside the bracket
@@ -356,14 +367,16 @@ Go through this checklist:
       route captions include return routes; global services (Route 53, CloudFront)
       are outside the Region; captions don't credit a service with another's job;
       identical per-AZ hops are drawn identically.
-- [ ] The note is outside the AWS Cloud box, in exactly one place (guide, "The note —
-      one place per diagram"): a left legend pane when there is a step legend and the
-      drawing is taller than 0.7 × its width (document) or the pane fits the 1108px
-      width (slide); otherwise a document gets the full-width bottom panel and a slide
-      gets plain lines left-aligned with the Cloud, ≤ 3 lines. Never a panel on a slide.
+- [ ] The note is outside the AWS Cloud box, in exactly one place: a left legend pane,
+      a document's full-width bottom panel, or a slide's plain lines left-aligned with
+      the Cloud, ≤ 3 lines. Never a panel on a slide. On the spec path the engine
+      chooses (the `note:` summary line) — set `note.place` only for a reason
+      layout_spec.md → note gives; on the draft path choose by the guide's "The note —
+      one place per diagram".
 - [ ] `layout.py` prints "Layout OK" with no remaining `rule:` violations (resolve R-fit
-      as in step 6); on the draft path, `check_layout.py` prints "Layout OK".
-      `export.py` exits 0.
+      as in step 6; the 8pt exception is the only other way to deliver). On the draft
+      path, `check_layout.py` prints "Layout OK" and a document image passes the 760px
+      column check of [the draft path](#the-draft-path). `export.py` exits 0.
 
 Save the outputs where the user asked (in a repo, usually next to the docs that
 reference them, e.g. `docs/architecture.svg`, `docs/architecture.pptx`). When a diagram
@@ -441,6 +454,12 @@ overlapping each other or an icon, text under 12px, an arrowhead on a stub under
 20px, a trunk squeezed against a container border, a container CIDR not on its own line under the title, and circled-digit step legends — the defects that otherwise
 only show up in a render. Masked crossings (IGW/VGW on the VPC border) are allowed.
 
+It checks the draft's own px sizes, not the size a reader gets. For a draft delivered as
+a document image, compute `smallest font-size × min(1, 760 / canvas width)`: it must be
+≥ 11 (the R-fit target `layout.py` applies on the spec path). Below that, narrow the
+draft or enlarge its text, and run the check again. A slide's size is reported by the
+export.
+
 ## Diagram rules
 
 The engine draws containers, icons, masks and connectors this way from the spec; on the
@@ -467,9 +486,16 @@ draft path you draw them yourself. The decisions behind them are yours on both p
   AZ: a single icon in the gap between the AZ rows, in its tier's column, with one arrow to a
   target group / Auto Scaling group box that spans the AZs (or, when that box would
   leave an empty column, a trunk forking into each AZ's target — guide: "One connector
-  from the load balancer to its targets"). Zonal resources (NAT gateways, instances,
+  from the load balancer to its targets"). The load balancer's subnets are shown by
+  its column (public for internet-facing, private for internal); the icon itself sits
+  in the gap, in no subnet box. Zonal resources (NAT gateways, instances,
   subnets) stay per AZ. Per-AZ LB nodes only when the user asks
   about per-AZ behavior — see the guide's "Fully managed multi-AZ services are one node".
+  **Folding AZs on a slide:** when every AZ's path is identical, a slide may draw one
+  representative path if the drawing says so (a container header or the note names the
+  AZs it stands for) and no service, connection, direction or route is dropped
+  (`docs/examples/specs/slides/centralized-egress.layout.yaml`). AZs that differ, or AZ
+  boxes the request names, stay drawn — split the slide instead.
 - Put every Internet gateway and VGW (virtual private gateway) **on the VPC border**:
   icon centered on the border line (e.g. `x = vpcX + vpcW - S/2` for the right edge),
   on the edge facing the Internet / on-prem side, label centered directly below it —
@@ -480,35 +506,51 @@ draft path you draw them yourself. The decisions behind them are yours on both p
 - Connect with consistent 1.5px squid-ink (`#232F3E`) arrows using one shared
   arrowhead marker. Label non-obvious connectors (protocol / verb).
 - **Traffic flows left → right**: users and entry points on the left, data stores on the
-  right, every main-path arrow pointing right. In a VPC that means tiers as columns
-  (public → private → data) and AZs as rows. Top-to-bottom only for non-traffic
-  diagrams or on request — see the guide's layout rules. Align on a grid.
-- **Numbered steps read like text**: with step badges, place the nodes so steps 1, 2, 3…
-  are met left → right, then row by row downward (a Z): every move goes right, down, or
-  to the start of the next row, never back up or left otherwise on the main path.
-  Through a central hub the spokes take the quadrants in step order (source top-left,
-  first stop top-right, next bottom-left, exit bottom-right); a node's slot follows its
-  step, not its name (DEV before PROD when DEV's traffic is step 1) — see the guide's
-  "Numbered steps read in reading order".
+  right, every main-path arrow along a row pointing right. In a VPC that means tiers as
+  columns (public → private → data) and AZs as rows. Top-to-bottom only for non-traffic
+  diagrams or on request. Three kinds of solid main-path hop go another way: the wrap
+  from the end of one lane to the start of the next, a hop into or out of a central hub
+  (TGW, Cloud WAN edge), and a branch that leaves the main line and rejoins it (IGW →
+  per-AZ GWLBe → GWLB) — see the guide's "Traffic flows left to right". Align on a grid.
+- **Numbered steps read like text**: when the badges number one flow (the hops of one
+  packet or request), place the nodes so the badges 1, 2, 3… are met left → right, then
+  row by row downward (a Z). The rule orders where the badges sit, not which way each
+  arrow points: through a central hub the spokes take the quadrants in the order the
+  flow first reaches them (source top-left, first stop top-right, next bottom-left,
+  exit bottom-right) while the hops back into the hub point left or up. A node's slot
+  follows its step, not its name (DEV before PROD when DEV's traffic is step 1). Three
+  rules come first, and the badges and the legend then carry the order: an on-premises
+  group stays left (or bottom) even as the last hop; a detour branch keeps the
+  main-line alignment; badges that number separate flows or a setup action stay on
+  their own flow — see the guide's "Numbered steps read in reading order".
 - **Compact layout, readable text**: containers hug their contents (16–24px padding,
   node centers ~100–120px apart, no empty areas), and text is 14px for node and
   container labels, 12px for connector/secondary labels, never smaller — see the
-  guide's "Compact, not empty" and "Text size".
+  guide's "Compact, not empty" and "Text size". Every px value in this skill is at
+  `text_scale` 1; with a scale the engine multiplies the text sizes and the header
+  geometry together, and the scaled values are the ones to keep.
 - **Size the canvas for the format.** A document SVG/PNG can be as large as its content
   needs (the reference layouts are up to 1514 × 1072, the lane-folded pipeline 1328 × 1501), but keep it under ~1800 px wide: a
   long pipeline folds into lanes (the async consumers or a later stage on their own row
   below the main line, each lane still left → right) rather than one row of more than ~8 nodes. A slide is scaled to fit 16:9
   (below the title band if there is one), so the canvas decides the slide's text size:
   - **Slide text is 10pt or larger.** Every label on the slide — the 12px connector and
-    secondary labels included — must land at **≥ 10pt**: with a title a canvas of at
-    most **1108 × 540** (1108 × 600 without a title), close to 16:8 (16:9 without)
-    so it fills the slide — but the canvas still hugs its contents; never pad toward
-    the ratio. Get there by tightening the layout, shortening labels or
+    secondary labels included — must land at **≥ 10pt**. The pt size `layout.py` and
+    the export report is what decides; as a planning figure, 12px text reaches 10pt on a
+    titled canvas of at most **1108 × 540** (1108 × 600 without a title), and a draft
+    whose smallest text is F px fits F/12 times that. Aim close to 16:8 (16:9 without a
+    title) so it fills the slide — but the canvas still hugs its contents; never pad
+    toward the ratio. Get there by tightening the layout, shortening labels or
     splitting the diagram over two slides.
-  - Only when that is genuinely impossible — the diagram can't be split or tightened
-    without losing what it shows — may the smallest text go down to **8pt**, never below
-    (canvas up to about 1380 × 675 with a title, 1380 × 755 without). Then tell the user
-    which slide is under 10pt, its smallest size and why it couldn't be avoided.
+  - **The 8pt exception.** A slide is delivered at 8–10pt only when all of these hold:
+    tightening, shortening and splitting would each lose something the diagram must
+    show; its smallest text is ≥ 8pt (12px text: a canvas up to about 1380 × 675 with a
+    title, 1380 × 755 without); and nothing else is open — in the `layout.py` output the
+    only problem is `SLIDE TOO SMALL` and the only rule left is R-fit (draft path:
+    `check_layout.py` prints "Layout OK" and the export prints only its under-10pt
+    note). Tell the user which slide is under 10pt, its smallest size and why it
+    couldn't be avoided. This is the only delivery without "Layout OK" and a clean rule
+    list; a document image has no such exception.
   - When the same diagram is wanted as a document image *and* a slide, use one spec only
     if it passes R-fit in both modes (`--mode document` and `--mode slide`): fitting the
     slide limits is not enough, since a slide-size draft is usually too wide for 11px in a
@@ -547,7 +589,8 @@ draft path you draw them yourself. The decisions behind them are yours on both p
   place it (step 5). Hand-written coordinates are for the draft path — an existing
   diagram, a conversion, or what the engine cannot express.
 - Don't fill an empty container with filler captions; narrow it. Keep the figure
-  compact — no empty columns or rows — while the text stays at 14px/12px.
+  compact — no empty columns or rows — while the text keeps its size (14px/12px at
+  `text_scale` 1).
 - Don't hand-draw or approximate AWS icons — use the bundled ones, and don't swap in
   PowerPoint's built-in icons or clip art.
 - Don't build a slide with python-pptx by hand or with the generic pptx skill — lay it
@@ -563,11 +606,15 @@ draft path you draw them yourself. The decisions behind them are yours on both p
 - Don't put anything else on the VPC border. Gateway endpoints (S3, DynamoDB) go
   inside the VPC box, outside the subnets; interface endpoints go inside their subnet.
 - Don't color the VPC border green; it's purple `#8C4FFF`.
-- Don't put private services (RDS, internal ALB) outside a subnet container.
+- Don't put a zonal private resource (RDS, an instance, an interface endpoint) outside
+  its subnet container. A load balancer, internal ones included, is one node in the AZ
+  gap instead.
 - Don't draw an ALB, NLB or GWLB once per AZ in a standard reference diagram — one
   load balancer is one node.
-- Don't route the main traffic path up/down or right-to-left in a traffic diagram;
-  rearrange the containers (tiers as columns) until it flows left → right.
+- Don't route the main traffic path up/down or right-to-left along a row in a traffic
+  diagram; rearrange the containers (tiers as columns) until it flows left → right.
+  The lane wrap, hub hops and detour branches of "Traffic flows left → right" are the
+  only exceptions.
 - Don't mix icon sizes (e.g. 56px services next to 36px gateways) — one size for every
   node icon, unless you are deliberately emphasizing specific services.
 - Don't use rainbow connectors or inconsistent arrow styles.
