@@ -541,8 +541,9 @@ request:
     - {what: "IGW → Internet in each Region", has: ["igwu -- inu", "igwe -- ine"]}
   flows:
     - {what: "1: us Prod EC2 → eu Dev EC2 (dual-hop)", path: [ec2pu, spu, cwu, fwu, cwu, cwe, fwe, cwe, sde, ec2de], steps: [1, 6]}
-    # flow 2 (eu Dev EC2 → Internet) crosses sde, cwe and fwe again: it goes in a second
-    # diagram, whose request: lists it alone (SKILL.md step 1)
+    - {what: "2: eu Dev EC2 → Internet (send-to)", path: [ec2de, sde, cwe, fwe, nate, igwe, ine], steps: [7, 11]}
+    # flow 2 crosses sde -- cwe and cwe -- fwe again: those lines carry a badge of each
+    # flow (step: [6, 7], step: [5, 8]), and the drawing stays one picture
 ```
 
 - `items[].has`: a node id, a group id, a `*` pattern, or a line `"a -- b"`; one or a
@@ -820,7 +821,6 @@ rows: [{id: svc, flow: 160}, az1, main, az2]
   nodes, groups and edges (guide, "Common diagram types", Cloud WAN, engine path). It
   does not draw a segment row box across Regions or a junction dot where an attachment
   crosses it; a request that needs those takes the draft path.
-- **Two badges on one line**: a line instance holds one step badge ("edges").
 - **No key picks the label / badge piece** beyond `step_at` / `label_at`; **no key aligns a
   node to another group's side**; `gap()` treats every icon footprint as an obstacle.
 - **`points`** reserve no space (widen with `min_gap_before` / `pad_top`) and cannot use

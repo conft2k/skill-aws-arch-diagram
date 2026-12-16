@@ -95,9 +95,11 @@ two drawings side by side. Write each flow as the node ids it passes, from the
 request's first node to its last. A line two flows cross carries one badge for each
 (`step: [3, 8]`), and the legend heads each flow's rows with its name. Split into more
 drawings only when one page cannot hold the request at a readable size within step 5's
-tuning budget; then each drawing keeps the whole topology and numbers one flow, its
-`request:` keeps that flow's full path, the files end in `-1`, `-2`, and you tell the
-user why it is split.
+tuning budget. Note in the list whether the request asks for one page, or for the flows
+to be compared side by side: then ask the user before splitting (a smaller text size, a
+slide, or two pictures). Otherwise split on your own: each drawing keeps the whole
+topology and numbers one flow, its `request:` keeps that flow's full path, the files end
+in `-1`, `-2`, and you tell the user why it is split.
 
 Never shorten a path, drop a hop or move a flow's first node to make two flows fit one
 drawing (`layout_spec.md`, "edges"). Ask a brief question only when the
@@ -201,11 +203,14 @@ that reader takes away, in four short lines:
 - why the design is built this way;
 - what the reader cannot tell from the picture.
 
-Then set those lines against the user's request. Treat anything the reader gets wrong,
-misses or can learn only from the legend as a level 1 or 2 defect. Some examples:
+Then set those lines against the user's request. Anything the reader gets wrong or
+misses is a level 1 or 2 defect. The picture itself must show the components, their
+boundaries, every hop of each flow and its direction. The legend and the summary may
+carry the reasons and the policy (why dual hop, what is inspected), as long as they
+state them. Some defects:
 - a concept the pattern turns on that has no element of its own;
 - a flow whose direction no arrow shows;
-- an intent stated nowhere;
+- an intent stated nowhere, neither in the picture nor in the legend;
 - a symbol that means one thing in one row and another elsewhere;
 - a flow that needs a second picture to follow.
 
@@ -230,9 +235,12 @@ Then confirm the details with the engine's lines:
    still need eyes (guide, "Compact, not empty"). On the draft path also run
    `references/draft_path.md`, "Draft-path checks".
 
-After `Layout OK` with no `rule:` line, change the spec only for what the cold read and checks 1 and 2
-catch, for a plain defect check 3 shows, or for what the user asked; fix it in the
-spec, re-run that one spec and re-check that item. Do not polish anything else.
+After `Layout OK` with no `rule:` line, change the drawing only for what the cold read and
+checks 1 and 2 catch, for a plain defect check 3 shows, or for what the user asked.
+On the engine path fix it in the spec, re-run that one spec and re-check that item. On
+the draft path (an SVG with no spec, or one edited by hand after the engine), fix the
+SVG itself and re-run `check_layout.py` and the render: re-running a spec would lose
+the hand edits. Do not polish anything else.
 
 ### 8. Deliver
 

@@ -676,11 +676,12 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
     Tie it to its TGW with a short purple dashed line (`#8C4FFF`, the TGW icon color,
     1.5px, `stroke-dasharray="4 3"`, no arrowhead), straight or with one bend, crossing
     nothing, so the reader sees at once which TGW the table belongs to.
-  - **Show one representative flow** when the diagram explains how traffic is routed —
-    the path that crosses the most attachment types (e.g. on-premises → a VPC in the
-    remote Region) — as step badges on the attachment lines it uses, explained in the
-    step legend with the route that sends it each way and the return path. One flow, not
-    every pair: the route-table nodes cover the rest. A topology asked for its
+  - **Number the flows the request names**, each on the attachment lines it uses
+    (a line two flows cross carries a badge of each), explained in the step legend with
+    the route that sends it each way and the return path. When the request explains how
+    traffic is routed but names no flow, show one representative flow, the path that
+    crosses the most attachment types (e.g. on-premises → a VPC in the remote Region):
+    one flow, not every pair, since the route-table nodes cover the rest. A topology asked for its
     connectivity only (which links exist, which is the backup) has no steps:
     `templates/dx-vpn-tgw.layout.yaml`.
 - **Several connectors into one node: separate when they are separate things, one
@@ -773,7 +774,9 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   not read as an AWS group); its top is the AWS Cloud's bottom border + 16 (or the
   lowest element's), and the canvas ends 16px below it. Rows start at x = 28: first
   baseline at panel.y + 26, 24px apart, panel height = 26 + 24 × (rows − 1) + 18 (one
-  row: 44). Three row kinds, never mixed in one panel: step rows (see **Step legend**);
+  row: 44). Three row kinds, never mixed in one panel: step rows (see **Step legend**),
+  which may open with one summary row (the design intent) and, with two flows in one
+  drawing, a bold heading row before each flow's rows (neither takes a number);
   label rows — a bold 10px `#232F3E` label at x = 28 and a 10px `#545B64` text column
   starting at one x for every row, 16px right of the widest label (the TGW example);
   or one plain 10px `#545B64` summary row when there is a single line to say (the NLB
@@ -899,7 +902,8 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   header label) — + 46 when the subnet shows its CIDR. check_layout.py reports TITLE
   OFFSET and HEADER CLEARANCE.
 - **Side-by-side Regions** (or VPCs drawn as boxes) sit 24–40px apart.
-- **Slide vertical budget.** On a titled slide (450px high at 10px text) a two-AZ diagram fits with: Cloud
+- **Slide vertical budget.** On a titled slide (540px high at 12px text, that is after
+  the 1.2× that `auto` gives a slide's 10px text) a two-AZ diagram fits with: Cloud
   header 34, Region / VPC headers 30 each (VPC 46 when it shows its CIDR), AZ rows of
   144 (AZ header 30 + a 106px subnet: icon at +28, 48px icon, label baseline 18 below
   it, 8px under the label — + 8px padding; ≈152 when an ASG header sits in the row,
@@ -1048,22 +1052,26 @@ check every hop and caption against how the services actually behave:
   at 10px text (≈ 1500px at the 8px floor), and Regions side by side run wider. In each
   Region, the segment row sits between the edge and the Inspection VPC, inside the core
   network's `over:`. It holds:
-  - one `resource/AWS-Cloud-WAN_Segment-Network` node per segment, with the same label in
-    every Region and its segment actions as the sub-caption ("send-via, send-to →
-    inspection");
+  - one `resource/AWS-Cloud-WAN_Segment-Network` node per segment that the policy places
+    in that Region (its edge locations), with the same label in every Region it spans
+    and its segment actions as the sub-caption ("send-via, send-to → inspection"). A
+    segment absent from a Region has no node there, and "spans both Regions" is said
+    only of segments that do;
   - in the middle, the network function group as its own node: the same icon, labeled
     with the NFG's name and sub-captioned "network function group".
 
-  The NFG sits on the line between the edge and the Inspection VPC (edge — NFG — Network
-  Firewall), so the reader sees that the Inspection VPC is attached to the NFG and not
-  to a segment. Each segment attachment line carries its segment name as `verb`, and
-  the NFG's line to the firewall says `NFG attachment`. Draw each step's line with its
+  The Inspection VPC's attachment belongs to the NFG. It ends inside the Inspection VPC
+  at an attachment ENI (`resource/Amazon-VPC_Elastic-Network-Interface`, labeled
+  "Cloud WAN ENI"), and a VPC route then takes the traffic to Network Firewall; the
+  firewall itself is not attached. So the lines run edge — NFG — ENI (verb
+  `Inspection VPC attachment`) — Network Firewall (verb `VPC route`). Each segment
+  attachment line carries its segment name as `verb`. Draw each step's line with its
   direction (`->`), and `<->` where the flow goes out to the firewall and back. Every
-  flow goes in the one drawing: lines the inter-Region and the egress flow both cross
-  carry a badge for each. The note's `summary` states the policy in one sentence: which
-  segment pairs are inspected and how (send-via, single or dual hop), and where Internet
-  traffic leaves (send-to). Each flow's legend rows are headed by its name, and "segments
-  span both Regions" goes in a step row.
+  flow goes in the one drawing: lines that the inter-Region flow and the egress flow
+  both cross carry a badge for each. The note's `summary` states the policy in one
+  sentence: which segment pairs are inspected and how (send-via, single or dual hop),
+  and where Internet traffic leaves (send-to). Each flow's legend rows are headed by its
+  name.
   Keep the overlay title short, and give it a top-left member that no line enters from
   above: the router refuses a vertical line under an overlay title. Worked spec:
   `docs/examples/specs/cloudwan-service-insertion.layout.yaml` (dual hop and send-to).
@@ -1083,7 +1091,10 @@ check every hop and caption against how the services actually behave:
   name. **VPCs stay outside the core network** (above and below it, in their Region
   column); each attachment is one plain line from the VPC through its segment row to
   its Region's edge, with a 5px grey junction dot where it crosses that row to mark
-  the segment membership (explain the dot in the note).
+  the segment membership (explain the dot in the note). An Inspection VPC belongs to
+  no segment: its attachment line runs to a network function group element of its own
+  (a box or row labeled with the NFG's name, e.g. "NFG inspection"), never through a
+  segment row.
 - **Agentic AI (AgentCore)**: `service/Amazon-Bedrock` for the models,
   `service/Amazon-Bedrock-AgentCore` for the agent platform (see "Bedrock and
   AgentCore" for components), and standard icons for the surrounding infra.

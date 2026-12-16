@@ -69,7 +69,7 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 | On-premises ↔ Cloud border, Direct Connect alone | 140–180; with a VPN path too, the one gap takes the VPN row's 220–280 | same |
 | Regional services row above the VPC | ~160 between centers | column beside the VPC, one per AZ row or gap |
 
-Slide vertical budget (titled, 450px at 10px text): Cloud header 34, Region and VPC headers 30 each
+Slide vertical budget (titled, 540px at 12px text, after `auto`'s 1.2× on a slide): Cloud header 34, Region and VPC headers 30 each
 (VPC 46 with a CIDR), AZ rows 144, AZ gap 86, 8px paddings, the note (one legend row
 ≈ 30, three lines ≈ 60).
 
