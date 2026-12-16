@@ -104,7 +104,7 @@ the engine's; this table says what each one asks for.
 | N4 | R-fit, and the smallest text is under the floor | Stop tuning: split the diagram in the medium asked for, or ask the user ("The tuning budget") |
 | N7 | R-fit on a document spec drawn with `--mode slide` | Write a slide spec only if the user asked for a slide ("One diagram as a document and a slide"); otherwise judge it as a document |
 | N6 | a slide at 8–10pt whose only open items are `SLIDE TOO SMALL` and R-fit | On the numbers it meets the 8pt exception; use it only when "The 8pt exception" holds in full |
-| N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then change the layout once; still N5 on a page of two or more flows: deliver under "The document floor exception"; otherwise split or ask |
+| N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then change the layout once. Still N5: when the line names the document floor exception (a document with two or more flows, text at or above the floor), deliver under "The document floor exception" if it holds in full; otherwise split or ask |
 | N9 | nothing is left for the engine | Export, then check the request list, the steps and the PNG (SKILL.md step 7) |
 
 ## Slide text

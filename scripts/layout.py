@@ -1790,7 +1790,7 @@ NEXT = {
           'references/layout_spec.md "What to try for a rule")',
     "N4": "next: text under the floor ({actual} < {floor}{unit}): stop tuning — {split}, or ask the user",
     "N5": "next: R-fit: tune size or width (text_scale ≈ {need}; widest column: --explain) — at most two "
-          "tuning runs after the first draft, then split as a {medium} or ask{auto}",
+          "tuning runs after the first draft, then {then}{auto}",
     "N6": "next: on the numbers this slide meets the 8pt exception; use it only if the user asked for a slide "
           "and tightening, shortening and splitting each lose something it must show (references/text_fit.md)",
     "N7": "next: this is a document spec drawn as a slide — write a slide spec only if a slide was asked for "
@@ -1810,6 +1810,13 @@ NEXT_REQUEST = {
 }
 NEXT_SPLIT = {"document": "split the diagram (by Region or by flow) as a document", "slide": "split over slides"}
 NEXT_AUTO = " (auto already enlarged twice)"
+# How N5 ends. A document page of two or more flows with its text at or above the floor may
+# be delivered as it is: references/text_fit.md "The document floor exception" holds the
+# conditions, the line only points there. N5 is reached with R-fit alone left (N10, N2 first).
+NEXT_THEN_SPLIT = "split as a {medium} or ask"
+NEXT_THEN_ONE_PAGE = ("change the layout once (narrower and taller: --explain), then deliver this page of {flows} "
+                      "flows under the document floor exception if it holds in full (references/text_fit.md); "
+                      "otherwise " + NEXT_THEN_SPLIT)
 STORY_BREAK = re.compile(r"story: steps (\d+) → (\d+) ")
 RULE_LINE = re.compile(r"rule: (R-\S+) ([A-Z][A-Z0-9]*)\b")
 
@@ -1823,6 +1830,15 @@ def requested_medium(spec: Spec) -> str:
     """The medium a split stays in: the request's, else (not given, or both) this run's mode."""
     medium = spec.request.medium if spec.request is not None else None
     return medium if medium in ("document", "slide") else spec.mode
+
+
+def flow_count(spec: Spec) -> int:
+    """How many flows the drawing holds: the request's flows (`request.flows`) when the spec
+    has a request list with any, else the note's `{flow: …}` heading rows."""
+    flows = getattr(spec.request, "flows", None)
+    if flows:
+        return len(flows)
+    return len(getattr(getattr(spec, "note", None), "flows", None) or ())
 
 
 def next_action(spec: Spec, problems: int, slide: Optional[str], verdict: Sequence[str], text,
@@ -1862,7 +1878,12 @@ def next_action(spec: Spec, problems: int, slide: Optional[str], verdict: Sequen
     # canvas usually grows with the text, so the size the reader sees grows more slowly).
     need = spec.font_factor * target / actual
     auto = NEXT_AUTO if spec.text_scale == "auto" and len(spec.font_steps) == 2 else ""
-    return NEXT["N5"].format(need=f"{math.ceil(need * 100 - 1e-9) / 100:.2f}", medium=medium, auto=auto)
+    flows = flow_count(spec)
+    if spec.mode == "document" and medium == "document" and flows >= 2 and floor <= actual < target:
+        then = NEXT_THEN_ONE_PAGE.format(flows=flows, medium=medium)
+    else:
+        then = NEXT_THEN_SPLIT.format(medium=medium)
+    return NEXT["N5"].format(need=f"{math.ceil(need * 100 - 1e-9) / 100:.2f}", then=then, auto=auto)
 
 
 def story_lines(spec: Spec) -> Tuple[List[str], List[str], List[str]]:

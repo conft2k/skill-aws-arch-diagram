@@ -135,6 +135,47 @@ def test_tune_names_a_text_scale_and_the_budget():
     assert fixed.endswith("or ask")
 
 
+def flows(n, mode="document", medium=None, headings=0):
+    """A spec whose request list holds `n` flows and whose note has `headings` {flow:} rows."""
+    request = None if medium is None and not n else NS(medium=medium, flows=[NS()] * n)
+    return NS(mode=mode, font_factor=1.0, text_scale=1.0, font_steps=(), request=request,
+              note=NS(flows=[(k, f"Flow {k}") for k in range(headings)]))
+
+
+ONE_PAGE = ("then change the layout once (narrower and taller: --explain), then deliver this page of {} flows "
+            "under the document floor exception if it holds in full (references/text_fit.md); otherwise split as a "
+            "document or ask")
+SPLIT = "then split as a {} or ask"
+
+
+def test_a_document_of_two_flows_between_floor_and_target_is_delivered_as_one_page():
+    """references/text_fit.md "The document floor exception": such a page is not split."""
+    for actual in (FLOOR, TARGET - 0.5):
+        line = layout.next_action(flows(2), 0, None, [FIT], text(actual))
+        assert which(line) == "N5"
+        assert line == (f"next: R-fit: tune size or width (text_scale ≈ {need(1, actual)}; widest column: --explain) — "
+                        "at most two tuning runs after the first draft, " + ONE_PAGE.format(2))
+    # with a problem or another rule left the line is N2, with a REQUEST line N10: never this one
+    assert layout.next_action(flows(2), 1, None, [FIT], text(9.0)) == layout.NEXT["N2"]
+    assert layout.next_action(flows(2), 0, None, [FIT, F3], text(9.0)) == layout.NEXT["N2"]
+    assert which(layout.next_action(flows(2), 0, None, [FIT], text(9.0), ["REQUEST MISSING x"])) == "N10"
+    # the flows are the request's; without any, the note's {flow:} headings
+    assert layout.next_action(flows(3, headings=2), 0, None, [FIT], text(9.0)).endswith(ONE_PAGE.format(3))
+    assert layout.next_action(flows(0, headings=2), 0, None, [FIT], text(9.0)).endswith(ONE_PAGE.format(2))
+    assert layout.next_action(flows(2, medium="document"), 0, None, [FIT], text(9.0)).endswith(ONE_PAGE.format(2))
+
+
+def test_one_flow_a_slide_or_text_under_the_floor_still_splits():
+    for one in (flows(1), flows(0), flows(0, headings=1), spec()):
+        assert layout.next_action(one, 0, None, [FIT], text(9.0)).endswith(SPLIT.format("document"))
+    slide = layout.next_action(flows(2, "slide"), 0, SLIDE, [FIT, FIT], text(9.0, "slide"))
+    assert which(slide) == "N5" and slide.endswith(SPLIT.format("slide"))
+    # a slide was asked for: the document run of that spec splits over slides
+    assert layout.next_action(flows(2, medium="slide"), 0, None, [FIT], text(9.0)).endswith(SPLIT.format("slide"))
+    under = layout.next_action(flows(2), 0, None, [FIT], text(UNDER))
+    assert which(under) == "N4" and "split the diagram" in under
+
+
 def test_document_spec_drawn_as_a_slide():
     assert layout.next_action(spec("slide"), 0, SLIDE, [FIT], text(9.0, "slide"),
                               document_on_slide=True) == layout.NEXT["N7"]
