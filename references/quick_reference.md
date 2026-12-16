@@ -221,7 +221,7 @@ a step must say comes first (layout_spec.md → note).
 
 | Format | Limit |
 |---|---|
-| Document SVG/PNG | as large as the content needs (examples 1020 × 850 to 1514 × 1072; the lane-folded pipeline 1328 × 1501), but under ~1800px wide: a pipeline of more than ~8 nodes in one row folds into lanes (layout_spec.md, "Long pipeline") |
+| Document SVG/PNG | as large as the content needs (examples 1020 × 850 to 1514 × 1072; the lane-folded pipeline 1328 × 1501), but under ~1500px wide, where 10px text reaches the 8px floor in a 1200px column (layout.py warns only past 1800px): a pipeline of more than ~8 nodes in one row folds into lanes (layout_spec.md, "Long pipeline") |
 | Slide with a title | ≤ 924 × 450 for 10px text ≥ 10pt (every limit here is for 10px, the smallest size; a draft whose smallest text is F px fits F/10 times as much, e.g. 1108 × 540 at 12px; examples 920–1107 × 470–540) |
 | Slide without a title | ≤ 924 × 504 (1108 × 600 at 12px text) |
 | Slide under `text_fit.md`'s "The 8pt exception" (a slide the user asked for) | down to 8pt: ≈ 1150 × 562 titled, 1150 × 629 untitled; tell the user |

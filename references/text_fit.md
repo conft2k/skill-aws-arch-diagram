@@ -37,12 +37,24 @@ draft. The engine does not count them; you do.
 
 - **What counts.** A re-run whose spec change only tunes size or width: a `text_scale`
   value, shorter labels, rearranged tracks, pads or gaps. A re-run that adds a missing
-  item or applies `try:` lines for other problems does not count.
+  item or applies `try:` lines for other problems does not count; when one edit does
+  both, count it.
+- **Widest columns first.** Before the first tuning run, run `--explain` once and read
+  which columns set the width. A larger `text_scale` makes the text bigger and the
+  canvas wider, so it helps only while the text grows faster. When a larger value gave
+  smaller effective text, stop scaling: the width is set by the layout, not the text.
 - **When it ends early.** At once, with no tuning run, when the `next:` line says the
   text is under the floor (N4 in the table below).
-- **What comes next.** Change the diagram itself, in the medium the user asked for:
-  split it by Region or by flow (a document stays documents, a slide becomes more
-  slides). Write a `mode: slide` spec for a document spec only when the user asked for a
+- **What comes next.** Change the diagram itself, in the medium the user asked for.
+  First change the layout, once: move the boxes that set the width (from `--explain`)
+  so the picture is narrower and taller. For example, stack accounts as rows rather
+  than side by side, or put a box under the one it hangs from. This run is outside the
+  budget, and it is where the one-page goal is usually won: a hybrid DNS request with
+  three accounts that missed by tuning came to 1542px and 10.1px this way. Split only
+  if that still misses. Split by Region, or by flow when the flows use different parts
+  of the topology. A split that keeps every box in each drawing keeps the width too.
+  A document stays documents; a slide becomes more slides. Each split drawing starts
+  its own budget. Write a `mode: slide` spec for a document spec only when the user asked for a
   slide; a slide the user asked for that meets the 8pt exception is delivered under it.
 - **When no split fits the request.** Do not deliver the diagram as it is and do not keep
   tuning: tell the user which diagram misses the target, its smallest text and the
