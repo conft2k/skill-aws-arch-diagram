@@ -15,7 +15,7 @@ request:
   flows:
     - {what: "1: us Production EC2 → eu Development EC2 (send-via, dual-hop)", path: [ec_pu, pu, ed_u, nfg_u, eni_u, fw_u, eni_u, nfg_u, ed_u, ed_e, nfg_e, eni_e, fw_e, eni_e, nfg_e, ed_e, de, ec_de], steps: [1, 5]}
     - {what: "2: eu Development EC2 → Internet (send-to)", path: [ec_de, de, ed_e, nfg_e, eni_e, fw_e, nat_e, igw_e, inet_e], steps: [6, 10]}
-cols: [pc, sP, {id: cC, min_gap_before: 80}, sD, dc, xc]
+cols: [pc, sP, {id: cC, min_gap_before: 80}, sD, {id: dc, min_gap_before: 170}, xc]   # 170: the segment sub-captions widen the Core network box; the gap keeps its right border clear of the Development VPCs
 rows: [rI1, u0, uS, u1, e1, eS, e2, rI2]
 
 groups:
@@ -35,10 +35,10 @@ nodes:
   - {id: ec_du, icon: service/Amazon-EC2, label: Development EC2, in: du, at: [dc, u1]}
   - {id: ec_pe, icon: service/Amazon-EC2, label: Production EC2, in: pe, at: [pc, e1]}
   - {id: ec_de, icon: service/Amazon-EC2, label: Development EC2, in: de, at: [dc, e1]}
-  - {id: sp_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: "send-via, send-to → inspection", in: ru, at: [sP, uS]}
-  - {id: sd_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: "send-via, send-to → inspection", in: ru, at: [sD, uS]}
-  - {id: sp_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: "send-via, send-to → inspection", in: re, at: [sP, eS]}
-  - {id: sd_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: "send-via, send-to → inspection", in: re, at: [sD, eS]}
+  - {id: sp_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: ["↔ development: send-via, dual-hop", "→ Internet: send-to"], in: ru, at: [sP, uS]}
+  - {id: sd_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: ["↔ production: send-via, dual-hop", "→ Internet: send-to"], in: ru, at: [sD, uS]}
+  - {id: sp_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: ["↔ development: send-via, dual-hop", "→ Internet: send-to"], in: re, at: [sP, eS]}
+  - {id: sd_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: ["↔ production: send-via, dual-hop", "→ Internet: send-to"], in: re, at: [sD, eS]}
   - {id: nfg_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection, sub: network function group, in: ru, at: [cC, uS]}
   - {id: nfg_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection, sub: network function group, in: re, at: [cC, eS]}
   - {id: ed_u, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, in: ru, at: [cC, u1]}
