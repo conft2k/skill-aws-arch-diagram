@@ -69,7 +69,7 @@ TGW_ICONS = ("service/AWS-Transit-Gateway",)
 
 TOP_KEYS = ("name", "mode", "title", "S", "font", "text_scale", "cols", "rows", "groups", "nodes", "edges", "note", "raw",
             "request")
-TRACK_KEYS = ("id", "min_gap_before", "min_w", "flow", "align")
+TRACK_KEYS = ("id", "min_gap_before", "min_w", "flow", "align", "shared")
 FLOW_ALIGN = ("top", "center", "bottom")   # a flow column in its parent's height
 GROUP_KEYS = ("id", "type", "label", "cidr", "in", "per", "only", "over", "span", "pad", "pad_top", "pad_left",
               "pad_right", "pad_bottom", "min_w", "min_h",
@@ -570,7 +570,7 @@ class _Loader:
                 if isinstance(it, str):
                     it = {"id": it}
                 if not isinstance(it, dict):
-                    self.err(loc, f"expected a track name or {{id, min_gap_before, min_w, flow, align}}, got {it!r}")
+                    self.err(loc, f"expected a track name or {{id, min_gap_before, min_w, flow, align, shared}}, got {it!r}")
                     continue
                 self.keys(loc, it, TRACK_KEYS)
                 tid = it.get("id")
@@ -593,6 +593,13 @@ class _Loader:
                         t.flow = float(fl)
                     elif fl not in (False, None):
                         self.err(loc, f"flow: expected a pitch in px (e.g. 160) or true, got {fl!r}{_nf(fl)}")
+                if "shared" in it:
+                    if axis == "row":
+                        self.err(loc, "shared: only a column takes shared (rows are never split)")
+                    elif not isinstance(it["shared"], bool):
+                        self.err(loc, f"shared: expected true or false, got {it['shared']!r}")
+                    else:
+                        t.shared = it["shared"]
                 if "align" in it:
                     al = it["align"]
                     if axis == "row":
