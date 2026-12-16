@@ -33,7 +33,7 @@ from __future__ import annotations
 import math
 import sys
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import layout_const as K  # noqa: E402
@@ -108,7 +108,7 @@ def _auto(spec: Spec, geom: Geometry, cloud: Optional[Box], fixed_w: Optional[fl
     d = geom.drawing
     w = pane_width(spec, geom, cloud, fixed_w)
     if slide:
-        h = pane_height(note.steps, w)
+        h = pane_height(_legend(note), w)
         fit_w = K.PANE_X + w + K.PANE_GAP + d.w + spec.const.canvas_margin
         fit_h = cloud.y0 + h + spec.const.canvas_margin
         max_w, max_h = K.slide_max(bool(spec.title), SIZE)       # where the note's text is still ≥ 10pt
@@ -197,6 +197,8 @@ def panel_height(rows: int) -> float:
 def _panel_kind(note) -> Tuple[str, List[str]]:
     """The one row kind a panel shows (steps > rows > summary) and warnings for the rest."""
     kinds = [k for k, v in (("steps", note.steps), ("rows", note.rows), ("summary", note.summary)) if v]
+    if kinds[0] == "steps" and "summary" in kinds:
+        kinds.remove("summary")         # the step legend's first line, not a row kind of its own
     warns = []
     if len(kinds) > 1:
         warns.append(f"{note.src}: a note shows one row kind (DG \"Bottom note panel\"); "
@@ -214,10 +216,21 @@ def _panel(spec: Spec, geom: Geometry, *, wrap_text: bool = True) -> NoteBlock:
     def text_lines(text, room):
         return _wrap_if_needed(text, room) if wrap_text else [text]
 
+    heads = {}      # row index → "summary" | "flow": a text row without a badge
     if kind == "steps":
         col = K.PANEL_HOP_X + max(M.text_width(hop, SIZE) for hop, _ in note.steps) + K.PANEL_DESC_GAP
         rows = [(hop, text_lines(desc, right - col) if desc else [])
                 for hop, desc in note.steps]
+        if note.summary or note.flows:
+            rows, steps = [], rows
+            if note.summary:
+                heads[0] = "summary"
+                rows.append(("", text_lines(note.summary, right - K.PANEL_ROW_X)))
+            for i, r in enumerate(steps):
+                for _, name in (f for f in note.flows if f[0] == i):
+                    heads[len(rows)] = "flow"
+                    rows.append((name, []))
+                rows.append(r)
     elif kind == "rows":
         col = K.PANEL_ROW_X + max(M.text_width(lab, SIZE) for lab, _ in note.rows) + K.PANEL_DESC_GAP
         rows = [(lab, text_lines(text, right - col) if text else [])
@@ -230,8 +243,23 @@ def _panel(spec: Spec, geom: Geometry, *, wrap_text: bool = True) -> NoteBlock:
     rect = Box.xywh(x0, y0, w, h)
     els = [_rect(rect)]
     row = 0
+    step = 0
     for i, (label, lines) in enumerate(rows):
         b = y0 + K.PANEL_FIRST + K.PANEL_PITCH * row
+        if i in heads:
+            # the summary line (note text) or a flow heading (bold), from the panel's row edge
+            if label:
+                els.append(_t(label, K.PANEL_ROW_X, b, K.TEXT_HOP))
+            for k, text in enumerate(lines):
+                els.append(_t(text, K.PANEL_ROW_X, b + K.PANEL_PITCH * k, K.TEXT_NOTE))
+            for text in [label] + lines:
+                end = K.PANEL_ROW_X + M.text_width(text, SIZE)
+                if end > right:
+                    warns.append(f"{note.src}: {heads[i]} {text[:24]!r}… runs {end - right:.0f}px "
+                                 f"past the bottom panel; shorten it")
+            row += max(1, len(lines))
+            continue
+        i, step = step, step + 1
         if kind == "steps":
             els += _badge(K.PANEL_BADGE_CX, b - K.BADGE_TEXT_DY, i + 1)
         if kind != "summary":
@@ -289,15 +317,43 @@ def pane_width(spec: Spec, geom: Geometry, cloud: Box, fixed: Optional[float] = 
     return float(w)
 
 
+class _Legend(list):
+    """A note's step rows, with what the pane draws around them: `heads` {step index:
+    [(text, bold)]}, the text blocks above that step's row (the summary, a flow heading)."""
+    heads: dict = {}
+
+
+def _legend(note) -> list:
+    """note.steps for the pane functions; a _Legend when a summary or flow headings go with them."""
+    if not (note.summary or note.flows) or not note.steps:
+        return note.steps
+    out = _Legend(note.steps)
+    out.heads = {}
+    if note.summary:
+        out.heads.setdefault(0, []).append((note.summary, False))
+    for i, name in note.flows:
+        out.heads.setdefault(min(i, len(note.steps) - 1), []).append((name, True))
+    return out
+
+
 def _pane_layout(steps, w: float, y0: float):
-    """[(badge cy, hop baseline, [(line, baseline)])], last baseline, wrap warnings."""
+    """[(badge cy, hop baseline, [(line, baseline)])], last baseline, wrap warnings. A
+    _Legend's head blocks come back as its `drawn`: [(line, baseline, bold)], from the
+    badges' left edge, the pane's inset wide on both sides."""
     out, warns = [], []
     room = w - K.PANE_WRAP_INSET
     hop_b = y0 + K.PANE_FIRST_CY + K.BADGE_TEXT_DY
     last = hop_b
+    heads = getattr(steps, "heads", {})
+    drawn = []
+    head_x = K.PANE_BADGE_CX - K.BADGE_R
     for i, (hop, desc) in enumerate(steps):
         if i:
             hop_b = last + K.PANE_NEXT_HOP
+        for text, bold in heads.get(i, ()):
+            for k, s in enumerate(wrap(text, w - 2 * head_x)):
+                drawn.append((s, hop_b + K.PANE_DESC_PITCH * k, bold))
+            hop_b = drawn[-1][1] + K.PANE_NEXT_HOP
         lines = wrap(desc, room) if desc else []
         if M.text_width(hop, SIZE) > room:
             warns.append(f"step {i + 1} hop is {M.text_width(hop, SIZE) - room:.0f}px wider than the pane text column")
@@ -307,6 +363,8 @@ def _pane_layout(steps, w: float, y0: float):
         placed = [(s, hop_b + K.PANE_DESC_DY + K.PANE_DESC_PITCH * k) for k, s in enumerate(lines)]
         last = placed[-1][1] if placed else hop_b
         out.append((hop_b - K.BADGE_TEXT_DY, hop_b, placed))
+    if heads:
+        steps.drawn = drawn
     return out, last, warns
 
 
@@ -352,7 +410,7 @@ def _value(var: str, geom: Geometry, axis: str) -> float:
 
 def pane_push(spec: Spec, geom: Geometry, cloud: Box, w: float) -> float:
     """How far (px) the pane's y coupling would push what sits under it, on this geom."""
-    h = pane_height(spec.note.steps, w)
+    h = pane_height(_legend(spec.note), w)
     push = 0.0
     for r in pane_requirements(spec, geom, cloud, w, h):
         if r.axis == "y":
@@ -363,15 +421,17 @@ def pane_push(spec: Spec, geom: Geometry, cloud: Box, w: float) -> float:
 def _pane(spec: Spec, geom: Geometry, cloud: Box, w: float) -> NoteBlock:
     note = spec.note
     warns = []
-    if note.summary or note.rows:
-        warns.append(f"{note.src}: only step rows go in the legend pane; dropping "
-                     f"{', '.join(k for k, v in (('summary', note.summary), ('rows', note.rows)) if v)}")
+    if note.rows:
+        warns.append(f"{note.src}: only step rows go in the legend pane; dropping rows")
     y0 = cloud.y0
-    rows, last, wrap_warns = _pane_layout(note.steps, w, y0)
+    legend = _legend(note)
+    rows, last, wrap_warns = _pane_layout(legend, w, y0)
     warns += [f"{note.src}: {m}" for m in wrap_warns]
     h = last + K.PANE_END - y0
     rect = Box.xywh(K.PANE_X, y0, w, h)
     els = [_rect(rect)]
+    for text, b, bold in getattr(legend, "drawn", ()):
+        els.append(_t(text, K.PANE_BADGE_CX - K.BADGE_R, b, K.TEXT_HOP if bold else K.TEXT_NOTE))
     for i, ((hop, _), (cy, hop_b, lines)) in enumerate(zip(note.steps, rows)):
         els += _badge(K.PANE_BADGE_CX, cy, i + 1)
         els.append(_t(hop, K.PANE_HOP_X, hop_b, K.TEXT_HOP))
@@ -387,11 +447,20 @@ def _line_items(note) -> Tuple[List[str], List[str]]:
     """(step item texts, text-only lines). A slide item is one plain text: the hop, then the
     description's few words (QR 165-167: no bold hop on slides)."""
     items = [f"{hop} {desc}".strip() if desc else hop for hop, desc in note.steps]
-    plain = ([note.summary] if note.summary else []) + [f"{lab} {text}".strip() for lab, text in note.rows]
+    plain = ([note.summary] if note.summary and not note.steps else []) \
+        + [f"{lab} {text}".strip() for lab, text in note.rows]
     return items, plain
 
 
-def _lines_height(els: List[Element], last_b: float, bottom: float) -> float:
+def _line_heads(note) -> Tuple[List[str], dict]:
+    """What goes with a slide's step items: (the summary as the first line, {item index:
+    flow heading}). Both empty without steps."""
+    if not note.steps:
+        return [], {}
+    return ([note.summary] if note.summary else []), {min(i, len(note.steps) - 1): name for i, name in note.flows}
+
+
+def _lines_height(els: List[Element], last_b: float, bottom: float, lead: bool = False) -> float:
     """Fit badge ink inside the footer, reusing its spare top space before growing it."""
     # A badge extends below its digit's baseline by r - BADGE_TEXT_DY, which can
     # exceed the text's bottom allowance. Reuse the empty space above the legend
@@ -399,7 +468,9 @@ def _lines_height(els: List[Element], last_b: float, bottom: float) -> float:
     # just to exchange unused top space for the missing bottom of a circle.
     text_end = last_b + K.LINES_END
     badges = [e for e in els if e.kind == "circle"]
-    if badges:
+    if badges and lead:             # a summary line above the badges: no spare top space to reuse
+        text_end = max(text_end, max(float(e.attrs["cy"]) + float(e.attrs["r"]) for e in badges))
+    elif badges:
         def radius(e):
             a = e.attrs
             return float(a["r"]) + (float(a.get("stroke-width", 1)) / 2
@@ -423,16 +494,31 @@ def _lines(spec: Spec, geom: Geometry, cloud: Optional[Box], *, wrap_text: bool 
     limit = geom.canvas_w - spec.const.canvas_margin
     bottom = geom.drawing.y1
     items, plain = _line_items(note)
+    lead, heads = _line_heads(note)
     needs_wrap = (any("\n" in s or M.text_width(s, SIZE) > limit - x0 - K.LINES_TEXT_DX for s in items)
-                  or any("\n" in s or M.text_width(s, SIZE) > limit - x0 for s in plain))
+                  or any("\n" in s or M.text_width(s, SIZE) > limit - x0 for s in plain + lead))
     els: List[Element] = []
     n_lines, last_b, right = 0, None, x0
 
     if items:
         cy = bottom + K.LINES_FIRST_CY
+        for k, s in enumerate(lead):            # the summary: a text line above the items
+            b = bottom + K.LINES_TEXT_ONLY_DY + K.LINES_TEXT_PITCH * k
+            els.append(_t(s, x0, b, K.TEXT_NOTE))
+            right = max(right, x0 + M.text_width(s, SIZE))
+            cy = b + K.LINES_ROW_PITCH - K.BADGE_TEXT_DY
         cx = x0 + K.LINES_BADGE_DX
-        n_lines = 1
+        n_lines = 1 + len(lead)
+        fresh = True                            # nothing on this row yet
         for i, s in enumerate(items):
+            if i in heads:                      # a flow heading starts a row, bold, its items after it
+                if not fresh:
+                    cy, n_lines = cy + K.LINES_ROW_PITCH, n_lines + 1
+                els.append(_t(heads[i], x0, cy + K.BADGE_TEXT_DY, K.TEXT_HOP))
+                hend = x0 + M.text_width(heads[i], SIZE)
+                right = max(right, hend)
+                cx = hend + K.LINES_ITEM_GAP + K.BADGE_R
+            fresh = False
             tx = cx + (K.LINES_TEXT_DX - K.LINES_BADGE_DX)
             end = tx + M.text_width(s, SIZE)
             if i and end > limit:                       # continue on a second row, same left edge
@@ -463,15 +549,15 @@ def _lines(spec: Spec, geom: Geometry, cloud: Optional[Box], *, wrap_text: bool 
     if n_lines > K.LINES_MAX:
         warns.append(f"{note.src}: {n_lines} note lines on a slide (≤ {K.LINES_MAX}); drop the route line "
                      f"or shorten the items")
-    h = _lines_height(els, last_b, bottom)
+    h = _lines_height(els, last_b, bottom, bool(items and lead))
     if wrap_text and needs_wrap:
-        return _wrapped_lines(spec, geom, items, plain, h)
+        return _wrapped_lines(spec, geom, items, plain, h, lead, heads)
     rect = Box(x0, bottom, right, bottom + h)
     return NoteBlock("lines", w=rect.w, h=h, rect=rect, elements=els, warnings=warns)
 
 
 def _wrapped_lines(spec: Spec, geom: Geometry, items: List[str], plain: List[str],
-                   min_h: float) -> NoteBlock:
+                   min_h: float, lead: Sequence[str] = (), heads: Optional[dict] = None) -> NoteBlock:
     """Flow overflowing notes across the canvas, wrapping words and sharing tail space.
 
     Fitting notes retain the Cloud-aligned layout above. Long notes use all available
@@ -503,9 +589,28 @@ def _wrapped_lines(spec: Spec, geom: Geometry, items: List[str], plain: List[str
         b += pitch
         n_lines += 1
 
+    heads = heads or {}
+    if items and lead:              # the summary: text lines above the items
+        lb = bottom + K.LINES_TEXT_ONLY_DY - K.LINES_TEXT_PITCH
+        for text in lead:
+            for line in _wrap_if_needed(text, limit - x0):
+                lb += K.LINES_TEXT_PITCH
+                els.append(_t(line, x0, lb, K.TEXT_NOTE))
+                right = max(right, x0 + M.text_width(line, SIZE))
+                n_lines += 1
+        b = lb + K.LINES_ROW_PITCH
     for i, text in enumerate(items):
         first = text.split()[0] if text.split() else ""
-        if i:
+        if i in heads:              # a flow heading starts a row, bold, its items after it
+            if i:
+                next_line(badge=True)
+            els.append(_t(heads[i], x0, b, K.TEXT_HOP))
+            hend = x0 + M.text_width(heads[i], SIZE)
+            right = max(right, hend)
+            tx = hend + K.LINES_ITEM_GAP + K.LINES_TEXT_DX
+            if tx + M.text_width(first, SIZE) > limit:
+                next_line(badge=True)
+        elif i:
             tx += K.LINES_ITEM_GAP + K.LINES_TEXT_DX
             if tx + M.text_width(first, SIZE) > limit:
                 next_line(badge=True)
@@ -556,7 +661,7 @@ def _wrapped_lines(spec: Spec, geom: Geometry, items: List[str], plain: List[str
     if n_lines > K.LINES_MAX:
         warns.append(f"{spec.note.src}: {n_lines} note lines on a slide (≤ {K.LINES_MAX}); drop the route line "
                      f"or shorten the items")
-    h = max(min_h, _lines_height(els, last_b, bottom))
+    h = max(min_h, _lines_height(els, last_b, bottom, bool(items and lead)))
     rect = Box(x0, bottom, right, bottom + h)
     return NoteBlock("lines", w=rect.w, h=h, rect=rect, elements=els, warnings=warns)
 

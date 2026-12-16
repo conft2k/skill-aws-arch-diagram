@@ -626,7 +626,8 @@ class Edge:
     b_kind: str = "node"
     label: Optional[str] = None     # protocol / port, 10px #232F3E
     verb: Optional[str] = None      # verb / attachment type, 10px #545B64
-    step: Optional[int] = None      # badge number on this instance (resolved)
+    step: Optional[int] = None      # badge number on this instance (resolved); the first of a list
+    step_more: Tuple[int, ...] = () # the other numbers of `step: [4, 7]` (a line two flows cross), rising
     step_at: Union[str, Place] = "mid"     # mid | start | end | gap | stem | branch | Place
     label_at: Union[None, str, Place] = None   # None = auto; above | below | left | right | Place
     trunk: bool = False             # merge the instances of this spec line into one trunk
@@ -642,6 +643,11 @@ class Edge:
     line: int = 0                   # index of the spec edge this instance came from
     k: int = 0                      # instance index within that spec edge, 0-based
     src: str = ""                   # "edges[4]"
+
+    @property
+    def step_nums(self) -> Tuple[int, ...]:
+        """Every badge number on this instance, rising."""
+        return () if self.step is None else (self.step,) + self.step_more
 
     @property
     def dashed(self) -> bool:
@@ -661,6 +667,7 @@ class NoteSpec:
     place: str = "auto"             # auto | panel | pane | lines
     width: Optional[float] = None   # pane width; None = auto (300 / 320 / left column)
     steps: List[Tuple[str, str]] = field(default_factory=list)   # (hop, description); number = index + 1
+    flows: List[Tuple[int, str]] = field(default_factory=list)   # (index in steps of the row it heads, flow name)
     summary: Optional[str] = None   # one-line summary (panel)
     rows: List[Tuple[str, str]] = field(default_factory=list)    # (row label, text) (panel)
     src: str = "note"

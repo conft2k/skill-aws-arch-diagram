@@ -75,6 +75,7 @@ GROUP_KEYS = ("id", "type", "label", "cidr", "in", "per", "only", "over", "span"
               "pad_right", "pad_bottom", "min_w", "min_h",
               "dash", "header")
 NODE_KEYS = ("id", "icon", "label", "sub", "in", "only", "at", "col", "row", "on", "dx", "dy", "xy", "for", "via")
+_STEP_LIST = " (or a list of different numbers, one badge each: [4, 7])"
 EDGE_KEYS = ("e", "label", "verb", "step", "step_at", "steps", "step_each", "label_at", "trunk", "fork", "shape",
              "bend_x", "bend_y", "from_side", "to_side", "from_offset", "to_offset", "points")
 NOTE_KEYS = ("place", "width", "steps", "summary", "rows")
@@ -1536,8 +1537,11 @@ class _Loader:
         n0 = len(self.problems)
         steps = self.steps(loc_e, d, pairs)
         for k, ((a, b), step) in enumerate(zip(pairs, steps)):
+            more = {}
+            if isinstance(step, tuple):          # `step: [4, 7]`: a badge per number
+                step, more = step[0], {"step_more": step[1:]}
             sp.edges.append(Edge(n=len(sp.edges), a=a, b=b, op=op, a_kind=sp.kind(a), b_kind=sp.kind(b),
-                                 step=step, line=line, k=k, src=loc, **opts))
+                                 step=step, line=line, k=k, src=loc, **opts, **more))
         self.edge_lines.append({"loc": loc_e, "d": d})
         return len(self.problems) == n0
 
@@ -1674,12 +1678,21 @@ class _Loader:
         self.pending.append((loc, key, v, e))
         return e
 
-    def steps(self, loc: str, d: dict, pairs: List[Tuple[str, str]]) -> List[Optional[int]]:
-        out: List[Optional[int]] = [None] * len(pairs)
+    def steps(self, loc: str, d: dict, pairs: List[Tuple[str, str]]) -> list:
+        """Each instance's badge: None, a number, or a rising tuple of numbers (a list in
+        the spec: a line two flows cross carries a badge of each)."""
+        out: list = [None] * len(pairs)
         step, steps, each = d.get("step"), d.get("steps"), d.get("step_each")
 
-        def ok_num(v) -> bool:
+        def one(v) -> bool:
             return isinstance(v, int) and not isinstance(v, bool) and v >= 1
+
+        def ok_num(v) -> bool:
+            return one(v) or (isinstance(v, list) and len(v) >= 1 and all(one(x) for x in v)
+                              and len(set(v)) == len(v))
+
+        def num(v):
+            return v if one(v) else v[0] if len(v) == 1 else tuple(sorted(v))
 
         if each is not None and not isinstance(each, bool):
             self.err(loc, f"step_each: expected true or false, got {each!r}")
@@ -1692,19 +1705,19 @@ class _Loader:
             self.err(loc, "step_each: needs `step`")
         if step is not None:
             if not ok_num(step):
-                self.err(loc, f"step: expected a badge number ≥ 1, got {step!r}")
+                self.err(loc, f"step: expected a badge number ≥ 1{_STEP_LIST if isinstance(step, list) else ''}, got {step!r}")
                 return out
             if each:
-                return [step] * len(pairs)
-            out[0] = step
+                return [num(step)] * len(pairs)
+            out[0] = num(step)
             return out
         if steps is not None:
             if not isinstance(steps, dict) or not steps:
                 self.err(loc, f"steps: expected {{instance id: number, …}}, got {steps!r}")
                 return out
-            for key, num in steps.items():
-                if not ok_num(num):
-                    self.err(loc, f"steps.{key}: expected a badge number ≥ 1, got {num!r}")
+            for key, v in steps.items():
+                if not ok_num(v):
+                    self.err(loc, f"steps.{key}: expected a badge number ≥ 1{_STEP_LIST if isinstance(v, list) else ''}, got {v!r}")
                     continue
                 hit = [i for i, (a, b) in enumerate(pairs) if key in (a, b)]
                 if not hit:
@@ -1713,7 +1726,7 @@ class _Loader:
                                   f"({', '.join(ends)})")
                     continue
                 for i in hit:
-                    out[i] = num if out[i] is None else out[i]
+                    out[i] = num(v) if out[i] is None else out[i]
         return out
 
     # ---- note and raw
@@ -1849,6 +1862,14 @@ class _Loader:
                 continue
             out = []
             for i, it in enumerate(v):
+                if key == "steps" and isinstance(it, dict):
+                    # {flow: "name"}: a heading for the rows of the flow that follows
+                    name = _text(it.get("flow")) if set(it) == {"flow"} else None
+                    if not name:
+                        self.err(f"note.{key}[{i}]", f"expected [hop, text] or a flow heading {{flow: \"name\"}}, got {it!r}")
+                    else:
+                        ns.flows.append((len(out), name))
+                    continue
                 if not (isinstance(it, list) and len(it) == 2 and all(_text(x) is not None for x in it)):
                     self.err(f"note.{key}[{i}]", f"expected [{'hop' if key == 'steps' else 'label'}, text] "
                                                  f"(two strings), got {it!r}")
@@ -2191,7 +2212,7 @@ class _Loader:
                     self.err(ln["loc"], f"{k} {t!r} names {phrase!r}, which has an official icon ({ref}); draw it "
                                         "as a node (SERVICE AS TEXT)")
         # step badges ↔ note.steps, 1:1
-        nums = sorted({e.step for e in sp.edges if e.step is not None})
+        nums = sorted({k for e in sp.edges for k in e.step_nums})
         rows = len(sp.note.steps) if sp.note else 0
         if nums and not rows:
             self.err("note", f"steps: edges have step badges {', '.join(map(str, nums))} but the note has no steps "
@@ -2199,11 +2220,11 @@ class _Loader:
         elif rows:
             for k in range(1, rows + 1):
                 if k not in nums and not self.edge_failed:
-                    self.err(f"note.steps[{k - 1}]", f"no edge has step {k} (each note.steps row needs one edge "
+                    self.err(f"note.steps[{k - 1}]" if not sp.note.flows else f"note.steps row {k}", f"no edge has step {k} (each note.steps row needs one edge "
                                                      "with that badge number)")
             for k in nums:
                 if k > rows:
-                    first = next(e for e in sp.edges if e.step == k)
+                    first = next(e for e in sp.edges if k in e.step_nums)
                     self.err(first.src, f"step {k}: note.steps has only {rows} row{'s' if rows > 1 else ''}")
 
 

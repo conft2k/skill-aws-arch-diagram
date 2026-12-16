@@ -174,7 +174,7 @@ def test_request_flow_catches_ticket_05_and_the_line_two_flows_share():
     assert ("badge 5 is on edges[2] (Edge (Region us-east-1) – development (Region us-east-1)), "
             "not on a line of this path") in problems[0]
     assert ("edges[7] (development (Region eu-west-1) – EC2 (Region eu-west-1, Development VPC)): "
-            "line carries step 6 of another flow; one line holds one badge") in problems[0]
+            "line carries step 6 of another flow and no badge of this one") in problems[0]
     assert line == "request: 0/0 items drawn; flows 0/1 follow their paths; flow 1: ec2pu → ec2de, steps 1–5"
 
 
@@ -257,16 +257,17 @@ def test_request_flow_passes_from_a_node_to_the_box_that_holds_it():
     """The v1.2 check run: the attachment line ends on the VPC box, and the path names the
     EC2 in it first — [ec_pu, pu, ed_u, …]. A neighbour pair where one holds the other is
     joined without a line, either way round."""
-    spec = layout_spec.load(ROOT / "docs/examples/specs/cloudwan-service-insertion-1.layout.yaml")
+    spec = layout_spec.load(ROOT / "docs/examples/specs/cloudwan-service-insertion.layout.yaml")
     request(spec, flows=[("1: us Production EC2 → eu Development EC2 (dual-hop)",
-                          ["ec_pu", "pu", "ed_u", "fw_u", "ed_u", "ed_e", "fw_e", "ed_e", "de", "ec_de"], (1, 5))])
+                          ["ec_pu", "pu", "ed_u", "nfg_u", "eni_u", "fw_u", "eni_u", "nfg_u", "ed_u", "ed_e",
+                           "nfg_e", "eni_e", "fw_e", "eni_e", "nfg_e", "ed_e", "de", "ec_de"], (1, 5))])
     assert S.request_check(spec) == ([], "request: 0/0 items drawn; flows 1/1 follow their paths; "
                                          "flow 1: ec_pu → ec_de, steps 1–5")
     # a box that does not hold the node is still a hop that needs its line
     request(spec, flows=[("wrong VPC", ["ec_pu", "du", "ed_u"], (1, 1))])
     assert S.request_check(spec)[0] == [
         'REQUEST FLOW request.flows[0] "wrong VPC": no line ec_pu – du (Production EC2 (Region us-east-1) – '
-        "Development VPC (Region us-east-1)); badge 1 is on edges[0] (Production VPC (Region us-east-1) – "
+        "Development VPC (Region us-east-1)); badge 1 is on edges[0] (Production VPC (Region us-east-1) → "
         "Core network edge (Region us-east-1)), not on a line of this path"]
 
 

@@ -1,0 +1,90 @@
+# Cloud WAN service insertion on one page: two segments (production, development) in two
+# Regions, a network function group "inspection" with an Inspection VPC per Region, and two
+# flows that share lines: 1-5 inter-Region (send-via, dual-hop), 6-10 egress (send-to).
+name: cwan-si
+mode: document
+title: false
+request:
+  items:
+    - {what: "core network with an edge in each Region, joined by the backbone", has: [core, ed_u, ed_e, "ed_u -- ed_e"]}
+    - {what: "segments production and development in both Regions", has: [sp_u, sd_u, sp_e, sd_e]}
+    - {what: "network function group inspection in each Region, edge to NFG", has: [nfg_u, nfg_e, "ed_u -- nfg_u", "ed_e -- nfg_e"]}
+    - {what: "Production and Development VPC with EC2 in each Region, attached to their segments", has: [ec_pu, ec_du, ec_pe, ec_de, "pu -- ed_u", "du -- ed_u", "pe -- ed_e", "de -- ed_e"]}
+    - {what: "Inspection VPC in each Region, its attachment in the NFG, routed to Network Firewall, then NAT gateway and IGW", has: [iu, ie, eni_u, eni_e, fw_u, fw_e, nat_u, nat_e, igw_u, igw_e, "nfg_u -- eni_u", "nfg_e -- eni_e", "eni_u -- fw_u", "eni_e -- fw_e"]}
+    - {what: "Internet exit in each Region", has: ["igw_u -- inet_u", "igw_e -- inet_e"]}
+  flows:
+    - {what: "1: us Production EC2 → eu Development EC2 (send-via, dual-hop)", path: [ec_pu, pu, ed_u, nfg_u, eni_u, fw_u, eni_u, nfg_u, ed_u, ed_e, nfg_e, eni_e, fw_e, eni_e, nfg_e, ed_e, de, ec_de], steps: [1, 5]}
+    - {what: "2: eu Development EC2 → Internet (send-to)", path: [ec_de, de, ed_e, nfg_e, eni_e, fw_e, nat_e, igw_e, inet_e], steps: [6, 10]}
+cols: [pc, sP, {id: cC, min_gap_before: 80}, sD, dc, xc]
+rows: [rI1, u0, uS, u1, e1, eS, e2, rI2]
+
+groups:
+  - {id: cloud, type: cloud}
+  - {id: ru, type: region, label: Region us-east-1, in: cloud}
+  - {id: re, type: region, label: Region eu-west-1, in: cloud}
+  - {id: iu, type: vpc, label: Inspection VPC, in: ru}
+  - {id: pu, type: vpc, label: Production VPC, in: ru}
+  - {id: du, type: vpc, label: Development VPC, in: ru}
+  - {id: pe, type: vpc, label: Production VPC, in: re}
+  - {id: de, type: vpc, label: Development VPC, in: re}
+  - {id: ie, type: vpc, label: Inspection VPC, in: re}
+  - {id: core, type: cloudwan, label: Core network, over: [sp_u, nfg_u, sd_u, ed_u, ed_e, sp_e, nfg_e, sd_e]}
+
+nodes:
+  - {id: ec_pu, icon: service/Amazon-EC2, label: Production EC2, in: pu, at: [pc, u1]}
+  - {id: ec_du, icon: service/Amazon-EC2, label: Development EC2, in: du, at: [dc, u1]}
+  - {id: ec_pe, icon: service/Amazon-EC2, label: Production EC2, in: pe, at: [pc, e1]}
+  - {id: ec_de, icon: service/Amazon-EC2, label: Development EC2, in: de, at: [dc, e1]}
+  - {id: sp_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: "send-via, send-to → inspection", in: ru, at: [sP, uS]}
+  - {id: sd_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: "send-via, send-to → inspection", in: ru, at: [sD, uS]}
+  - {id: sp_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: "send-via, send-to → inspection", in: re, at: [sP, eS]}
+  - {id: sd_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: "send-via, send-to → inspection", in: re, at: [sD, eS]}
+  - {id: nfg_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection, sub: network function group, in: ru, at: [cC, uS]}
+  - {id: nfg_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: inspection, sub: network function group, in: re, at: [cC, eS]}
+  - {id: ed_u, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, in: ru, at: [cC, u1]}
+  - {id: ed_e, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, in: re, at: [cC, e1]}
+  - {id: eni_u, icon: resource/Amazon-VPC_Elastic-Network-Interface, label: Cloud WAN ENI, in: iu, at: [cC, u0]}
+  - {id: fw_u, icon: service/AWS-Network-Firewall, label: Network Firewall, in: iu, at: [sD, u0]}
+  - {id: nat_u, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT gateway, in: iu, at: [dc, u0]}
+  - {id: igw_u, icon: resource/Amazon-VPC_Internet-Gateway, label: Internet gateway, in: iu, at: [xc, u0]}
+  - {id: eni_e, icon: resource/Amazon-VPC_Elastic-Network-Interface, label: Cloud WAN ENI, in: ie, at: [cC, e2]}
+  - {id: fw_e, icon: service/AWS-Network-Firewall, label: Network Firewall, in: ie, at: [sD, e2]}
+  - {id: nat_e, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT gateway, in: ie, at: [dc, e2]}
+  - {id: igw_e, icon: resource/Amazon-VPC_Internet-Gateway, label: Internet gateway, in: ie, at: [xc, e2]}
+  - {id: inet_u, icon: resource/Internet, label: Internet, at: [xc, rI1]}
+  - {id: inet_e, icon: resource/Internet, label: Internet, at: [xc, rI2]}
+
+edges:
+  - {e: "pu -> ed_u", verb: production, step: 1}
+  - {e: "ed_u -- nfg_u"}
+  - {e: "nfg_u -- eni_u", verb: Inspection VPC attachment}
+  - {e: "eni_u <-> fw_u", verb: VPC route, step: 2}
+  - {e: "ed_u -> ed_e", verb: AWS backbone, step: 3}
+  - {e: "ed_e -- nfg_e"}
+  - {e: "nfg_e -- eni_e", verb: Inspection VPC attachment}
+  - {e: "eni_e <-> fw_e", verb: VPC route, step: [4, 7]}
+  - {e: "ed_e <-> de", verb: development, step: [5, 6]}
+  - {e: "du -- ed_u", verb: development}
+  - {e: "pe -- ed_e", verb: production}
+  - {e: "fw_u ..> nat_u"}
+  - {e: "nat_u ..> igw_u"}
+  - {e: "igw_u ..> inet_u"}
+  - {e: "fw_e -> nat_e", step: 8}
+  - {e: "nat_e -> igw_e", step: 9}
+  - {e: "igw_e -> inet_e", step: 10}
+
+note:
+  summary: "Production ↔ development traffic is inspected in both Regions (send-via, dual-hop); Internet-bound traffic leaves through its own Region's Inspection VPC (send-to)."
+  steps:
+    - {flow: "Flow 1 — us Production EC2 → eu Development EC2"}
+    - ["us Production VPC → edge:", "production attachment"]
+    - ["NFG ⇄ us Network Firewall:", "1st inspection of dual-hop, back to the edge"]
+    - ["us edge → eu edge:", "AWS backbone; segments span both Regions"]
+    - ["NFG ⇄ eu Network Firewall:", "2nd inspection of dual-hop, back to the edge"]
+    - ["eu edge → Development VPC:", "development attachment"]
+    - {flow: "Flow 2 — eu Development EC2 → Internet"}
+    - ["Development VPC → eu edge:", "development attachment"]
+    - ["NFG → eu Network Firewall:", "send-to inspection in the same Region"]
+    - ["Network Firewall → NAT gateway:", "inspected traffic to egress"]
+    - ["NAT gateway → IGW:", "source NAT to a public address"]
+    - ["IGW → Internet:", "production egress takes the same path in its Region"]

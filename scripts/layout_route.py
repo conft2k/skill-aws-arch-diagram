@@ -1206,6 +1206,8 @@ def _label_req(spec, e, d, na, nb, ae, be, outer, req, va, vb, oa, ob):
     if e.step is not None and e.step_at in (None, "mid") and e.label_at in (None, "above"):
         # preferred: room for the badge beside the label, both above the line
         need = end_a + 2 * K.BADGE_R + COMBO_GAP + w + end_b
+        if e.step_more:             # a row of badges (`step: [4, 7]`)
+            need += len(e.step_more) * (2 * K.BADGE_R + BADGE_ROW_GAP)
         req(va, vb, need, f"badge {e.step} + label {texts[0]!r} run", True)
 
 
@@ -2517,6 +2519,31 @@ def _badge_spots(piece: _Piece):
                     yield m[0] + side * K.VBADGE_DX, y
 
 
+BADGE_ROW_GAP = 4     # between the badges of one line (`step: [4, 7]`), along it
+
+
+def _badge_row(piece: _Piece, cx: float, cy: float, n: int) -> Optional[List[Pt]]:
+    """The centers of n badges in a row along `piece`, the row centered on (cx, cy), in
+    reading order (left to right, top to bottom); None when the row runs past the piece.
+    One badge: the spot itself."""
+    if n == 1:
+        return [(cx, cy)]
+    pitch = 2 * K.BADGE_R + BADGE_ROW_GAP
+    offs = [(k - (n - 1) / 2) * pitch for k in range(n)]
+    i = 0 if piece.horiz else 1
+    lo, hi = sorted((piece.p[i], piece.q[i]))
+    at = cx if piece.horiz else cy
+    if at + offs[0] < lo - 1e-6 or at + offs[-1] > hi + 1e-6:
+        return None
+    return [(cx + o, cy) if piece.horiz else (cx, cy + o) for o in offs]
+
+
+def _row_ok(pl: "_Placer", row: Optional[List[Pt]], nums: Sequence[int]) -> bool:
+    """Every badge of the row is clear (of what is taken, not of each other: the row's
+    own pitch keeps them apart)."""
+    return row is not None and all(pl.badge_ok(cx, cy, n) for (cx, cy), n in zip(row, nums))
+
+
 def _badge_pieces(ctx: _Ctx, x: _Edge, route: _Route, pieces: List[_Piece]) -> List[_Piece]:
     e = x.e
     order = _piece_order(pieces)
@@ -2553,33 +2580,40 @@ def _badge_and_label(ctx: _Ctx, x: _Edge, route: _Route, pieces: List[_Piece], p
     """A hop's badge and its label side by side above one horizontal piece (badge left,
     label right, the pair centered and slid along the piece), so the label stays above
     the line like every other connector label. Takes them in pl and returns
-    ((cx, cy), text lines, first spot?) or None when no spot is clear."""
+    ([badge centers], text lines, first spot?) or None when no spot is clear. A line with
+    several badges (`step: [4, 7]`) takes them in a row left of the label."""
     e, m = x.e, ctx.m
     texts = [(s, st) for s, st in ((e.label, K.TEXT_PROTO), (e.verb, K.TEXT_VERB)) if s]
     if not texts:
         return None
+    nums = e.step_nums
     w = max(TextLine(s, 0, 0, st.size, st.fill, st.weight, "middle").width() for s, st in texts)
-    span = 2 * K.BADGE_R + COMBO_GAP + w
+    more = (len(nums) - 1) * (2 * K.BADGE_R + BADGE_ROW_GAP)       # 0 for one badge
+    span = 2 * K.BADGE_R + COMBO_GAP + w + more
     order = [p for p in _badge_pieces(ctx, x, route, pieces) if p.horiz]
     for i, pc in enumerate(order):
         lo, hi = sorted((pc.p[0], pc.q[0]))
         for j, o in enumerate(_slide(pc.length, 0)):
             x0 = pc.mid[0] + o - span / 2
             cx, tx = x0 + K.BADGE_R, x0 + 2 * K.BADGE_R + COMBO_GAP + w / 2
+            if more:
+                tx += more
             if not (lo + K.BADGE_R - 1e-6 <= cx and tx <= hi + 1e-6):
                 continue
             cy = pc.mid[1] - K.BADGE_DY
             tls = [TextLine(s, tx, pc.mid[1] - m.label_above - (len(texts) - 1 - k) * K.SUB_PITCH,
                             st.size, st.fill, st.weight, "middle") for k, (s, st) in enumerate(texts)]
-            if not pl.badge_ok(cx, cy, e.step):
+            row = [(cx + k * (2 * K.BADGE_R + BADGE_ROW_GAP), cy) for k in range(len(nums))]
+            if not _row_ok(pl, row, nums):
                 continue
-            pl.take_badge(cx, cy, e.step)
+            for (bx, by), n in zip(row, nums):
+                pl.take_badge(bx, by, n)
             if all(pl.text_ok(t) for t in tls) and not _overlap_each(tls):
                 for t in tls:
                     pl.take_text(t.box())
-                return (cx, cy), tls, i == 0 and j == 0
-            pl.circles.pop()
-            pl.texts.pop()
+                return row, tls, i == 0 and j == 0
+            del pl.circles[-len(nums):]
+            del pl.texts[-len(nums):]
     # no room for the pair: the label alone above a horizontal piece, the badge wherever
     # it fits (another piece, the other side)
     for i, pc in enumerate([p for p in _piece_order(pieces) if p.horiz]):
@@ -2596,9 +2630,11 @@ def _badge_and_label(ctx: _Ctx, x: _Edge, route: _Route, pieces: List[_Piece], p
                 pl.take_text(t.box())
             for bp in _badge_pieces(ctx, x, route, pieces):
                 for cx, cy in _badge_spots(bp):
-                    if pl.badge_ok(cx, cy, e.step):
-                        pl.take_badge(cx, cy, e.step)
-                        return (cx, cy), tls, False
+                    row = _badge_row(bp, cx, cy, len(nums))
+                    if _row_ok(pl, row, nums):
+                        for (bx, by), n in zip(row, nums):
+                            pl.take_badge(bx, by, n)
+                        return row, tls, False
             del pl.texts[-len(tls):]
     return None
 
@@ -2624,8 +2660,9 @@ def _place(ctx: _Ctx, x: _Edge, route: _Route, pl: _Placer, draw_texts: bool
         if spot is None and draw_texts and e.label_at in (None, "above"):
             combo = _badge_and_label(ctx, x, route, pieces, pl)
             if combo is not None:
-                (cx, cy), tls, first = combo
-                els += M.el_badge(cx, cy, e.step, z=K.Z_BADGE, owner=owner)
+                row, tls, first = combo
+                for (cx, cy), n in zip(row, e.step_nums):
+                    els += M.el_badge(cx, cy, n, z=K.Z_BADGE, owner=owner)
                 for t in tls:
                     els.append(M.el_text(t, z=K.Z_EDGE_LABEL, owner=owner))
                 return els, warns, perfect and first
@@ -2633,7 +2670,7 @@ def _place(ctx: _Ctx, x: _Edge, route: _Route, pl: _Placer, draw_texts: bool
             order = _badge_pieces(ctx, x, route, pieces)
             for i, pc in enumerate(order):
                 for j, (cx, cy) in enumerate(_badge_spots(pc)):
-                    if pl.badge_ok(cx, cy, e.step):
+                    if _row_ok(pl, _badge_row(pc, cx, cy, len(e.step_nums)), e.step_nums):
                         spot, badge_piece = (cx, cy), pc
                         perfect = perfect and i == 0 and j == 0
                         break
@@ -2647,8 +2684,15 @@ def _place(ctx: _Ctx, x: _Edge, route: _Route, pl: _Placer, draw_texts: bool
                 spot, badge_piece, perfect = (cx, cy), pc, False
                 warns.append(f"{_where(e)}: no clear spot for badge {e.step}; placed at ({cx:g},{cy:g})")
         if spot:
-            pl.take_badge(spot[0], spot[1], e.step)
-            els += M.el_badge(spot[0], spot[1], e.step, z=K.Z_BADGE, owner=owner)
+            row = (_badge_row(badge_piece, spot[0], spot[1], len(e.step_nums)) if badge_piece is not None else None)
+            if row is None:         # a step_at point, or no room on the piece: a row from the spot on
+                d = 2 * K.BADGE_R + BADGE_ROW_GAP
+                down = badge_piece is not None and not badge_piece.horiz
+                row = [(spot[0], spot[1] + k * d) if down else (spot[0] + k * d, spot[1])
+                       for k in range(len(e.step_nums))]
+            for (cx, cy), n in zip(row, e.step_nums):
+                pl.take_badge(cx, cy, n)
+                els += M.el_badge(cx, cy, n, z=K.Z_BADGE, owner=owner)
     if not draw_texts:
         return els, warns, perfect
     texts = [(s, st) for s, st in ((e.label, K.TEXT_PROTO), (e.verb, K.TEXT_VERB)) if s]

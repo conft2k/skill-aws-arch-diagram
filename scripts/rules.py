@@ -1398,14 +1398,14 @@ def label_rules(spec, d: Drawn) -> List[Violation]:
     # gives it to (step_each / steps): the edges' resolved steps
     steps = len(spec.note.steps) if spec.note is not None else 0
     got = Counter(digit for bs in d.badges.values() for _, digit in bs)
-    want = Counter(str(e.step) for e in spec.edges if e.step is not None)
+    want = Counter(str(k) for e in spec.edges for k in e.step_nums)
     unused = [str(k) for k in range(1, steps + 1) if str(k) not in got]
     if got != want or unused:
         missing = sorted(set(want - got) | set(unused), key=lambda s: (len(s), s))
         extra = sorted(got - want, key=lambda s: (len(s), s))
         owners = tuple(sorted({f"edge:{n}" for n, bs in d.badges.items() for _, digit in bs if digit in extra}))
-        owners += tuple(sorted({f"edge:{e.n}" for e in spec.edges if e.step is not None and str(e.step) in missing
-                                and not any(dg == str(e.step) for _, dg in d.badges.get(e.n, ()))}))
+        owners += tuple(sorted({f"edge:{e.n}" for e in spec.edges for k in e.step_nums if str(k) in missing
+                                and not any(dg == str(k) for _, dg in d.badges.get(e.n, ()))}))
         out.append(Violation("R-label", ("note",) + owners,
                              f"L2 the step badges drawn are not the note's 1..{steps} as the edges give them"
                              + (f"; missing {', '.join(missing)}" if missing else "")

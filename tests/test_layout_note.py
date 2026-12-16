@@ -328,10 +328,21 @@ class PanelTest(legacy_type.TestCase):
 
     def test_one_row_kind(self):
         spec, geom = DOCS["nfw"].build()
-        spec.note.summary = "extra"
+        spec.note.rows = [("label", "extra")]
         nb = N.block(spec, geom)
         self.assertEqual(len(nb.elements), 1 + 5 * 4)
         self.assertTrue(any("one row kind" in w for w in nb.warnings))
+
+    def test_a_summary_is_the_step_legends_first_line(self):
+        spec, geom = DOCS["nfw"].build()
+        plain = N.block(spec, geom)
+        spec.note.summary = "extra"
+        nb = N.block(spec, geom)
+        self.assertEqual(len(nb.elements), 1 + 5 * 4 + 1)
+        self.assertEqual(nb.h, plain.h + K.PANEL_PITCH)
+        self.assertEqual(nb.warnings, plain.warnings)
+        first = min((e for e in nb.elements if e.kind == "text"), key=lambda e: e.attrs["y"])
+        self.assertEqual((first.text, first.attrs["x"]), ("extra", K.PANEL_ROW_X))
 
     def test_long_descriptions_wrap_and_move_following_rows(self):
         spec, geom = DOCS["tgw"].build()
@@ -573,12 +584,13 @@ class SlideLinesTest(legacy_type.TestCase):
         nb = N.block(spec, geom)
         _, circles, texts = elements(nb)
         cys = sorted({c["cy"] for c in circles})
-        self.assertEqual(cys, [geom.drawing.y1 + 18 + 24 * k for k in range(len(cys))])
+        # the summary is the first line (17 under the drawing), the badge rows 24 apart below it
+        self.assertEqual(cys, [geom.drawing.y1 + 17 + 24 - 4 + 24 * k for k in range(len(cys))])
         self.assertTrue(len(cys) >= 2)
         self.assertTrue(all(c["cx"] == geom.groups["cloud"].rect.x0 + 10 for c in circles
                             if c is min((c2 for c2 in circles if c2["cy"] == c["cy"]), key=lambda q: q["cx"])))
         summary = next(t for t in texts if t["s"] == "요약")
-        self.assertEqual((summary["x"], summary["y"]), (geom.groups["cloud"].rect.x0, cys[-1] + 4 + 24))
+        self.assertEqual((summary["x"], summary["y"]), (geom.groups["cloud"].rect.x0, geom.drawing.y1 + 17))
         self.assertTrue(any("note lines" in w for w in nb.warnings))
 
     def test_text_only_line(self):

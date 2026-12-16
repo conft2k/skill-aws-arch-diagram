@@ -1272,14 +1272,11 @@ examples:
     what: "Centralized egress through a Security VPC: App VPC A and App VPC B (EC2 → TGW ENI per AZ) → TGW (Spoke RT on the spoke side, Firewall RT on the Security VPC side) → Security VPC over two AZs (TGW subnet → firewall subnet → public subnet with NAT) → IGW → Internet"
     good: [R-flow, R-rt, R-label]   # golden: Spoke RT between the spoke attachments, Firewall RT between the Security VPC ones
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
-  - path: ../../docs/examples/specs/cloudwan-service-insertion-1.layout.yaml
+  - path: ../../docs/examples/specs/cloudwan-service-insertion.layout.yaml
     rules: [R-flow, R-label, R-fit]
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}
-    what: "Cloud WAN service insertion, flow 1 of 2: us Production EC2 → edge ⇄ us Inspection VPC → backbone → eu edge ⇄ eu Inspection VPC → eu Development EC2 (dual-hop send-via); Regions as rows, segments as one node per Region"
-  - path: ../../docs/examples/specs/cloudwan-service-insertion-2.layout.yaml
-    rules: [R-flow, R-label, R-fit]
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}
-    what: "Cloud WAN service insertion, flow 2 of 2: eu Development EC2 → edge ⇄ eu Inspection VPC → NAT → IGW → Internet (send-to); the same topology as flow 1"
+    good: [R-label]
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}, R-flow: {slide: edge:8, slide-no-title: edge:8}}   # a document example: Layout OK at 10.8px in the 1200px column; as a slide 5.2pt, and the Core network's border meets the eu Development VPC's where the 5 / 6 line ends (F4)
+    what: "Cloud WAN service insertion on one page: two flows that share lines (1–5 inter-Region send-via dual-hop, 6–10 send-to egress), `step: [4, 7]` / `[5, 6]` on the shared lines, a note with a summary and a heading per flow; Regions as rows, segments and the NFG as nodes, each Inspection VPC attached through a Cloud WAN ENI"
   - path: ../../docs/examples/specs/example.layout.yaml
     rules: [R-flow, R-label]
     what: "Skeleton (docs/example.svg): one VPC over two AZs, IGW → internet-facing ALB → an Auto Scaling group / target group of one EC2 per AZ"
@@ -1391,6 +1388,6 @@ examples:
     good: [R-flow, R-label, R-rt, R-border, R-fit]
     what: "Starter template (document): router → Direct Connect (transit VIF) → DX gateway on a row above the Region and CGW → Internet → Site-to-Site VPN, both services outside the Cloud in one column, into one TGW; On-prem RT under the DX gateway inside the DXGW / VPN bracket, VPC RT between the Prod / Dev VPCs (private subnets, TGW ENIs) inside theirs; text_scale 1.5"
   - path: ../../templates/multi-account-egress.layout.yaml
-    rules: [R-flow, R-label, R-twin, R-border, R-fit]
-    good: [R-flow, R-label, R-twin, R-border, R-fit]
-    what: "Starter template: Cloud > Organization > accounts > a Region box per account; Workload A / B App VPCs (twins) → shared TGW in the Network account → Egress VPC (TGW ENI → NAT) → IGW → Internet; 4-step note, hops ending in a colon; text_scale 1.8 for both media"
+    rules: [R-flow, R-label, R-twin, R-border, R-fit, R-rt]
+    good: [R-flow, R-label, R-twin, R-border, R-fit, R-rt]
+    what: "Starter template: Cloud > Organization > accounts > a Region box per account; Workload A / B App VPCs (twins) → shared TGW in the Network account → Egress VPC (TGW ENI → NAT) → IGW → Internet; Spoke RT left of the TGW inside the workload attachments' bracket, Egress RT between the TGW and the Egress VPC; 4-step note, hops ending in a colon; text_scale 1.6 for both media"
