@@ -28,6 +28,18 @@ Shape choice (DESIGN 4.5) is a pure function of the Spec, recomputed by plan() a
      left and its right (a fan of spokes), so the two sides mirror (a hub with one free
      horizontal side would otherwise get a VH on one side and a HVH on the other).
   6. otherwise VHV.
+  7. hub-symmetry (_hub_pairs): a node's diagonal lines from rules 3-6 toward one vertical
+     side that reach both its left and its right (a hub's mirrored pair; arrowed lines
+     too, the headless ones rule 5 already fans excepted) become VH out of the hub / HV
+     into it, through that side at ±PORT_TOPBOT from its center, turning at the other
+     end's row (hub-cross: the edge's four VPC lines as a cross, not a HVH per side with
+     legs 12px and 58px off it). Only when the hub's boxes hold the other end, its facing
+     side is free, no node sits on either leg and the corner lies in no box of neither
+     end; lines with a hint (shape, sides, offsets, bend_*, points) and trunk lines take no
+     part. plan() keeps the hub's legs clear of the other end's boxes (HUG_CLEAR /
+     trunk_clear past the port split) and right of a header they enter or leave through;
+     draw() puts a pair that is not clean at its ports back to the rules' shapes (t.plain,
+     _hub_pairs_back).
   Step-around (line-cross 03): an edge named in draw(steps=) (selection's shape move for a
   line over a node on its own row or column; never an author placement) also gets VHVH /
   HVHV candidates: out of the source's top / bottom (left / right), a lane in the first
@@ -169,6 +181,8 @@ class _Topo:
     note: str = ""                             # why (for warnings / tests)
     pin: Optional[str] = None                  # a | b: the trunk's shared group end (meets at its center)
     trunk_why: str = ""                        # a trunk onto (out of) one group that cannot form: why
+    sym: Optional[Tuple[str, int]] = None      # (hub node, -1 up / 1 down): a hub's mirrored pair (rule 7)
+    plain: Optional[Tuple[str, str]] = None    # (shape, note) rules 3-6 gave before rule 7
 
 
 def _indices(spec: Spec):
@@ -336,6 +350,7 @@ def _topology(spec: Spec) -> Dict[int, _Topo]:
                 t.shape, t.note = VHV, f"rule 5: fan of spokes to both sides (topology; not {t.shape})"
         else:
             t.shape, t.note = VHV, "rule 6 (position unknown)"
+    _hub_pairs(spec, out, occ, fan, end, ci, ri)
     # trunks: instances of one spec line marked trunk (or fork: bus, phase 2 → a trunk fork)
     lines: Dict[int, List[Edge]] = {}
     for e in spec.edges:
@@ -417,6 +432,96 @@ def _group_trunk(spec: Spec, es: Sequence[Edge], out: Dict[int, _Topo]) -> Dict[
     for t in straight:
         t.shape, t.note = (HVH if horiz else VHV), "trunk onto a group"
     return {}
+
+
+HINTS = ("shape", "from_side", "to_side", "from_offset", "to_offset", "bend_x", "bend_y")
+
+
+def _hub_pairs(spec: Spec, out: Dict[int, _Topo], occ: set, fan: Dict[Tuple[str, int], set],
+               end, ci, ri) -> None:
+    """Rule 7 (hub-symmetry): a node's diagonal lines toward one vertical side (all above
+    it, or all below) that reach both its left and its right leave (enter) it through that
+    side and meet the other end at its facing left / right side: a VH out of the hub, a HV
+    into it. The two sides then mirror: ports ±PORT_TOPBOT round the hub's center, each
+    line turning at the other end's row, instead of a HVH on each side whose legs the
+    gutters put at different distances (one 12px off the hub, the other past its labels).
+    A member's hub leg leaves no box of its own (every box holding the hub holds the other
+    end too: no border, header or subnet to cross on the way out); the other end has its
+    facing side free (a group end always); neither leg runs through a node (the vertical
+    along the hub's column between the two rows, the horizontal along the other end's row
+    between the two columns); and the corner lies in no box that holds neither end. Lines
+    the rules already fan (headless VHV spokes to both sides: rule 5), lines with an author
+    hint (shape, sides, offsets, bend_x / bend_y, points) and trunk lines are no members; a
+    line between two hubs goes to the larger pair. No member left on one side: no pair,
+    the rules' shapes stay. t.plain keeps those shapes: draw() goes back to them when the
+    pair does not draw clean (_hub_pairs_back)."""
+    nodes = []
+    for n in spec.nodes.values():
+        if n.xy is not None or n.col is None or n.row is None:
+            continue
+        c1, c2 = sorted((ci[n.col], ci[n.col2 or n.col]))
+        nodes.append((n.id, c1, c2, ri[n.row]))
+
+    boxes = {}
+    for g in spec.groups.values():
+        if g.cols and g.rows and not g.overlay:
+            boxes[g.id] = (ci[g.cols[0]], ci[g.cols[1]], ri[g.rows[0]], ri[g.rows[1]])
+
+    def blocked(e: Edge, H: _End, O: _End) -> bool:
+        if H.cext is None or H.rext is None or O.cext is None or O.rext is None:
+            return True
+        hc, oc = sum(H.cext) / 2, sum(O.cext) / 2
+        rlo, rhi = sorted((H.rext[0], O.rext[0]))
+        for nid, c1, c2, r in nodes:
+            if nid in (e.a, e.b):
+                continue
+            if c1 <= hc <= c2 and rlo <= r <= rhi:                      # the vertical leg
+                return True
+            if O.rext[0] <= r <= O.rext[1] and c2 > min(hc, oc) and c1 < max(hc, oc) \
+                    and not (c1 <= oc <= c2):                          # the horizontal leg
+                return True
+        mine = set(_chain(spec, e.a, e.a_kind)) | set(_chain(spec, e.b, e.b_kind))
+        for gid, (c1, c2, r1, r2) in boxes.items():
+            if gid not in mine and c1 <= hc <= c2 and r1 <= sum(O.rext) / 2 <= r2:
+                return True                                             # the corner in a box of neither end
+        return False
+
+    pairs: Dict[Tuple[str, int], List[Tuple[Edge, int, str]]] = {}
+    for e in spec.edges:
+        t = out[e.n]
+        if t.dx not in (1, -1) or t.dy not in (1, -1) or e.points or e.trunk or e.fork \
+                or any(getattr(e, k) is not None for k in HINTS) \
+                or not t.note.startswith("rule ") or t.note.startswith("rule 5: fan"):
+            continue
+        for hub, kind, sgn, shape in ((e.a, e.a_kind, 1, VH), (e.b, e.b_kind, -1, HV)):
+            n = spec.nodes.get(hub) if kind == "node" else None
+            if n is None or n.on or n.xy is not None or len(fan.get((hub, sgn * t.dy), ())) == 2:
+                continue
+            pairs.setdefault((hub, sgn * t.dy), []).append((e, sgn * t.dx, shape))
+    taken = set()
+    for key in sorted(pairs, key=lambda k: (-len(pairs[k]), k)):
+        ok = []
+        for e, hd, shape in pairs[key]:
+            if e.n in taken:
+                continue
+            t = out[e.n]
+            A, B = end(e.a, e.a_kind), end(e.b, e.b_kind)
+            H, O = (A, B) if shape == VH else (B, A)
+            oid, okind = (e.b, e.b_kind) if shape == VH else (e.a, e.a_kind)
+            side = _hside(-t.dx) if shape == VH else _hside(t.dx)
+            own = _nonshared(spec, e)[0 if shape == VH else 1]
+            if own or (okind == "node" and (oid, side) in occ) or blocked(e, H, O):
+                continue
+            ok.append((e, hd, shape))
+        if {hd for _, hd, _ in ok} != {-1, 1}:
+            continue
+        where = "above" if key[1] < 0 else "below"
+        for e, hd, shape in ok:
+            t = out[e.n]
+            t.plain = (t.shape, t.note)
+            t.shape, t.sym = shape, key
+            t.note = f"rule 7: {key[0]}'s mirrored pair {where} (hub-symmetry; not {t.plain[0]})"
+            taken.add(e.n)
 
 
 def _column_blocked(spec: Spec, e: Edge, A: _End, B: _End, ri) -> bool:
@@ -627,6 +732,7 @@ def plan(spec: Spec) -> List[Requirement]:
             out = g
         return out
 
+    hub_spread = _hub_spread(spec, topo)
     for e in spec.edges:
         t = topo[e.n]
         if t.shape == P:
@@ -728,13 +834,31 @@ def plan(spec: Spec) -> List[Requirement]:
                     req(xa, xb, near + w + OBST_CLEAR + far, f"label {texts[0]!r} run before the bend", True)
             elif (shape == HV and hor) or (shape == VH and not hor):
                 if e.b_kind == "node":         # a's port → b's center line
-                    req(va, f"node:{e.b}", oa + seg(hs, False), f"first leg {e.a}→{e.b}", False)
+                    spread = hub_spread.get(e.n, 0.0) if hor else 0.0
+                    req(va, f"node:{e.b}", oa + seg(hs, False) + spread, f"first leg {e.a}→{e.b}", False)
+                if hor and e.n in hub_spread:
+                    # rule 7: the hub's vertical leg (b's column ± its port) clears the
+                    # border of a's outermost box before it, as a HVH's gutter does
+                    ga = outer(na, be, axis, d, True)
+                    if ga:
+                        for soft in (False, True):
+                            clear = m.trunk_clear if soft else K.HUG_CLEAR
+                            req(f"group:{ga}.{ea}", f"node:{e.b}", clear + hub_spread[e.n],
+                                f"hub leg {e.b} clear of {ga}", soft)
             elif (shape == HV and not hor) or (shape == VH and hor):
                 if e.a_kind == "node":         # a's center line → b's port
+                    spread = hub_spread.get(e.n, 0.0) if hor else 0.0
                     for soft in (False, True):
                         if soft and seg(he, True) == seg(he, False):
                             continue
-                        req(f"node:{e.a}", vb, ob + seg(he, soft), f"arrow {seg(he, soft):g} into {e.b}", soft)
+                        req(f"node:{e.a}", vb, ob + seg(he, soft) + spread, f"arrow {seg(he, soft):g} into {e.b}", soft)
+                if hor and e.n in hub_spread:
+                    gb = outer(nb, ae, axis, d, False)     # rule 7: as above, b's box after it
+                    if gb:
+                        for soft in (False, True):
+                            clear = m.trunk_clear if soft else K.HUG_CLEAR
+                            req(f"node:{e.a}", f"group:{gb}.{eb}", clear + hub_spread[e.n],
+                                f"hub leg {e.a} clear of {gb}", soft)
         # a vertical leg at a node crosses the top border of the node's boxes the other end
         # is outside of (entering from above, or leaving upward): it passes right of their
         # header (badge, title, CIDR; layout widths + 8), as alb's RDS replication
@@ -757,6 +881,13 @@ def plan(spec: Spec) -> List[Requirement]:
                 _gutter_reqs(spec, e.a, B, t.dx, owner, add)
             if e.b_kind == "node" and t.dy == -1:
                 _gutter_reqs(spec, e.b, A, -t.dx, owner, add)
+        if t.sym is not None and A.cext is not None and B.cext is not None:
+            # rule 7: the hub's leg runs into (out of) the other end's boxes over the hub's
+            # column through their top border: it passes right of their header
+            hub, o_chain, hc = (e.a, nb, A.cext) if shape == VH else (e.b, na, B.cext)
+            if (t.dy == 1) == (shape == VH):
+                over = [g for g in o_chain if (gx := ext(g, "x")) and gx[0] <= sum(hc) / 2 <= gx[1]]
+                _header_reqs(spec, hub, over, owner, add)
         if t.dy == 1 and shape in (V, VHV, HV) and e.b_kind == "node":
             _header_reqs(spec, e.b, nb, owner, add)
         if t.dy == -1 and shape in (V, VHV, VH) and e.a_kind == "node":
@@ -775,6 +906,30 @@ def plan(spec: Spec) -> List[Requirement]:
     for (nid, side), ns in ports.items():
         _port_reqs(spec, nid, side, len(ns), M.edge_eid(ns[0]), add)
     return reqs
+
+
+def _hub_spread(spec: Spec, topo: Dict[int, _Topo]) -> Dict[int, float]:
+    """{edge n: how far its port may lie off its hub's center} for rule 7's mirrored lines:
+    the lines on the hub's top (bottom) side split ±PORT_TOPBOT, PORT_PITCH apart from
+    three on (draw: _assign_ports), so plan() keeps the hub's legs that far beyond the
+    room a centered port would need."""
+    use: Dict[Tuple[str, str], int] = {}
+    for e in spec.edges:
+        t = topo[e.n]
+        if t.shape == P:
+            continue
+        for nid, kind, side in ((e.a, e.a_kind, t.side_a), (e.b, e.b_kind, t.side_b)):
+            if kind == "node" and side in VERT:
+                use[(nid, side)] = use.get((nid, side), 0) + 1
+    out: Dict[int, float] = {}
+    for e in spec.edges:
+        t = topo[e.n]
+        if t.sym is None:
+            continue
+        side = t.side_a if t.shape == VH else t.side_b
+        k = use.get((t.sym[0], side), 1)
+        out[e.n] = 0.0 if k < 2 else max(float(K.PORT_TOPBOT), K.PORT_PITCH * (k - 1) / 2)
+    return out
 
 
 def _same_side(shape: str, sa: Optional[str], sb: Optional[str], d: Optional[int] = None) -> bool:
@@ -2851,6 +3006,31 @@ def _lanes(todo: Sequence[_Edge], per, v0: float) -> Dict[int, Tuple[int, int]]:
     return out
 
 
+def _hub_pairs_back(ctx: _Ctx, xs: Dict[int, _Edge], ports: Dict[Tuple[int, str], float]) -> bool:
+    """Rule 7's mirrored lines of one hub side (t.sym) whose own shape at its assigned port
+    is not clean (an icon, text, header or border on a leg, a short arrow): the whole pair
+    goes back to the shapes rules 3-6 gave (t.plain), so one side never mirrors nothing.
+    True when any went back (the ports are assigned again)."""
+    bad = set()
+    for x in xs.values():
+        t, e = x.t, x.e
+        if t.sym is None or t.sym in bad:
+            continue
+        oa = x.off_a if e.from_offset is not None else ports.get((e.n, "a"), 0.0)
+        ob = x.off_b if e.to_offset is not None else ports.get((e.n, "b"), 0.0)
+        pa, pb = x.ends(t.shape, oa, ob)
+        pts = _simplify(_path(t.shape, pa, pb, None))
+        if _line_problems(ctx, pts, x.hs, x.he, True):
+            bad.add(t.sym)
+    for x in xs.values():
+        t = x.t
+        if t.sym is not None and t.sym in bad:
+            t.shape, t.note = t.plain
+            t.sym = t.plain = None
+            t.side_a, t.side_b = _sides(x.e, t.shape, t.dx, t.dy)
+    return bool(bad)
+
+
 def _bend_groups(xs: Dict[int, _Edge]) -> List[List[int]]:
     """Edges that should share a bend: one spec line, or one node side with one shape."""
     parent = {n: n for n in xs}
@@ -2909,6 +3089,8 @@ def draw(spec: Spec, geom: Geometry, skip: Optional[Dict[int, int]] = None,
             warns.append(f"{_where(e)}: trunk: true not drawn, each instance keeps its own line — "
                          f"{topo[e.n].trunk_why}")
     ports = _assign_ports(ctx, xs)
+    if _hub_pairs_back(ctx, xs, ports):
+        ports = _assign_ports(ctx, xs)
     ctx.side_use = _side_use(xs, ports)
     routes: Dict[int, _Route] = {}
     done_lines: List[Tuple[Pt, Pt]] = []

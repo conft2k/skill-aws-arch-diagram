@@ -409,7 +409,16 @@ two workload accounts and a Network account this way.
 - The shape is picked by rule (straight when the ends share a row or column, else HVH /
   VHV / HV / VH by which sides are free; headless spokes from one node up — or down — to
   both its left and its right are all VHV, so a hub's two sides mirror; a spoke forced to
-  another shape takes no part, a spoke forced VHV does). Override only when the render shows a bad path:
+  another shape takes no part, a spoke forced VHV does). Other diagonal lines, arrowed ones
+  included, from one node up (or down) to both its left and its right mirror too: each
+  leaves (enters) that node through its top (bottom) at ±10 from its center and turns at
+  the other end's row into its facing side (VH out of the hub, HV into it), so a hub with
+  lines into all four quadrants draws a cross (`tests/corpus/sides/hub-cross.layout.yaml`).
+  This needs the hub's boxes to hold the other ends too, the other end's facing side free,
+  and no node on either leg; a line with `shape`, `from_side` / `to_side`, `from_offset` /
+  `to_offset`, `bend_x` / `bend_y`, `points` or `trunk` takes no part, and when the mirrored pair does not draw clean (a leg over text, a
+  header or a border) both lines go back to the HVH / HV / VH the rules above give.
+  Override only when the render shows a bad path:
   `shape: H|V|HVH|VHV|HV|VH`, `bend_x` / `bend_y` (an expression or `gap`), `from_side` /
   `to_side` (`left|right|top|bottom`), `from_offset` / `to_offset` (px along the side),
   `points: [[x, y], …]` (the whole polyline, ends included; `e:` still names the ends).

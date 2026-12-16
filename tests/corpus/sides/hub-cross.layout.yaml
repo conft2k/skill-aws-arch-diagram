@@ -1,0 +1,42 @@
+# A hub (Core network edge) with arrowed diagonal lines into all four quadrants: two VPCs
+# above (left / right) and two below. Rule 7 (hub-symmetry) draws the upper pair as VH out
+# of the hub's top at ±10 and the lower pair through its bottom (under its labels), a
+# cross that mirrors left / right and up / down. Before rule 7 each side took a HVH, the
+# left legs 12px off the hub and the right ones past its labels, and DEV VPC's line fell
+# back to a HV into the bottom.
+name: hub-cross
+mode: document
+text_scale: 1.1
+cols: [wl, cwan, fw, nat, igw, inet]
+rows: [top, {id: main, min_gap_before: 160}, {id: bot, min_gap_before: 160}]
+groups:
+  - {id: cloud,  type: cloud}
+  - {id: region, type: region, label: Region ap-northeast-2, in: cloud}
+  - {id: vpcp,   type: vpc, label: PROD VPC, cidr: 10.11.0.0/16, in: region}
+  - {id: vpcd,   type: vpc, label: DEV VPC, cidr: 10.13.0.0/16, in: region}
+  - {id: insp,   type: vpc, label: Inspection VPC, cidr: 10.18.0.0/16, in: region}
+  - {id: egr,    type: vpc, label: Egress VPC, cidr: 10.19.0.0/16, in: region}
+nodes:
+  - {id: ec2p, icon: service/Amazon-EC2, label: EC2, in: vpcp, at: [wl, top]}
+  - {id: ec2d, icon: service/Amazon-EC2, label: EC2, in: vpcd, at: [wl, bot]}
+  - {id: edge, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, sub: ["서울 거점", "prod · dev"], in: region, at: [cwan, main]}
+  - {id: fwi,  icon: resource/AWS-Network-Firewall_Endpoints, label: Firewall endpoint, sub: ["NFG inspection", "appliance mode"], in: insp, at: [fw, top]}
+  - {id: fwe,  icon: resource/AWS-Network-Firewall_Endpoints, label: Firewall endpoint, sub: "NFG egress", in: egr, at: [fw, bot]}
+  - {id: nat,  icon: resource/Amazon-VPC_NAT-Gateway, label: Regional NAT, in: egr, at: [nat, bot]}
+  - {id: igw,  icon: resource/Amazon-VPC_Internet-Gateway, label: IGW, on: egr, at: [igw, bot]}
+  - {id: inet, icon: resource/Internet, label: 인터넷, at: [inet, bot]}
+edges:
+  - {e: "vpcd -> edge", step: 1}
+  - {e: "edge <-> fwi", step: 2}
+  - {e: "edge -> vpcp", step: 3}
+  - {e: "edge -> fwe", step: 4}
+  - {e: "fwe -> nat", step: 5}
+  - {e: "nat -> igw"}
+  - {e: "igw -> inet"}
+note:
+  steps:
+    - [DEV → edge, "DEV traffic enters the DEV segment."]
+    - [edge ↔ Inspection VPC, "send-via: through the firewall and back to the edge."]
+    - [edge → PROD VPC, "Inspected traffic goes on to PROD VPC."]
+    - [edge → Egress VPC, "send-to: Internet traffic goes to the egress firewall."]
+    - [firewall → NAT → IGW, "Regional NAT translates the address and leaves through the IGW."]

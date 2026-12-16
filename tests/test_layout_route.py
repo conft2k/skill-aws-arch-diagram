@@ -12,6 +12,8 @@ nlb-mtls trunk 642, ALB "아웃바운드"), the shape table, candidate validatio
 requirements on the example geometry, and check_layout.py on a minimal SVG of groups +
 nodes + routed edges.
 """
+import contextlib
+import io
 import math
 import re
 import statistics
@@ -362,7 +364,12 @@ class Shapes(unittest.TestCase):
         self.assertIn("not VH", topo[1].note)
         for e in spec.edges[1:]:
             e.op = "->"
-        self.assertEqual([R._topology(spec)[n].shape for n in (1, 2)], ["VH", "HVH"])
+        # with arrowheads the fan rule stands aside and rule 7 (hub-symmetry) mirrors the
+        # pair instead: VH out of TGW B's top, HV into it (was VH on one side, HVH the other)
+        topo = R._topology(spec)
+        self.assertEqual([topo[n].shape for n in (1, 2)], ["VH", "HV"])
+        self.assertEqual((topo[1].sym, topo[2].sym), (("tgwb", -1), ("tgwb", -1)))
+        self.assertEqual(topo[2].plain[0], "HVH")
 
     def test_fan_ignores_a_forced_spoke(self):
         """A spoke forced HVH (shape: or sides) is no fan member: the other spoke keeps its own
@@ -400,6 +407,136 @@ class Shapes(unittest.TestCase):
         topo = R._topology(layout_spec.load(spec_path("gwlb")))
         self.assertEqual((topo[1].trunk, topo[2].trunk), ("fork", "fork"))
         self.assertIsNone(topo[3].trunk)          # gwlb <-> gwlbe.* is not a trunk: two lines
+
+
+
+HUB_CROSS = ROOT / "tests/corpus/sides/hub-cross.layout.yaml"
+HUB_BOX = ROOT / "tests/corpus/sides/hub-pair-into-box.layout.yaml"
+
+
+def _svg_lines(svg):
+    """{edge n: [points]} of a draft's connectors, and {node id: (cx, cy)} of its icons."""
+    lines = {int(n): [tuple(map(float, p.split(","))) for p in pts.split()]
+             for n, pts in re.findall(r'<g id="edge:(\d+)">\s*<polyline points="([^"]+)"', svg)}
+    icons = {nid: (float(x) + float(w) / 2, float(y) + float(h) / 2)
+             for nid, x, y, w, h in re.findall(
+                 r'<g id="node:([^"]+)">\s*<image [^>]*x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"', svg)}
+    return lines, icons
+
+
+class HubSymmetry(unittest.TestCase):
+    """Rule 7: a hub's diagonal lines toward one vertical side that reach both its left and
+    its right mirror (VH out of the hub, HV into it, ports ±10 round its center), arrowed
+    lines included; hints, headless fans and unclean pairs keep the old shapes."""
+
+    def test_cross_shapes(self):
+        topo = R._topology(layout_spec.load(HUB_CROSS))
+        got = [(topo[n].shape, topo[n].side_a, topo[n].side_b, topo[n].sym) for n in range(4)]
+        self.assertEqual(got, [("HV", "right", "bottom", ("edge", 1)),     # vpcd -> edge
+                               ("VH", "top", "left", ("edge", -1)),        # edge <-> fwi
+                               ("VH", "top", "right", ("edge", -1)),       # edge -> vpcp
+                               ("VH", "bottom", "left", ("edge", 1))])     # edge -> fwe
+        self.assertTrue(all(topo[n].plain[0] == "HVH" and "rule 7" in topo[n].note for n in range(4)))
+
+    def test_cross_draws_mirrored(self):
+        """The default spec draws clean (no warning, Layout OK) and the four lines mirror
+        round the hub's center: left / right pairs at cx ∓ 10 turning at one y, the upper and
+        lower pairs on the same x."""
+        import layout
+        for mode in ("document", "slide"):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
+                out = Path(tmp) / "x.draft.svg"
+                buf = io.StringIO()
+                with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                    layout.main([str(HUB_CROSS), "--mode", mode, "-o", str(out)])
+                text = buf.getvalue()
+                self.assertFalse([ln for ln in text.splitlines() if ln.startswith("warning:") and "edges[" in ln],
+                                 text)
+                if mode == "document":
+                    self.assertIn("Layout OK", text)
+                    self.assertNotIn("problem", text)
+                lines, icons = _svg_lines(out.read_text(encoding="utf-8"))
+                cx, cy = icons["edge"]
+                up_r, up_l = lines[1], lines[2]          # edge <-> fwi, edge -> vpcp: out of the top
+                dn_l, dn_r = lines[0], lines[3]          # vpcd -> edge (into the bottom), edge -> fwe
+                self.assertEqual([len(p) for p in (dn_l, up_r, up_l, dn_r)], [3, 3, 3, 3])
+                for a, b in ((up_l[0], up_r[0]), (dn_l[-1], dn_r[0])):        # the hub's ports
+                    self.assertAlmostEqual(cx - a[0], b[0] - cx, delta=1)
+                    self.assertAlmostEqual(b[0] - cx, K.PORT_TOPBOT, delta=1)
+                    self.assertAlmostEqual(a[1], b[1], delta=1)
+                for a, b in ((up_l[1], up_r[1]), (dn_l[1], dn_r[1])):         # the turns
+                    self.assertAlmostEqual(cx - a[0], b[0] - cx, delta=1)
+                    self.assertAlmostEqual(a[1], b[1], delta=1)
+                self.assertAlmostEqual(up_l[0][0], dn_l[-1][0], delta=1)      # up / down on one x
+                self.assertAlmostEqual(up_r[0][0], dn_r[0][0], delta=1)
+                self.assertLess(up_l[0][1], cy)
+                self.assertGreater(dn_r[0][1], cy)
+
+    def test_pair_into_a_box_passes_its_header(self):
+        """A VH pair out of the hub's bottom into one VPC holding both targets: plan keeps the
+        hub's column right of the VPC's header, and the pair draws clean."""
+        spec = layout_spec.load(HUB_BOX)
+        topo = R._topology(spec)
+        self.assertEqual([(topo[n].shape, topo[n].sym) for n in (0, 1)], [("VH", ("hub", 1))] * 2)
+        reqs = [r for r in R.plan(spec) if "header" in r.why and r.a == "group:shared.L" and r.b == "node:hub"]
+        self.assertTrue(reqs)
+        import layout
+        b = layout.build(spec, [], {}, None, "x.layout.yaml")
+        with font_context(spec.font_factor, spec.font_steps):
+            els, warns = R.draw(spec, b.geom)
+        self.assertEqual(warns, [])
+        hub = b.geom.nodes["hub"]
+        pa, pb = points(lines_of(els, 0)[0]), points(lines_of(els, 1)[0])
+        self.assertEqual((len(pa), len(pb)), (3, 3))
+        self.assertAlmostEqual(hub.cx - pa[0][0], pb[0][0] - hub.cx, delta=1)
+        self.assertAlmostEqual(pa[1][1], pb[1][1], delta=1)
+
+    def test_hint_keeps_its_shape(self):
+        """A line with an author hint (shape, sides, an offset, a bend) is no member: the line
+        above on the other side has no mirror left and keeps its rule-3 HVH; the lower pair
+        still mirrors."""
+        for force in ({"shape": "HVH"}, {"from_side": "left", "to_side": "right"}, {"from_offset": -8},
+                      {"bend_x": layout_spec.parse_expr("edge.x0-28")}):
+            with self.subTest(force=force):
+                spec = layout_spec.load(HUB_CROSS)
+                for k, v in force.items():
+                    setattr(spec.edges[2], k, v)
+                topo = R._topology(spec)
+                self.assertEqual([topo[n].shape for n in range(4)], ["HV", "HVH", "HVH", "VH"])
+                self.assertIsNone(topo[1].sym)
+
+    def test_headless_fan_unchanged(self):
+        """Headless spokes to both sides stay rule 5's VHV fan (no rule 7 pair)."""
+        spec = layout_spec.load(HUB_CROSS)
+        for e in spec.edges[:4]:
+            e.op = "--"
+        topo = R._topology(spec)
+        self.assertTrue(all(topo[n].shape == "VHV" and topo[n].sym is None for n in range(4)))
+
+    def test_unclean_pair_goes_back(self):
+        """A pair whose own shape is not clean at its ports goes back, both lines, to the
+        shapes rules 3-6 gave (HVH out of the hub's sides)."""
+        import layout
+        spec = layout_spec.load(HUB_CROSS)
+        b = layout.build(spec, [], {}, None, "x.layout.yaml")
+        hub = b.geom.nodes["edge"]
+        real = R._line_problems
+
+        def dirty_pairs(ctx, pts, hs, he, headers=False):
+            return ["LINE OVER TEXT (0,0)"] if headers is True else real(ctx, pts, hs, he, headers)
+
+        with font_context(spec.font_factor, spec.font_steps):
+            els, _ = R.draw(spec, b.geom)
+            self.assertEqual(len(points(lines_of(els, 2)[0])), 3)          # the VH, clean
+            with unittest.mock.patch.object(R, "_line_problems", side_effect=dirty_pairs):
+                els, warns = R.draw(spec, b.geom)
+        # back to rule 3's HVH out of the hub's sides: on this geometry (solved for the
+        # mirrored pairs) some take a fallback shape, warned as the old rules warn it
+        up_l, up_r = points(lines_of(els, 2)[0]), points(lines_of(els, 1)[0])
+        self.assertEqual(len(up_r), 4)
+        self.assertGreater(up_r[0][0], hub.icon.x1)                        # out of the right side
+        self.assertLess(up_l[0][0], hub.icon.x0)                           # and the left one
+        self.assertTrue(warns and all("instead of HVH" in w for w in warns), warns)
 
 
 class Reproduce(unittest.TestCase):

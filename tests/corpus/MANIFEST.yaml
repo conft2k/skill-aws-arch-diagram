@@ -613,6 +613,16 @@ cases:
     what: "s pinned at xy [q.cx, q.cy] on top of grid node q, HVH out-and-back p -> s on the right sides"
     from: "review-small/xy3.yaml"
     bad: {R-flow: edge:0}   # s pinned on top of q: the arrow into s ends on q
+  - path: sides/hub-cross.layout.yaml
+    rules: [R-flow, R-border, R-label]
+    good: [R-flow, R-border]
+    what: "hub with arrowed diagonal lines into all four quadrants (two VPC groups, two firewall endpoints): rule 7 mirrors them as a cross, VH / HV out of the hub's top and bottom at ±10"
+    from: "hub-symmetry/option-separated.layout.yaml"
+  - path: sides/hub-pair-into-box.layout.yaml
+    rules: [R-flow, R-border]
+    good: [R-flow, R-border]
+    what: "hub above one VPC holding both its targets: rule 7's VH pair out of the hub's bottom enters the VPC right of its long header"
+    from: "hub-symmetry/fb.layout.yaml"
   - path: xy/fan-forced.layout.yaml
     rules: [R-flow]
     what: "hub below with two undirected links to diagonal top neighbours, one forced HVH, one routed freely"

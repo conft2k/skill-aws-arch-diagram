@@ -1,0 +1,19 @@
+# A hub above one VPC holding both its targets (left / right, one row below): rule 7 draws
+# the two arrows as VH out of the hub's bottom at ±10, into the VPC through its top border
+# right of its long header (plan keeps the hub's column past the header). Before rule 7 the
+# left line left the Region round the outside (UHVH, LINE LEAVES BOX).
+name: hub-pair-into-box
+mode: document
+cols: [l, m, r]
+rows: [main, bot]
+groups:
+  - {id: cloud, type: cloud}
+  - {id: region, type: region, label: Region, in: cloud}
+  - {id: shared, type: vpc, label: Shared services VPC with a long header name, in: region}
+nodes:
+  - {id: hub, icon: service/AWS-Transit-Gateway, label: Hub, in: region, at: [m, main]}
+  - {id: lft, icon: service/Amazon-EC2, label: Left, in: shared, at: [l, bot]}
+  - {id: rgt, icon: service/Amazon-EC2, label: Right, in: shared, at: [r, bot]}
+edges:
+  - {e: "hub -> lft"}
+  - {e: "hub -> rgt"}
