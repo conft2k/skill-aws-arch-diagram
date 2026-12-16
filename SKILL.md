@@ -483,6 +483,13 @@ draft path you draw them yourself. The decisions behind them are yours on both p
   right, every main-path arrow pointing right. In a VPC that means tiers as columns
   (public → private → data) and AZs as rows. Top-to-bottom only for non-traffic
   diagrams or on request — see the guide's layout rules. Align on a grid.
+- **Numbered steps read like text**: with step badges, place the nodes so steps 1, 2, 3…
+  are met left → right, then row by row downward (a Z): every move goes right, down, or
+  to the start of the next row, never back up or left otherwise on the main path.
+  Through a central hub the spokes take the quadrants in step order (source top-left,
+  first stop top-right, next bottom-left, exit bottom-right); a node's slot follows its
+  step, not its name (DEV before PROD when DEV's traffic is step 1) — see the guide's
+  "Numbered steps read in reading order".
 - **Compact layout, readable text**: containers hug their contents (16–24px padding,
   node centers ~100–120px apart, no empty areas), and text is 14px for node and
   container labels, 12px for connector/secondary labels, never smaller — see the

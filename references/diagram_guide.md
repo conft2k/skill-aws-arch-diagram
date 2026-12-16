@@ -533,6 +533,21 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   the IGW then sits on the VPC's left border. Use top-to-bottom only for diagrams that
   aren't about traffic (account/org structure, a deployment pipeline) or when the user
   asks for it.
+- **Numbered steps read in reading order.** When step badges tell the path of a packet
+  (`step: 1, 2, …`), place the nodes so the badges are met in the order a reader scans a
+  page: left → right along a row, then the next row down (a Z): every move goes right,
+  down, or to the start of the next row, never back up or left otherwise on the main
+  path. Before writing `at:`, list each step's two ends and give the
+  first step's source the top-left slot, the next step's far end the next slot in that
+  order, and so on; the last hop (the Internet, an on-premises site) ends bottom-right
+  or right. Through a hub in the middle (a TGW, a Cloud WAN edge, an inspection
+  firewall) that means the spokes take the quadrants in step order — the source top-left,
+  the first stop top-right, the next one bottom-left, the exit bottom-right — so each
+  step crosses the hub once, as a Z through it, instead of a U back to the side it came
+  from. Two nodes that only differ in their role (PROD / DEV, VPC A / VPC B) go where
+  their step puts them, not in alphabetical or environment order: `DEV → hub → inspection
+  → hub → PROD → hub → egress` puts DEV top-left and PROD bottom-left. Check the PNG by
+  following the badges 1, 2, 3… in order and confirming that each move is one of those.
 - **Align icons on a grid.** Same y for a horizontal tier, same x for a vertical tier.
   Even spacing. Misaligned icons look amateurish.
 - **Label everything.** Every icon gets a product-name label. Every connector that
