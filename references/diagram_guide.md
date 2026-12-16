@@ -1030,7 +1030,7 @@ check every hop and caption against how the services actually behave:
 - **Container (EKS/ECS)**: VPC > subnets > cluster; show ALB, node groups, ECR.
 - **Hybrid (EKS Hybrid Nodes, Direct Connect)**: Corporate-data-center group on one side,
   AWS Cloud on the other, connected via Direct Connect / VPN / Transit Gateway icon.
-- **Global network (AWS Cloud WAN)**: Regions as columns.
+- **Global network (AWS Cloud WAN)**: Regions as columns on the draft path; on the engine path a document stacks them as rows (below).
   **What the drawing must show**, whichever way it is drawn:
   - the core network, and one core network edge per Region, joined by the backbone;
   - every segment, and that a segment is the same segment in every Region;
@@ -1044,7 +1044,16 @@ check every hop and caption against how the services actually behave:
   network"), one `resource/AWS-Cloud-WAN_Core-Network-Edge` node per Region on the main
   line, joined by an "AWS 백본" line; VPCs stay outside the core network, in their
   Region column, and each attachment is one line.
-  <!-- E6: segment pattern -->
+  In a document, stack the Regions as rows: a 760px column holds about 830px of canvas
+  at 12px text, and Regions side by side run wider. In each Region, place one
+  `resource/AWS-Cloud-WAN_Segment-Network` node per segment on its own row between the
+  edge and the Inspection VPC, inside the core network's `over:`, with the same label in
+  every Region, and write "segments span both Regions" in a step row. Each attachment
+  line carries its segment name as `verb`; the Inspection VPC's line carries
+  `verb: NFG inspection`. Say single hop, dual hop and send-to in the step text. Keep the
+  overlay title short and give it a top-left member with no line from above: the router
+  refuses a vertical line under an overlay title. Worked spec:
+  `docs/examples/specs/cloudwan-service-insertion.layout.yaml`.
   The engine draws no segment row across Regions and no junction dot
   (`layout_spec.md`, "What the engine cannot do yet, and the way out").
 

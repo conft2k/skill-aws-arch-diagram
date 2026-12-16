@@ -1,0 +1,63 @@
+name: cwan-b3
+mode: document
+title: false
+cols: [pc, sP, cC, sD, dc]
+rows: [rI1, u0, uS, u1, e1, eS, e2, rI2]
+
+groups:
+  - {id: cloud, type: cloud}
+  - {id: ru, type: region, label: Region us-east-1, in: cloud}
+  - {id: re, type: region, label: Region eu-west-1, in: cloud}
+  - {id: iu, type: vpc, label: Inspection VPC, in: ru}
+  - {id: pu, type: vpc, label: Production VPC, in: ru}
+  - {id: du, type: vpc, label: Development VPC, in: ru}
+  - {id: pe, type: vpc, label: Production VPC, in: re}
+  - {id: de, type: vpc, label: Development VPC, in: re}
+  - {id: ie, type: vpc, label: Inspection VPC, in: re}
+  - {id: core, type: cloudwan, label: Core network, over: [sp_u, sd_u, ed_u, ed_e, sp_e, sd_e]}
+
+nodes:
+  - {id: ec_pu, icon: service/Amazon-EC2, label: Production EC2, in: pu, at: [pc, u1]}
+  - {id: ec_du, icon: service/Amazon-EC2, label: Development EC2, in: du, at: [dc, u1]}
+  - {id: ec_pe, icon: service/Amazon-EC2, label: Production EC2, in: pe, at: [pc, e1]}
+  - {id: ec_de, icon: service/Amazon-EC2, label: Development EC2, in: de, at: [dc, e1]}
+  - {id: sp_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, in: ru, at: [sP, uS]}
+  - {id: sd_u, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, in: ru, at: [sD, uS]}
+  - {id: sp_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, in: re, at: [sP, eS]}
+  - {id: sd_e, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, in: re, at: [sD, eS]}
+  - {id: ed_u, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, in: ru, at: [cC, u1]}
+  - {id: ed_e, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, in: re, at: [cC, e1]}
+  - {id: fw_u, icon: service/AWS-Network-Firewall, label: Network Firewall, in: iu, at: [cC, u0]}
+  - {id: nat_u, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT gateway, in: iu, at: [sD, u0]}
+  - {id: igw_u, icon: resource/Amazon-VPC_Internet-Gateway, label: Internet gateway, in: iu, at: [dc, u0]}
+  - {id: fw_e, icon: service/AWS-Network-Firewall, label: Network Firewall, in: ie, at: [cC, e2]}
+  - {id: nat_e, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT gateway, in: ie, at: [sD, e2]}
+  - {id: igw_e, icon: resource/Amazon-VPC_Internet-Gateway, label: Internet gateway, in: ie, at: [dc, e2]}
+  - {id: inet_u, icon: resource/Internet, label: Internet, at: [dc, rI1]}
+  - {id: inet_e, icon: resource/Internet, label: Internet, at: [dc, rI2]}
+
+edges:
+  - {e: "pu -- ed_u", verb: production, step: 1}
+  - {e: "ed_u -- fw_u", verb: NFG inspection, step: 2}
+  - {e: "ed_u -- ed_e", verb: AWS 백본, step: 3}
+  - {e: "ed_e -- fw_e", verb: NFG inspection, step: 4}
+  - {e: "ed_e -- de", verb: development, step: 5}
+  - {e: "du -- ed_u", verb: development}
+  - {e: "pe -- ed_e", verb: production}
+  - {e: "fw_u ..> nat_u"}
+  - {e: "nat_u ..> igw_u"}
+  - {e: "igw_u ..> inet_u"}
+  - {e: "fw_e -> nat_e", step: 6}
+  - {e: "nat_e -> igw_e", step: 7}
+  - {e: "igw_e -> inet_e", step: 8}
+
+note:
+  steps:
+    - ["us Production EC2 → edge:", "production attachment, send-via"]
+    - ["edge ⇄ us Inspection VPC:", "1st hop of dual-hop (same Region: single-hop)"]
+    - ["us edge → eu edge:", "AWS backbone; segments span both Regions"]
+    - ["edge ⇄ eu Inspection VPC:", "2nd hop of dual-hop"]
+    - ["eu edge → Development EC2:", "development attachment"]
+    - ["eu Development EC2 → NAT:", "send-to over lines 5 and 4, via Network Firewall"]
+    - ["NAT gateway → IGW:", "eu Inspection VPC egress"]
+    - ["IGW → Internet:", "Internet exit"]

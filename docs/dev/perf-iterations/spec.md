@@ -42,3 +42,6 @@ The report and its review are in the session scratchpad, not kept: `perf-report.
 - [03](tickets/03-summary-hint-redraws.md): engine, the summary's hint-search redraws. Waiting on the user's decision.
 - [04](tickets/04-fix-pass-auto-only.md): engine, `fix_pass` plans only auto fixes. Wontfix until proven.
 - [05](tickets/05-step-on-wrong-line.md): a quality gap the checker misses, a numbered step on a line of another path.
+- [06](tickets/06-overlay-title-blocks-vertical-line.md): engine, an overlay title blocks a vertical line and feedback widens in vain
+- [07](tickets/07-two-badges-on-one-line.md): engine, two flows on one line keep one badge
+- [08](tickets/08-overlay-nesting-and-border-clearance.md): engine, nested overlay header room and border clearance
