@@ -238,6 +238,21 @@ def test_a_short_line_gets_the_room_its_badge_row_needs(tmp_path, n):
     assert icons[0] + 48 < xs[0] - K.BADGE_R and xs[-1] + K.BADGE_R < icons[-1]      # between the two icons
 
 
+@pytest.mark.parametrize("e", ["a -> b", "b -> a"])
+def test_a_vertical_badge_row_starts_below_the_upper_nodes_captions(tmp_path, e):
+    """The row's room on a vertical line is counted from the ports: the upper node's port
+    lies below its captions (review: badge 1 over the second caption, 4 over the target icon)."""
+    spec = {"name": "t", "cols": ["c"], "rows": ["r1", "r2"], "groups": [{"id": "cloud", "type": "cloud"}],
+            "nodes": [{"id": "a", "icon": EC2, "label": "A", "sub": ["one caption line", "another caption line"],
+                       "in": "cloud", "at": ["c", "r1"]},
+                      {"id": "b", "icon": EC2, "label": "B", "in": "cloud", "at": ["c", "r2"]}],
+            "edges": [{"e": e, "step": [1, 2, 3, 4]}], "note": {"steps": hops(4)}}
+    result = layout.draw_final(layout_spec.load(spec), "t.yaml", tmp_path / "round.svg")[0]
+    problems = [p.msg for p in checker.run_checks(ET.fromstring(result[1]))]
+    assert not [m for m in problems if "TEXT OVERLAP" in m]
+    assert problems == [] and result[0].warnings == []
+
+
 def test_a_badge_row_that_fits_no_piece_is_reported_not_drawn_blindly(tmp_path):
     """No room and none to make (the gap is the spec's own xy): the row stays centered on
     the line and the engine says so."""
