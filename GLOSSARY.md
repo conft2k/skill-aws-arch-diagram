@@ -99,7 +99,7 @@ The rectangle from a group's top-left corner to the far edge of its own badge, t
 _Avoid_: title bar
 
 **Effective text size**:
-The size of a drawing's smallest text as its reader sees it: points on a 16:9 slide, or pixels in a 760px page column.
+The size of a drawing's smallest text as its reader sees it: points on a 16:9 slide, or pixels in a 1200px page column.
 _Avoid_: apparent size
 
 **Text scale**:
@@ -153,7 +153,7 @@ One pass in which the engine reads a draft's check problems, adds space or routi
 _Avoid_: retry, repair loop
 
 **Candidate**:
-One complete drawing of a spec under one set of layout decisions. Candidates are compared by their verdicts after the replacement gates. For every rule group, the text-size limit excludes candidates whose effective text size is both below the medium's target (slide 10pt; document 11px in a 760px column) and below 90% of the completed default's; text at or above target follows the verdict regardless of shrink percentage. Later stages (feedback, header, fixed-answer and text-scale steps), including those inside candidate construction, allow more than 1% text shrink from a held drawing below target only when the total tier-0 violation count strictly decreases. Reducing check problems or tier-0 cost alone does not permit that shrink.
+One complete drawing of a spec under one set of layout decisions. Candidates are compared by their verdicts after the replacement gates. For every rule group, the text-size limit excludes candidates whose effective text size is both below the medium's target (slide 10pt; document 11px in a 1200px column) and below 90% of the completed default's; text at or above target follows the verdict regardless of shrink percentage. Later stages (feedback, header, fixed-answer and text-scale steps), including those inside candidate construction, allow more than 1% text shrink from a held drawing below target only when the total tier-0 violation count strictly decreases. Reducing check problems or tier-0 cost alone does not permit that shrink.
 _Avoid_: attempt, variant
 
 **Verdict**:
