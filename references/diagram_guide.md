@@ -1050,7 +1050,9 @@ check every hop and caption against how the services actually behave:
   edge and the Inspection VPC, inside the core network's `over:`, with the same label in
   every Region, and write "segments span both Regions" in a step row. Each attachment
   line carries its segment name as `verb`; the Inspection VPC's line carries
-  `verb: NFG inspection`. Say single hop, dual hop and send-to in the step text. Keep the
+  `verb: NFG inspection`. Say single hop, dual hop and send-to in the step text. An
+  inter-Region flow and an egress flow from the same VPC cross the same attachment, edge
+  and firewall lines, so each gets its own diagram (SKILL.md step 1). Keep the
   overlay title short and give it a top-left member with no line from above: the router
   refuses a vertical line under an overlay title. Worked spec:
   `docs/examples/specs/cloudwan-service-insertion.layout.yaml`.

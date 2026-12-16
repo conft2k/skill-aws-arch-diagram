@@ -82,8 +82,21 @@ to AWS services and resources.
 Write the list as the spec's `request:` block (`references/layout_spec.md`, "request").
 The engine then compares the drawing with it, and `Layout OK` cannot appear while an
 item is missing. Change the list only when the user changes the request, never to make
-a drawing pass. One line carries one step badge, so when two flows share a line, plan
-one diagram per flow (`layout_spec.md`, "edges"). Ask a brief question only when the
+a drawing pass.
+
+One line carries one step badge. Write each flow as the node ids it passes, from the
+request's first node to its last, then compare the flows: two flows share a line when
+both paths hold the same neighboring pair, in either order (the same attachment, or
+both hops of a hub they both cross). When they do, plan one diagram per flow:
+
+- each diagram draws the whole topology and numbers one flow's steps, from 1;
+- its `request:` carries that flow alone, with the full path the request names, and
+  every item;
+- the two diagrams share their file name stem and end in `-flow1`, `-flow2`, with the
+  flow named in each caption or title.
+
+Never shorten a path, drop a hop or move a flow's first node to make two flows fit one
+drawing (`layout_spec.md`, "edges"). Ask a brief question only when the
 topology is genuinely ambiguous; otherwise take a sensible default and tell the user
 the assumption.
 
@@ -180,7 +193,8 @@ order.
 
 1. **Content.** Take the request list line by line, against the user's original
    request, and find each item in the picture. The `request:` line, the `REQUEST`
-   lines and the `no line:` line (nodes no line reaches) help. Then check that each
+   lines and the `no line:` line (nodes no line reaches) help; on the `request:` line,
+   each flow's first and last node must be the ends the user's request names. Then check that each
    item is drawn as it really is, by the guide's "Technical correctness" (the protocol
    on each hop, return routes, global services outside the Region) and the sections it
    names for your topic: one load balancer is one node and zonal resources appear per

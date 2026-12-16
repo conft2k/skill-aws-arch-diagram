@@ -59,7 +59,7 @@ the engine's; this table says what each one asks for.
 
 | ID | Printed when | What to do |
 |---|---|---|
-| N10 | the spec has `request:` and one or more `REQUEST` lines | Draw the missing items or fix the flow or the medium the `REQUEST` lines name; never deliver without them, and never edit `request:` to clear them |
+| N10 | the spec has `request:` and one or more `REQUEST` lines | By the kind each line names. MISSING: draw the item. FLOW: put each badge on its own flow's line; when two flows share a line, split the diagram by flow (SKILL.md step 1). MEDIUM: draw in the requested medium. Never deliver with a `REQUEST` line, and never edit `request:` to clear one |
 | N11 | a `story:` line: a step does not continue the step before it | Check on the `steps:` lines that the step's badge is on a line of the path its legend row names, and move the badge; when the step starts another flow or a setup action, say so in its legend row |
 | N8 | the rule checker itself failed | Resolve the checker error before anything else |
 | N1 | the spec did not load | Fix every spec line reported, in one edit, then re-run |

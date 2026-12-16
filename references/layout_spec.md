@@ -538,17 +538,24 @@ request:
     - {what: "IGW → Internet in each Region", has: ["igwu -- inu", "igwe -- ine"]}
   flows:
     - {what: "1: us Prod EC2 → eu Dev EC2 (dual-hop)", path: [ec2pu, spu, cwu, fwu, cwu, cwe, fwe, cwe, sde, ec2de], steps: [1, 6]}
-    - {what: "2: eu Dev EC2 → Internet (send-to)", path: [ec2de, sde, cwe, fwe, nate, igwe, ine], steps: [7, 11]}
+    # flow 2 (eu Dev EC2 → Internet) crosses sde, cwe and fwe again: it goes in a second
+    # diagram, whose request: lists it alone (SKILL.md step 1)
 ```
 
 - `items[].has`: a node id, a group id, a `*` pattern, or a line `"a -- b"`; one or a
   list. A line matches an edge between the two in either direction, whatever its
   operator, and an end that is a group also matches an edge ending inside it. Write
   `what` in step 1 and add `has` as you give the nodes and edges their ids.
-- `flows[].path`: the node ids the flow passes, in order; `steps: [first, last]` is the
-  range of its badge numbers. Every neighboring pair of the path needs a line, and every
-  badge of the range must sit on a line of the path, rising along it. Going straight
-  back over a line (A → B → A) is one hop.
+- `flows[].path`: the node and group ids the flow passes, in order, from the request's
+  first node to its last (no `*` patterns); `steps: [first, last]` is the range of its
+  badge numbers. Every neighboring pair of the path needs a line, except a node followed
+  by a group that holds it, or the reverse (EC2 → its VPC), which counts as joined.
+  Every badge of the range, each line of a `step_each` number included, must sit on a
+  line of the path, rising along it. Going straight back over a line (A → B → A) is one
+  hop. When two flows' paths hold the same pair, they share a line: split the diagram by
+  flow (SKILL.md step 1).
+- The `request:` line echoes each flow as its first and last id and its step range;
+  check those ends against the user's request.
 - `medium` must agree with the spec's `mode` (or `--mode`); `both` agrees with either.
 
 Each mismatch is a `REQUEST` line and counts as a problem, so the last line cannot be
