@@ -234,19 +234,21 @@ two workload accounts and a Network account this way.
   (child box → border; a node keeps at least 12 from its last baseline, so it only grows
   the room below a label) — gwlb slide `pad_bottom: 6` on the outer boxes saves height
   without narrowing their sides; `min_h` grows the box down.
-- **Center in box**: a box wider than its content needs (its title or CIDR line, `min_w`, a
-  twin's size) or taller (`min_h`) draws its content in the middle, the spare room split
+- **Center in box**: a box wider than its content needs (its title or CIDR line, `min_w`,
+  a twin's size) or taller (`min_h`) draws its content in the middle, the spare room split
   evenly between the two sides (on y below the header: the top inset stays, the room past
   it and past the bottom pad is split), to the px. Content on a shared track moves with
-  it: two VPCs stacked on one column move that column once, by the smaller move of the two,
-  and a column that also holds a node of the parent box (or of no box) keeps the box as it
-  was. Twins and template instances move alike. A box keeps its content where it is on x
-  when it gives `pad_left` or `pad_right`, on y when it gives `pad_top` or `pad_bottom`;
-  a box that holds a flow row (x) or a flow column (y) itself keeps that row's centering
-  or that column's `align`. An `xy`
-  number, an `on:` border node and every other placement hold, and no box grows. The
-  engine centers the drawing it chose and keeps it only when the check and the rules find
-  it no worse; otherwise the summary says `center-in-box: not applied, …` with the reason.
+  it: two VPCs stacked on one column move that column once, by the smaller move of the
+  two, and a column that also holds a node of the parent box (or of no box) keeps the box
+  as it was. A box that spans a moved column (`span`) moves with it, so its pads hold too.
+  Twins and template instances move alike. A box keeps its content where it is on x when
+  it gives `pad_left` or `pad_right`, on y when it gives `pad_top` or `pad_bottom`; a box
+  that holds a flow row (x) or a flow column (y) itself keeps that row's centering or that
+  column's `align`. An `xy` number, an `on:` border node and every other placement hold,
+  and no box grows. The engine centers the drawing it chose and keeps it only when its
+  canvas and text stay as they were and the check and the rules find it no worse, with no
+  new tier-0 violation (`--no-check` skips the check, not the canvas and text comparison);
+  otherwise the summary says `center-in-box: not applied, …` with the reason.
 
 ## nodes
 

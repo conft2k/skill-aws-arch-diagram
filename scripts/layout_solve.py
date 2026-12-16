@@ -1902,17 +1902,27 @@ def _center_unit(m: _Model, axis: str, gid: str, eq: Dict[str, set], sub: Dict[s
     own), the tracks and center variables of the nodes inside it or on a border inside
     it, and the tracks its subtree spans. A track is one coordinate for every node on it,
     so a node outside the boxes on a moved track brings its own box's content along (two
-    VPCs stacked in one column move together); a node on it directly in an ancestor of
-    one of the boxes, or at the top level, would move without its box: None. Twins and
-    template instances move together, so their inner offsets stay alike; one that lies
-    inside or around another box of the unit: None. Carried along as well: a variable
-    held equal to a moved one (an `xy` center on a moved track), an overlay whose members
-    all move, and a track no node sits on that a moved track holds at its own place."""
+    VPCs stacked in one column move together), and so does a box outside them that spans
+    a moved track (its pads and min size then count as the unit's); an overlay that spans
+    one and stays, with pad_left / pad_right (pad_top / pad_bottom) set: None. A box
+    brought in that holds another box of the unit takes that box's content in its own:
+    the inner box then moves whole, edges and all, so the unit is the same whichever box
+    the search starts from. A node or a spanning box directly in an ancestor of gid, or a
+    node at the top level, would move gid's content without gid: None. Twins and template
+    instances move together, so their inner offsets stay alike; one that lies inside or
+    around another box of the unit: None. Carried along as well: a variable held equal to
+    a moved one (an `xy` center on a moved track), an overlay whose members all move, and
+    a track no node sits on that a moved track holds at its own place."""
     spec = m.spec
     e0, e1 = ("L", "R") if axis == "x" else ("T", "B")
     tracks, pre = (spec.cols, "col") if axis == "x" else (spec.rows, "row")
     owner = {nid: (n.on or n.parent) for nid, n in spec.nodes.items()}
     alike = [[mem[0] for mem in cls] for cls in m.twin_sets()] + m.template_sets()
+
+    def span_vars(d):
+        sp = spec.groups[d].span_cols if axis == "x" else spec.groups[d].span_rows
+        return {f"{pre}:{t}" for t in sp} if sp else set()
+
     boxes = {gid}
     while True:
         inside = set().union(*(sub[b] for b in boxes))
@@ -1921,9 +1931,7 @@ def _center_unit(m: _Model, axis: str, gid: str, eq: Dict[str, set], sub: Dict[s
         for d in inside - boxes:
             mem |= {f"group:{d}.{e0}", f"group:{d}.{e1}"}
         for d in inside:
-            sp = spec.groups[d].span_cols if axis == "x" else spec.groups[d].span_rows
-            if sp:
-                mem |= {f"{'col' if axis == 'x' else 'row'}:{t}" for t in sp}
+            mem |= span_vars(d)
         for nid in nodes:
             mem |= _node_vars(m, nid, axis)
         while True:                                 # carried along
@@ -1948,19 +1956,33 @@ def _center_unit(m: _Model, axis: str, gid: str, eq: Dict[str, set], sub: Dict[s
             if nid in nodes or not (_node_vars(m, nid, axis) & mem):
                 continue
             o = owner[nid]
-            if o is None or any(b in sub[o] for b in boxes):
+            if o is None:
                 return None
             more.add(o)
+        for d, g in spec.groups.items():
+            if d in inside or not span_vars(d) & mem:
+                continue
+            if d in sub:
+                more.add(d)
+            elif ({f"group:{d}.{e0}", f"group:{d}.{e1}"} - mem
+                  and any(p is not None for p in ((g.pad_left, g.pad_right) if axis == "x"
+                                                  else (g.pad_top, g.pad_bottom)))):
+                return None                         # an overlay's author-set pad on a moved track
+        twins = set()
         for ids in alike:
-            if boxes & set(ids):
-                more |= set(ids)
-        more -= boxes
-        for o in more:
-            if o in inside or any(b in sub[o] for b in boxes):
-                return None
-        if not more:
+            if (boxes | more) & set(ids):
+                twins |= set(ids)
+        more = (more | twins) - boxes
+        if any(o in inside or gid in sub[o] for o in more):
+            return None
+        new = boxes | more
+        held = {x for x in new for y in new if y != x and x in sub[y]}
+        if any(x in twins or y in twins for x in held for y in new if y != x and x in sub[y]):
+            return None
+        new -= held
+        if new == boxes:
             return boxes, mem
-        boxes |= more
+        boxes = new
 
 
 def _center_dry(m: _Model, axis: str, cons: List[Requirement], val: Dict[str, float]):
@@ -2032,7 +2054,9 @@ def _center_content(m: _Model, axis: str, cons: List[Requirement], val: Dict[str
             want = max(wants)
         else:
             continue
-        want = max(-_back_slack(cons, val, mem), min(want, _shift_slack(cons, val, mem)))
+        # the solve holds every coordinate at or above 0 (_bellman_ford), outside cons
+        back = min([_back_slack(cons, val, mem)] + [val[v] for v in mem if v in val])
+        want = max(-back, min(want, _shift_slack(cons, val, mem)))
         shift = math.floor(want + 1e-9) if want > 0 else -math.floor(-want + 1e-9)
         if shift == 0:
             continue

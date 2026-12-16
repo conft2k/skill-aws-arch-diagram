@@ -2841,11 +2841,13 @@ def draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
 def center_in_box(result, source: str, scratch: Path, rule_guard: RuleGuard, no_check: bool = False):
     """The chosen drawing again with its boxes' spare width / height split evenly around
     their content (Decisions.center, layout_solve._center_content), from the same
-    requirements, skips, note place and decisions. Kept unless its complete verdict (every
-    rule, the checks, text size, shape misses, area) is worse, it adds a tier-0 violation
-    identity, its text is smaller or its canvas larger: then the drawing stays as chosen
-    and the returned line says why. With --no-check it is kept unjudged. Returns (result,
-    a line for the selection report or None)."""
+    requirements, skips, note place and decisions. Kept unless its canvas is larger, its
+    text is smaller, its complete verdict (every rule, the checks, text size, shape misses,
+    area) is worse, or it adds a tier-0 violation identity (rule, code, owners) — even one
+    that comes with fewer violations in all: then the drawing stays as chosen and the
+    returned line says why. --no-check skips only the check and the rule verdict: the
+    canvas and text size are still compared, on the unfixed drafts. Returns (result, a line
+    for the selection report or None)."""
     b, data, fixed, probs, rnd, used, skipped = result
     if b.decisions.center or not b.geom.center_possible:
         return result, None
@@ -2860,25 +2862,43 @@ def center_in_box(result, source: str, scratch: Path, rule_guard: RuleGuard, no_
     if not cb.geom.centered:
         return result, None
     boxes = len({g for _, gs, _ in cb.geom.center_moves for g in gs})
-    if no_check:
-        return ((cb, cb.svg, 0, [], rnd, used, skipped),
-                f"center-in-box: {boxes} box(es) centered (unjudged, --no-check)")
+
+    def smaller_text(new: bytes) -> bool:
+        return drawn_text(cb.spec, new)[0][0] < drawn_text(b.spec, data)[0][0] - 1e-9
+
+    why = None
+    if cb.geom.canvas_w > b.geom.canvas_w + 1e-9 or cb.geom.canvas_h > b.geom.canvas_h + 1e-9:
+        why = "the centered redraw needs a larger canvas"
+    elif no_check:
+        if smaller_text(cb.svg):
+            why = "the centered redraw has smaller text"
+        else:
+            return ((cb, cb.svg, 0, [], rnd, used, skipped),
+                    f"center-in-box: {boxes} box(es) centered (unjudged, --no-check)")
+    if why:
+        return result, f"center-in-box: not applied, {why}"
     with layout_text.font_context(b.spec.font_factor, b.spec.font_steps):
         cd, cfixed = fixed_build(cb, scratch, rule_guard)
         cprobs = rule_guard.problems(cd)
         before = rule_guard.verdict(b, data, probs, enabled=False)
         after = rule_guard.verdict(cb, cd, cprobs, enabled=False)
-        why = None
-        if before is None or after is None:
+        old_viol = rule_guard.check(b.spec, b.geom, data)
+        new_viol = rule_guard.check(cb.spec, cb.geom, cd)
+        if before is None or after is None or old_viol is None or new_viol is None:
             why = "the rule checker did not run"
         elif after > before:
             why = f"the centered redraw scores worse ({tuple(before)} → {tuple(after)})"
-        elif not rule_guard.admits(b, data, cb, cd):
-            why = "the centered redraw adds a tier-0 violation or smaller text"
-        elif (cb.geom.canvas_w > b.geom.canvas_w + 1e-9 or cb.geom.canvas_h > b.geom.canvas_h + 1e-9):
-            why = "the centered redraw needs a larger canvas"
-        elif drawn_text(cb.spec, cd)[0][0] < drawn_text(b.spec, data)[0][0] - 1e-9:
-            why = "the centered redraw has smaller text"
+        else:
+            def hard(vs):
+                return {(v.rule, v.code, frozenset(v.owners)) for v in vs if v.tier == 0}
+            added = hard(new_viol) - hard(old_viol)
+            if added:
+                names = ", ".join(sorted(f"{c or r} {' '.join(sorted(o))}" for r, c, o in added))
+                why = f"the centered redraw adds a tier-0 violation ({names})"
+            elif not rule_guard.admits(b, data, cb, cd):
+                why = "the centered redraw adds a tier-0 violation or smaller text"
+            elif smaller_text(cd):
+                why = "the centered redraw has smaller text"
     if why:
         return result, f"center-in-box: not applied, {why}"
     return (cb, cd, cfixed, cprobs, rnd, used, skipped), f"center-in-box: {boxes} box(es) centered"

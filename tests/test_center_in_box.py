@@ -15,6 +15,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -164,6 +165,68 @@ class SolveTest(unittest.TestCase):
         before, g = solve(spec, center=False), solve(spec)
         self.assertEqual((before.nodes["e"].cx, before.nodes["e"].cy), (g.nodes["e"].cx, g.nodes["e"].cy))
 
+    def test_a_shared_track_with_a_nested_box_moves_alike_in_any_declaration_order(self):
+        # VPC A's node, VPC B's own node and subnet C's (inside B) node on one column: the
+        # unit is A and B with C's box carried inside B, whichever VPC comes first
+        a = {"id": "A", "type": "vpc", "label": "VPC A with a long title", "cidr": "10.0.0.0/16", "in": "region"}
+        b = {"id": "B", "type": "vpc", "label": "B", "in": "region"}
+        c = {"id": "C", "type": "private", "label": "Private subnet C long", "in": "B"}
+        nodes = [{"id": "a", "icon": EC2, "label": "a", "in": "A", "at": ["c", "r1"]},
+                 {"id": "b", "icon": EC2, "label": "b", "in": "B", "at": ["c", "r2"]},
+                 {"id": "cc", "icon": EC2, "label": "c", "in": "C", "at": ["c", "r3"]}]
+        seen = []
+        for groups in ([a, b, c], [b, c, a]):
+            g = solve(load([CLOUD, REGION] + groups, nodes, ["c"], ["r1", "r2", "r3"]))
+            seen.append(({k: g.groups[k].rect for k in "ABC"}, {k: g.nodes[k].cx for k in ("a", "b", "cc")},
+                         sorted((ax, bs, sh) for ax, bs, sh in g.center_moves)))
+            for ax, bs, _ in g.center_moves:
+                self.assertFalse("C" in bs and "B" in bs, bs)     # never a box with its ancestor
+        self.assertEqual(seen[0], seen[1])
+
+    def test_a_box_spanning_a_moved_track_keeps_its_pad(self):
+        # an empty VPC spanning the column with pad_left: 40 holds that column where it is,
+        # whichever VPC comes first
+        v = {"id": "V", "type": "vpc", "label": "VPC with a long title here", "cidr": "10.0.0.0/16", "in": "region"}
+        e = {"id": "E", "type": "vpc", "label": "E", "in": "region", "span": {"cols": ["c", "c"]}, "pad_left": 40}
+        nodes = [{"id": "v", "icon": EC2, "label": "v", "in": "V", "at": ["c", "r1"]}]
+        for groups in ([v, e], [e, v]):
+            spec = load([CLOUD, REGION] + groups, nodes, ["c"], ["r1", "r2"])
+            before, after = solve(spec, center=False), solve(spec)
+            self.assertEqual(before.cols, after.cols)
+            self.assertEqual(before.nodes["v"].cx, after.nodes["v"].cx)
+
+    def test_an_overlay_spanning_a_moved_track_keeps_its_pad(self):
+        # an overlay over another VPC's node spans the column too: with pad_left set the
+        # column stays, without it the VPC's node moves toward the middle (as far as the
+        # next column lets it)
+        for pad in (None, 40):
+            ov = {"id": "S", "type": "sg", "label": "SG", "over": ["w"], "span": {"cols": ["c", "d"]}}
+            if pad:
+                ov["pad_left"] = pad
+            spec = load([CLOUD, REGION,
+                         {"id": "V", "type": "vpc", "label": "VPC with a long title here", "cidr": "10.0.0.0/16",
+                          "in": "region"},
+                         {"id": "W", "type": "vpc", "label": "W", "in": "region"}, ov],
+                        [{"id": "v", "icon": EC2, "label": "v", "in": "V", "at": ["c", "r1"]},
+                         {"id": "w", "icon": EC2, "label": "w", "in": "W", "at": ["d", "r2"]}],
+                        ["c", "d"], ["r1", "r2"])
+            before, after = solve(spec, center=False), solve(spec)
+            if pad:
+                self.assertEqual(before.cols, after.cols)
+            else:
+                self.assertLess(abs(off_x(after, "v", "V")), abs(off_x(before, "v", "V")))
+
+    def test_a_backward_move_keeps_every_coordinate_at_or_above_zero(self):
+        # a node dx 148 in a min_w 160 VPC wants to move left, but its column is already
+        # at 0 (the outside node reads the VPC's left edge, so the VPC does not move)
+        spec = load([{"id": "V", "type": "vpc", "label": "V", "min_w": 160}],
+                    [{"id": "v", "icon": EC2, "label": "v", "in": "V", "at": ["c", "r1"], "dx": 148},
+                     {"id": "o", "icon": EC2, "label": "o", "xy": ["V.x0", 300]}], ["c"], ["r1"])
+        before, after = solve(spec, center=False), solve(spec)
+        self.assertEqual(before.cols["c"], 0)
+        self.assertGreaterEqual(after.cols["c"], 0)
+        self.assertEqual(before.groups["V"].rect, after.groups["V"].rect)
+
     def test_the_minimal_solve_is_unchanged_without_the_decision(self):
         spec = LP.load(CORPUS / "twin" / "center-stacked-vpcs.layout.yaml")
         g = LS.solve(spec, [])
@@ -211,6 +274,56 @@ class EndToEndTest(unittest.TestCase):
         self.assertIn("center-in-box: not applied, the centered redraw scores worse", text)
         self.assertIn("Layout OK", text)
 
+
+    def test_no_check_keeps_the_canvas_size_rule(self):
+        # --no-check skips the check and the rule verdict, not the canvas rule: a centered
+        # redraw that needs a taller canvas (here forced: centering x can move a node under
+        # a badge and the y solve then needs more room) is not kept
+        spec = load([CLOUD, REGION,
+                     {"id": "v", "type": "vpc", "label": "Production VPC", "cidr": "10.11.0.0/16", "in": "region"}],
+                    [{"id": "e", "icon": EC2, "label": "EC2", "in": "v", "at": ["a", "r"]}], ["a"], ["r"])
+        b = layout.build(spec, [], {}, None, "t.layout.yaml")
+        self.assertTrue(b.geom.center_possible)
+        real = layout.build
+
+        def taller(*args, **kwargs):
+            out = real(*args, **kwargs)
+            if out.geom.centered:
+                out.geom.canvas_h += 4
+            return out
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(layout, "build", taller):
+            result, line = layout.center_in_box((b, b.svg, 0, [], 0, [], {}), "t.layout.yaml",
+                                                Path(tmp), layout.RuleGuard(), no_check=True)
+        self.assertIs(result[0], b)
+        self.assertEqual(line, "center-in-box: not applied, the centered redraw needs a larger canvas")
+
+    def test_a_new_tier0_identity_is_refused_even_when_the_count_drops(self):
+        import rules
+        spec = load([CLOUD, REGION,
+                     {"id": "v", "type": "vpc", "label": "Production VPC", "cidr": "10.11.0.0/16", "in": "region"}],
+                    [{"id": "e", "icon": EC2, "label": "EC2", "in": "v", "at": ["a", "r"]}], ["a"], ["r"])
+
+        class Guard(layout.RuleGuard):
+            # uncentered: two tier-0 violations; centered: one, but on another element
+            def check(self, spec, geom, data):
+                if geom.centered:
+                    return [rules.Violation("R-label", ("node:e",), "z", code="L2")]
+                return [rules.Violation("R-label", ("group:v",), "x", code="L1"),
+                        rules.Violation("R-label", ("group:region",), "y", code="L1")]
+
+            def problems(self, data):
+                return []
+
+        with tempfile.TemporaryDirectory() as tmp:
+            b = layout.build(spec, [], {}, None, "t.layout.yaml")
+            self.assertTrue(b.geom.center_possible)
+            guard = Guard(protect=True, selection=True)
+            self.assertTrue(guard.admits(b, b.svg, b, b.svg))
+            result, line = layout.center_in_box((b, b.svg, 0, [], 0, [], {}), "t.layout.yaml",
+                                                Path(tmp), guard)
+        self.assertIs(result[0], b)
+        self.assertIn("center-in-box: not applied, the centered redraw adds a tier-0 violation", line)
 
 if __name__ == "__main__":
     unittest.main(argv=[sys.argv[0]] + [a for a in sys.argv[1:] if a != "-v"],
