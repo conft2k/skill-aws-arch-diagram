@@ -67,7 +67,7 @@ overlapping each other or an icon, text under 12px, an arrowhead on a stub under
 only show up in a render. Masked crossings (IGW/VGW on the VPC border) are allowed.
 
 It checks the draft's own px sizes, not the size a reader gets. For a draft delivered as
-a document image, compute `smallest font-size × min(1, 760 / canvas width)`: it must be
+a document image, compute `smallest font-size × min(1, 1200 / canvas width)`: it must be
 ≥ 11 (the R-fit target `layout.py` applies on the spec path). Below that, narrow the
 draft or enlarge its text, and run the check again. A slide's size is reported by the
 export.
@@ -95,5 +95,5 @@ draft path, check them on the PNG as well, after SKILL.md step 7's three checks:
       box — and nested boxes start below it (12px and 46px below the container's top
       at `text_scale` 1).
 - [ ] Group containers are square-cornered, in the official colors and dash styles.
-- [ ] `check_layout.py` prints "Layout OK" and a document image passes the 760px
+- [ ] `check_layout.py` prints "Layout OK" and a document image passes the 1200px
       column check above. `export.py` exits 0.

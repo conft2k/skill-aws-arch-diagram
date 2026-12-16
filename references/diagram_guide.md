@@ -1044,7 +1044,7 @@ check every hop and caption against how the services actually behave:
   network"), one `resource/AWS-Cloud-WAN_Core-Network-Edge` node per Region on the main
   line, joined by an "AWS 백본" line; VPCs stay outside the core network, in their
   Region column, and each attachment is one line.
-  In a document, stack the Regions as rows: a 760px column holds about 830px of canvas
+  In a document, stack the Regions as rows: a 1200px column holds about 1300px of canvas
   at 12px text, and Regions side by side run wider. In each Region, place one
   `resource/AWS-Cloud-WAN_Segment-Network` node per segment on its own row between the
   edge and the Inspection VPC, inside the core network's `over:`, with the same label in

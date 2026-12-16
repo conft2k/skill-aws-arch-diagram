@@ -4,7 +4,7 @@ A new diagram is written as a layout spec ([`layout_spec.md`](layout_spec.md)); 
 Start the spec from a starter template when one is close — `templates/multi-account-egress.layout.yaml`,
 `templates/dx-vpn-tgw.layout.yaml`, `templates/cloudfront-vpc-origin.layout.yaml` — copied into the scratchpad;
 each passes every rule as a document and as a slide, and marks the lines to change with `# EDIT`.
-Text size in a document: unscaled 12px text stays ≥ 11px in a 760px column only on a canvas ≤ ~830px wide;
+Text size in a document: unscaled 12px text stays ≥ 11px in a 1200px column only on a canvas ≤ ~1300px wide (≥ 9px up to ~1600px);
 wider, `text_scale` must enlarge it (auto stops after two steps; a fixed value then) — re-check the slide (`text_fit.md`, "Document R-fit").
 
 Every number and rule needed to draw a diagram, in one place, at the default icon size

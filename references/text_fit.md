@@ -2,7 +2,7 @@
 
 Read this when a `next:` or `rule:` line names R-fit, when a slide comes out under 10pt,
 or when one diagram is wanted in two media. How the engine measures text at the reader's
-size (target 10pt on a fitted 16:9 slide or 11px in a 760px document column, floor 8pt /
+size (target 10pt on a fitted 16:9 slide or 11px in a 1200px document column, floor 8pt /
 9px, `text_scale: auto | off | <number>`) is defined in `layout_spec.md`, "Running it and
 reading the output". This file says what to do about the result.
 
@@ -12,12 +12,12 @@ list drawn, and keeps the medium the user asked for.
 
 ## Document R-fit
 
-In a document the drawing is shrunk to a 760px column, so unscaled 12px text
-reaches 11px only on a canvas ≤ ~830px wide; a typical slide-size draft (1000–1100px)
-comes out at 8–9px. A slide is judged by its fit to the 16:9 slide, so the same draft can
+In a document the drawing is shrunk to a 1200px column (a wiki or doc page at full
+width), so unscaled 12px text reaches 11px only on a canvas ≤ ~1300px wide and the 9px
+floor on one ≤ ~1600px; a typical slide-size draft (1000–1100px) passes as it is. A slide is judged by its fit to the 16:9 slide, so the same draft can
 pass as a slide and fail as a document. Fix a document in this order: drop a column (a layout track, never an item of the
 request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
-then set a fixed `text_scale` (1.5–1.8): text grows faster than the canvas, since icons
+then set a fixed `text_scale` (about 1.1–1.3; the engine's `auto` line gives the value): text grows faster than the canvas, since icons
 keep their size. `text_scale` is one key for both modes, so when a slide is wanted too, check it again with
 `--mode slide` (and `--no-title`); the `multi-account-egress` template (1.8) passes both
 this way. When no scale passes both, keep two specs — the document one with `text_scale`

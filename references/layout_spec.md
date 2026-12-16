@@ -497,7 +497,7 @@ One of `steps` (the step legend, `[hop, description]` per badge number, in order
 `summary` (one line) or `rows` (`[label, text]` pairs), plus `place: auto|panel|pane|lines`
 and `width` (a pane's px). The note's text takes room like any other: a long row widens
 the bottom panel and so the canvas, or deepens a pane — in a document that lowers the
-text size in a 760px column (R-fit), and `--explain` shows it only as wider gaps. Aim for
+text size in a 1200px column (R-fit), and `--explain` shows it only as wider gaps. Aim for
 a short hop and a description under ~40 characters per row. What a step must say comes
 first (guide, "Step legend": the route with its CIDRs, what happens at the hop, the
 return path where it matters): when that runs longer in a document, keep it, let the
@@ -602,7 +602,7 @@ draft is still written).
 PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
 
 - Text is measured at the reader's size: the smallest drawn font on a fitted 16:9 slide
-  (target 10pt, floor 8pt), or in a 760px document/web column without enlargement
+  (target 10pt, floor 8pt), or in a 1200px document/web column without enlargement
   (target 11px, floor 9px). `text_scale: auto` enlarges all fonts together and lays out
   again, at most twice, by `min(1.8, target / actual)` each time, rounded to integer px.
   It keeps the previous result if text becomes smaller or check/other rule counts increase.
@@ -612,7 +612,7 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
 - **Spec errors** (exit 1, nothing written): one line each, located — `nodes[1] alb: icon:
   alias 'alb' has no match scoring ≥ 95; write the full ref — candidates: …`, then `N
   problems in the spec`. Fix them all, re-run.
-- **Summary**: `draft:` path, `canvas: W × H (mode); smallest text Fpx → Npx in a 760px column (target 11)`
+- **Summary**: `draft:` path, `canvas: W × H (mode); smallest text Fpx → Npx in a 1200px column (target 11)`
   for documents, or `on a 16:9 slide the smallest text (Fpx) → N pt` (the smallest
   font-size the draft draws, at the size svg2pptx gives it; `SLIDE TOO SMALL` under 10pt),
   `note:` place and size, `icons`, `alias` resolutions, `warning:` lines (read them —

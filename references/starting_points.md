@@ -48,9 +48,10 @@ cp ${CLAUDE_SKILL_DIR}/docs/examples/specs/nfw-reference-architecture.layout.yam
 | `serverless-order-pipeline.svg` | `serverless-order-pipeline.layout.yaml` | a serverless event pipeline of 29 nodes (32 icons) folded into lanes: request lane (Users → CloudFront + WAF → API Gateway + Cognito → Lambda → DynamoDB → Streams → Pipes → event bus, CloudFront's default behavior to an S3 static web origin with OAC), the bus wrapping back left to a rule that feeds an analytics lane (SQS → Lambda → Firehose → S3) and a fulfillment lane (Step Functions → Lambda · SNS → Lambda → SES) above a 2-AZ VPC (Lambda per AZ → RDS Proxy with IAM auth → Aurora writer/readers, Secrets Manager endpoints), Cognito · CloudWatch · X-Ray · Secrets Manager on the top row, 9 steps in a bottom panel | serverless, event-driven or any pipeline of more than ~8 nodes in one row (fold it into lanes instead of one long row), VPC-attached Lambda, RDS Proxy |
 | `../example.svg` | `example.layout.yaml` | the minimal skeleton: one VPC, 2 AZs, ALB, ASG of two EC2, IGW (slide spacing) | a topology none of the above resembles |
 
-The examples are reference figures, not starters: most document examples miss R-fit in a
-760px column as they are (alb 9.2px, nfw 8.3px, centralized-egress 5.1px) and need
-`text_scale` or a narrower layout first (`text_fit.md`, "Document R-fit").
+The examples are reference figures, not starters: most document examples pass R-fit in
+a 1200px column as they are, but the wide ones do not (centralized-egress 9.4px,
+bedrock-dx 9.5px, serverless-order-pipeline 10.8px) and need `text_scale` or a narrower
+layout first (`text_fit.md`, "Document R-fit").
 
 ## Slide versions
 
