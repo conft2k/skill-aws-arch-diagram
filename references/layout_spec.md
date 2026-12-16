@@ -84,7 +84,10 @@ the larger text (a 924 × 450 slide has half as much room down as across). No em
 column is needed to keep a route table beside the spoke VPCs or a VPC beside the TGW, on
 a document or a slide, titled or not (slides/nfw, centralized-egress). An item is a name
 or `{id, min_gap_before: px, min_w: px, flow: px, align: top|center|bottom}`.
-`min_gap_before` is the least distance from the previous track's center to this one's. Two columns whose nodes share no row may
+`min_gap_before` is the least distance from the previous track's center to this one's.
+Use it last: a track's x is shared by every row, so a gap made for one box widens the
+boxes of every other row in that column. Draw without it first and add one only for a
+`try:` line or a defect the PNG shows; remove the ones a later draft no longer needs. Two columns whose nodes share no row may
 land on the same x (only their order is kept) — a column outside the AZ boxes next to
 one inside them (an endpoint on the gap row beside a cache column): give the later one
 `min_gap_before`. `flow: 160` makes a *flow row*: its nodes give `row:` only and are laid
@@ -227,7 +230,10 @@ two workload accounts and a Network account this way.
 - A group covers the tracks of what it contains. `span: {cols: [pub, pub], rows: [a, b]}`
   stretches it over tracks with no node of its own (an empty public subnet); the spanned
   track centers keep `pad` (or the node padding) from the border, `pad_left` / `pad_right` /
-  `pad_bottom` on those sides.
+  `pad_bottom` on those sides. Span only tracks the box needs: a column of another box's
+  node between two of this box's columns (a Route 53 Resolver between the inbound and
+  outbound endpoint columns of one subnet) leaves that whole column empty inside the box.
+  Put such a node in a column outside the box, or on a row between its rows.
 - `pad`, `pad_top`, `pad_left`, `pad_right`, `pad_bottom`, `min_w`, `min_h` (px): extra room — `pad_top`
   sets the box top → first icon distance (bedrock-dx 88: a bus above the endpoints);
   `pad_left` / `pad_right` replace `pad` on one side only (room for a label right of a
