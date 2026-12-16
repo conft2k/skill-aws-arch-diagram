@@ -28,7 +28,7 @@ What it enforces:
   centered on the VPC border with the border masked behind icon and label.
 - Traffic flows left → right (tiers as columns, AZs as rows); ALB/NLB/GWLB are one
   node across the AZs while zonal resources stay per AZ; detours get numbered steps.
-- Square-cornered official group styles, compact containers and readable 14px/12px text.
+- Square-cornered official group styles, compact containers and readable 12px/10px text.
 - One draft subset (rect, image, text, line, polyline, circle) that maps 1:1 onto
   PowerPoint shapes, checked for lines crossing labels or icons before export.
 - `export.py` writes any mix of formats: an SVG with all icons inlined as base64, a PNG,

@@ -7,8 +7,8 @@ into the scratchpad, then change it (SKILL.md step 4).
 
 **Starter templates first.** `templates/` holds small specs that pass every rule
 (`Layout OK`, no `rule:` line) as a document *and* as a slide, titled or not — from the
-same file; `dx-vpn-tgw` also ships a slide-only `-slide` twin, which draws a cleaner slide than
-the document spec does (each route table on its own column, larger text); each line you are meant to change is marked `# EDIT`, and the comments say
+same file; `dx-vpn-tgw` is document only: for a slide use `dx-vpn-tgw-slide` (each route
+table on its own column, larger text); each line you are meant to change is marked `# EDIT`, and the comments say
 which keys keep it passing. When one is close to the request, copy it and change only
 the `EDIT` lines first:
 
@@ -28,7 +28,7 @@ When no template is close, copy the closest example spec.
 `docs/examples/` holds finished, checked document-size layouts (`*.svg`, each with its
 `*.png`), and `docs/examples/specs/` the spec that regenerates each one; for a slide,
 `docs/examples/specs/slides/` holds the `mode: slide` specs of `docs/examples/slides/`
-(each fits 1108 × 540 at 10pt). Pick the one whose topology is closest to the request
+(the slide examples fit the slide at ≥ 10pt). Pick the one whose topology is closest to the request
 and **copy its spec into the scratchpad now**:
 
 ```bash

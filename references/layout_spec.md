@@ -43,7 +43,7 @@ edges:
 |---|---|
 | `name` | output stem (`<name>.draft.svg`); defaults to the file stem |
 | `mode` | `document` (default) or `slide` (slide spacing; reports the slide pt size) |
-| `title` | slide only: `true` (default) = a title band, canvas limit 923 × 450 for 10px text; `false` = 923 × 500 |
+| `title` | slide only: `true` (default) = a title band, canvas limit 924 × 450 for 10px text; `false` = 924 × 504 |
 | `S` | node icon size, default 48 — leave it |
 | `font` | root font-family; leave it out when `fc-list` shows Noto Sans CJK KR or Pretendard (the default puts the installed one first). With neither installed the default still names them and the PNG drops Hangul: set `font` to a Korean family that is installed, or keep the labels in English and tell the user (guide, "Font") |
 | `text_scale` | `auto` (default), `off`, or a positive numeric font multiplier (e.g. `1.4`); see below |
@@ -80,7 +80,7 @@ gap row: the AZs' lines end at it), and two diagonal nodes, separate on the axis
 tracks are farther apart (equal: on y). The weighing counts a px of width and a px of
 height alike; when that leaves a slide under 10pt with a pair below each other, the
 engine lays it out again with every such pair beside each other and keeps whichever gives
-the larger text (a 923 × 450 slide has half as much room down as across). No empty
+the larger text (a 924 × 450 slide has half as much room down as across). No empty
 column is needed to keep a route table beside the spoke VPCs or a VPC beside the TGW, on
 a document or a slide, titled or not (slides/nfw, centralized-egress). An item is a name
 or `{id, min_gap_before: px, min_w: px, flow: px, align: top|center|bottom}`.
@@ -607,7 +607,7 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
 - Text is measured at the reader's size: the smallest drawn font on a fitted 16:9 slide
   (target 10pt, floor 8pt), or in a 1200px document/web column without enlargement
   (target 10px, floor 8px). `text_scale: auto` enlarges all fonts together and lays out
-  again, at most twice, by `min(1.8, target / actual)` each time, rounded to integer px.
+  again, at most twice, by `min(1.8, target / actual)` each time, rounded to integer px (each step grows the smallest text by at least 1px).
   It keeps the previous result if text becomes smaller or check/other rule counts increase.
   `text_scale: off` preserves the original layout; a number fixes the multiplier and
   disables retries. Text still below the floor needs a split diagram, in the medium the

@@ -46,12 +46,12 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 
 | What | Value |
 |---|---|
-| Title baseline | `box.y + 18`; `x = box.x + 32` with a badge, `box.x + 12` without |
-| AWS Cloud title | 13px bold, baseline `Cloud.y + 22`, `x = Cloud.x + 42` |
-| CIDR line | same x as the title, baseline `box.y + 34`, 10px regular `#232F3E` (never the group color, never on the title line) |
-| Nested box top | `≥ box.y + 30`; `≥ box.y + 46` when the box shows a CIDR |
-| Region inside the Cloud | `≥ Cloud.y + 34` (document examples 40, slides 34) |
-| First node icon in a subnet | `≥ subnet.y + 28`; `≥ subnet.y + 46` with a CIDR (slides 28; documents 26–56, icon centered in a taller row) |
+| Title baseline | `box.y + 17`; `x = box.x + 32` with a badge, `box.x + 12` without |
+| AWS Cloud title | 13px bold, baseline `Cloud.y + 21`, `x = Cloud.x + 42` |
+| CIDR line | same x as the title, baseline `box.y + 31`, 10px regular `#232F3E` (never the group color, never on the title line) |
+| Nested box top | `≥ box.y + 29`; `≥ box.y + 43` when the box shows a CIDR |
+| Region inside the Cloud | `≥ Cloud.y + 33` (document examples 39, slides 33) |
+| First node icon in a subnet | `≥ subnet.y + 27`; `≥ subnet.y + 47` with a CIDR (slides 27; documents 26–56, icon centered in a taller row) |
 | ASG / target group box | 8px inside its subnet, and either 8px right of each header label it crosses or 8px below it; its badge and title inside the first subnet it covers |
 
 ## Spacing ("Compact, not empty", "Padding between nested containers")
@@ -69,8 +69,8 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 | On-premises ↔ Cloud border, Direct Connect alone | 140–180; with a VPN path too, the one gap takes the VPN row's 220–280 | same |
 | Regional services row above the VPC | ~160 between centers | column beside the VPC, one per AZ row or gap |
 
-Slide vertical budget (titled, 540px at 12px text, after `auto`'s 1.2× on a slide): Cloud header 34, Region and VPC headers 30 each
-(VPC 46 with a CIDR), AZ rows 144, AZ gap 86, 8px paddings, the note (one legend row
+Slide vertical budget (titled, 540px at 12px text, after `auto`'s 1.2× on a slide): Cloud header 33, Region and VPC headers 29 each
+(VPC 43 with a CIDR), AZ rows 144, AZ gap 86, 8px paddings, the note (one legend row
 ≈ 30, three lines ≈ 60).
 
 Clearances (all enforced by `check_layout.py`; "Clearances at a glance"):
@@ -92,11 +92,11 @@ font size.
   resources, users, servers. Change S only for the whole diagram (e.g. 40), and keep it
   the same on every slide of a deck.
 - Emphasis, only when asked: `E = 64` (≈ 1.33 × S) for those few icons, `x = cx − E/2`
-  on the same grid center, label baseline `cy + E/2 + 18`, connectors end `E/2 + 4` from
+  on the same grid center, label baseline `cy + E/2 + 17`, connectors end `E/2 + 4` from
   the center.
 - Node label: 12px `#232F3E`, `text-anchor="middle"` at the icon's center x, baseline
-  `icon.y + S + 18` (= `icon.y + 66`; every example).
-- Sub-caption: 10px, 16px below the label line (every example), `#545B64` in the
+  `icon.y + S + 17` (= `icon.y + 65`).
+- Sub-caption: 10px, 14px below the label line (every example), `#545B64` in the
   examples; route captions ("0.0.0.0/0 → TGW") are sub-captions.
 - One load balancer (ALB, NLB, GWLB) is one node in the AZ gap, in its tier's column, on
   the main line with Users and an IGW on the inbound path; zonal resources (NAT gateway,
@@ -114,8 +114,8 @@ For a VPC `<rect x=X y=Y width=W height=H>`:
 | Icon x on the left / right edge | `X − S/2` / `X + W − S/2` (= `X − 24` / `X + W − 24`) |
 | Icon y on the top / bottom edge | `Y − S/2` / `Y + H − S/2` |
 | Edge | the one facing what it connects to (IGW → Internet/Users, VGW → on-premises); IGW and VGW on different edges, or well apart on one edge so their lines don't cross |
-| Label | "IGW" / "VGW", 12px, at the border x (icon center), baseline `icon.y + S + 18` |
-| Mask | one `fill="#FFFFFF"` rect drawn before the icon and label: `mask_w = max(S, tw + 8)`, `mask_x = cx − mask_w/2`, `mask_y = icon.y`, `mask_h = S + 24 = 72` (document) or `S + 22 = 70` (slide), +16 per extra label line. Examples: 48 × 72 in documents, 48 × 70 on slides |
+| Label | "IGW" / "VGW", 12px, at the border x (icon center), baseline `icon.y + S + 17` |
+| Mask | one `fill="#FFFFFF"` rect drawn before the icon and label: `mask_w = max(S, tw + 8)`, `mask_x = cx − mask_w/2`, `mask_y = icon.y`, `mask_h = S + 23 = 71` (document) or `S + 21 = 69` (slide), +14 per extra label line. Examples: 48 × 71 in documents, 48 × 69 on slides |
 | Text width `tw` | ≈ 0.6 × font size per Latin character, 1.0 × per Hangul ("IGW" at 12px ≈ 22 → mask = icon width). `check_layout.py` estimates 0.55 × per Latin character |
 | Connectors | outside flow ends at the outer half, inside flow starts at the inner half, both on the icon's center line |
 
@@ -149,7 +149,7 @@ for no hub; see layout_spec.md → nodes):
 | Legend hop, note row label | 10 | 600 | `#232F3E` |
 | Step badge digit | 10 | 700 | `#FFFFFF` |
 
-Never below 10px. Scale with S (≈ 0.25 × S for node labels) if S changes. Allow 16–18px
+Never below 10px. Scale with S (≈ 0.25 × S for node labels) if S changes. Allow 14–16px
 per label line. First root `font-family` is a Korean font installed on this machine
 (`fc-list | grep -iE 'CJK KR|Pretendard'`).
 
@@ -181,13 +181,13 @@ per label line. First root `font-family` is a Korean font installed on this mach
 
 ## Step badges and legend ("Step legend")
 
-- Badge: `<circle r="10" fill="#232F3E"/>` plus the digit, 10px 700 `#FFFFFF`,
+- Badge: `<circle r="9" fill="#232F3E"/>` plus the digit, 10px 700 `#FFFFFF`,
   `text-anchor="middle"`, baseline `cy + 4`. Never ① glyphs.
 - On the diagram: on every hop from where the path leaves the main line until it
-  rejoins it, badge bottom 4px above the hop's line (`cy = line.y − 14`), at the middle
+  rejoins it, badge bottom 4px above the hop's line (`cy = line.y − 13`), at the middle
   of the longest horizontal part; a hop crossing between two containers gets its badge
   in the gap between them.
-- Legend item: badge, then the hop 10px 600 `#232F3E` at `x = cx + 18`, baseline
+- Legend item: badge, then the hop 10px 600 `#232F3E` at `x = cx + 17`, baseline
   `cy + 4`, then the description 10px `#545B64`. Left-aligned, steps only. The slide
   examples write each item as one plain 10px `#545B64` text after the badge (no bold
   hop).
@@ -207,9 +207,9 @@ Decide in this order; exactly one place, always outside the AWS Cloud box:
 | Layout | Values |
 |---|---|
 | Panel and pane style | square rect, `fill="#F8F9F9"`, `stroke="#D5DBDB"` 1px, no badge, no title |
-| Bottom panel | `x = 16`, `width = canvas − 32`, `y = Cloud bottom + 16`, canvas ends 16 below; rows at x 28, badge `cx = 38`, hop x 56; first baseline `panel.y + 26`, rows 24 apart; `height = 26 + 24 × (rows − 1) + 18` (one row 44); description column 16px right of the widest hop (examples 165, 172, 223) |
-| Left pane | `x = 16`, `y = Cloud.y`, width 300 (320 if a description would run past four lines; or the width of the left column below it — bedrock-dx 456); Cloud starts at pane right + 24; badge `cx = 38`, first `cy = pane.y + 22`; hop at x 56, baseline `cy + 4`; description from 20 below the hop, 16 pitch, wrapped to width − 52; next hop at last baseline + 28; pane ends 14 below the last baseline; the client node centered on the pane's center x, pane bottom ≥ 16 above its icon |
-| Slide plain lines | badge `cx = Cloud.x + 10`, its text at `Cloud.x + 28`, text-only lines at `Cloud.x`; first badge prefers `cy = drawing bottom + 18` (text-only baseline ≥ bottom + 17); ≤ 3 lines, 16 apart; items flowed in a row, 20px from an item's text end to the next badge, a second row 24 below; reserve 4px below the last baseline and include the entire badge radius plus half its stroke; reuse empty space above the legend (keep ≥ 4px clear of the drawing) before growing the canvas |
+| Bottom panel | `x = 16`, `width = canvas − 32`, `y = Cloud bottom + 16`, canvas ends 16 below; rows at x 28, badge `cx = 37`, hop x 54; first baseline `panel.y + 25`, rows 22 apart; `height = 25 + 22 × (rows − 1) + 17` (one row 42); description column 16px right of the widest hop (examples 165, 172, 223) |
+| Left pane | `x = 16`, `y = Cloud.y`, width 300 (320 if a description would run past four lines; or the width of the left column below it — bedrock-dx 456); Cloud starts at pane right + 24; badge `cx = 37`, first `cy = pane.y + 21`; hop at x 54, baseline `cy + 4`; description from 18 below the hop, 14 pitch, wrapped to width − 50; next hop at last baseline + 27; pane ends 13 below the last baseline; the client node centered on the pane's center x, pane bottom ≥ 16 above its icon |
+| Slide plain lines | badge `cx = Cloud.x + 9`, its text at `Cloud.x + 26`, text-only lines at `Cloud.x`; first badge prefers `cy = drawing bottom + 17` (text-only baseline ≥ bottom + 16); ≤ 3 lines, 14 apart (badge rows 22); items flowed in a row, 20px from an item's text end to the next badge, a second row 24 below; reserve 4px below the last baseline and include the entire badge radius plus half its stroke; reuse empty space above the legend (keep ≥ 4px clear of the drawing) before growing the canvas |
 
 On plain lines a step's hop and description are joined by one space; end each hop with a
 colon (`"NAT → IGW:"`) or put the description in parentheses so the two read apart. Every
@@ -222,8 +222,8 @@ a step must say comes first (layout_spec.md → note).
 | Format | Limit |
 |---|---|
 | Document SVG/PNG | as large as the content needs (examples 1020 × 850 to 1514 × 1072; the lane-folded pipeline 1328 × 1501), but under ~1800px wide: a pipeline of more than ~8 nodes in one row folds into lanes (layout_spec.md, "Long pipeline") |
-| Slide with a title | ≤ 923 × 450 for 10px text ≥ 10pt (every limit here is for 10px, the smallest size; a draft whose smallest text is F px fits F/10 times as much; examples 920–1107 × 470–540) |
-| Slide without a title | ≤ 923 × 500 |
+| Slide with a title | ≤ 924 × 450 for 10px text ≥ 10pt (every limit here is for 10px, the smallest size; a draft whose smallest text is F px fits F/10 times as much, e.g. 1108 × 540 at 12px; examples 920–1107 × 470–540) |
+| Slide without a title | ≤ 924 × 504 (1108 × 600 at 12px text) |
 | Slide under `text_fit.md`'s "The 8pt exception" (a slide the user asked for) | down to 8pt: ≈ 1150 × 562 titled, 1150 × 629 untitled; tell the user |
 
 ## Draft subset ("Composing the layout SVG")

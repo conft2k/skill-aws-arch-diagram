@@ -4,7 +4,7 @@ Font sizes in the draft say little about readability: a 1780px document diagram 
 
 **Amended 2026-12-16:** the document column is 1200px (a wiki or doc page at full width), target and floor unchanged. In a 760px column three accounts with their Regions, VPCs and subnets could not reach the floor at any scale, so every such request ended in a question instead of a diagram (`docs/dev/perf-iterations/tickets/09-v1.2.0-validation.md`).
 
-**Amended 2026-12-17:** the base text is 0.86× smaller (node labels 12px, secondary text 10px, MIN_FONT 10) so labels sit smaller next to the 48px icons; the document target and floor move with it to 10px and 8px in the 1200px column, so the same canvases pass as before; slide targets stay 10pt / 8pt for projection, where `auto` enlarges the text back.
+**Amended 2026-12-17:** the base text is 0.86× smaller (node labels and container titles 12px, the AWS Cloud title 13px, every other text 10px, MIN_FONT 10; was 14 / 15 / 12 / 12) so labels sit smaller next to the 48px icons; the document target and floor move with it to 10px and 8px in the 1200px column, so the same canvases pass as before; slide targets stay 10pt / 8pt for projection, where `auto` enlarges the text back.
 
 ## Considered Options
 

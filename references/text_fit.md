@@ -16,15 +16,15 @@ In a document the drawing is shrunk to a 1200px column (a wiki or doc page at fu
 width), so unscaled 10px text stays ≥ 10px on a canvas ≤ 1200px wide (it passes at native size) and ≥ 8px (the floor) up to ~1500px; a typical slide-size draft (1000–1100px) passes as it is. A slide is judged by its fit to the 16:9 slide, so the same draft can
 pass as a slide and fail as a document. Fix a document in this order: drop a column (a layout track, never an item of the
 request list) or shorten the labels and note rows that set the widest columns (`--explain` names them);
-then set a fixed `text_scale` (about 1.1–1.3; the value `auto` reports): text grows faster than the canvas, since icons
+then set a fixed `text_scale` (about 1.2–1.5; the value `auto` reports): text grows faster than the canvas, since icons
 keep their size. `text_scale` is one key for both modes, so when a slide is wanted too, check it again with
-`--mode slide` (and `--no-title`); the `multi-account-egress` template (1.8) passes both
+`--mode slide` (and `--no-title`); the `multi-account-egress` template (`text_scale: auto`) passes both
 this way. When no scale passes both, keep two specs — the document one with `text_scale`
 and a slide one (`docs/examples/specs/slides/` style) — and tell the user; `dx-vpn-tgw`
 ships that way. Never drop a subnet box (or any container the request names) to win
 R-fit: it reads as a VPC without subnets — one case of SKILL.md's stop condition that no
 item of the request list is dropped for a level-3 problem. Keep the boxes and narrow the document layout
-(a route table between the two VPCs it serves instead of in its own column), or split it. `auto` stops after two enlargements, which is not enough on a canvas
+(a route table between the two VPCs it serves instead of in its own column), or split it. `auto` stops after two enlargements (each grows the smallest text by at least 1px), which is not enough on a canvas
 over ~1000px wide.
 
 A copied spec does not guarantee the text size either: only a starter template passes
@@ -74,7 +74,7 @@ the engine's; this table says what each one asks for.
 Every label on the slide — the 10px connector and
 secondary labels included — must land at **≥ 10pt**. The pt size `layout.py` and
 the export report is what decides; as a planning figure, 10px text reaches 10pt on a
-titled canvas of at most **923 × 450** (923 × 500 without a title), and a draft
+titled canvas of at most **924 × 450** (924 × 504 without a title), and a draft
 whose smallest text is F px fits F/10 times that. On a slide `text_scale: auto`
 usually enlarges the text about 1.2× to reach 10pt, so slide text ends near the old
 size. Aim close to 16:8 (16:9 without a

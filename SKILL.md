@@ -109,12 +109,12 @@ the assumption.
 ### 2. Start from the closest spec
 
 Starter templates first: each spec in `templates/` passes every rule as a document and
-as a slide, and marks the lines you are meant to change with `# EDIT`. Copy the close
+as a slide (except `dx-vpn-tgw`, document only), and marks the lines you are meant to change with `# EDIT`. Copy the close
 one into the scratchpad and change only the `# EDIT` lines first.
 
 - `multi-account-egress`: multi-account, a TGW shared through AWS RAM, centralized egress
-- `dx-vpn-tgw` (and its slide-only `-slide` twin): hybrid Direct Connect + VPN, a TGW
-  with several route tables
+- `dx-vpn-tgw` (document only; for a slide use `dx-vpn-tgw-slide`): hybrid Direct Connect
+  + VPN, a TGW with several route tables
 - `cloudfront-vpc-origin`: CloudFront in front of a private origin, ALB + ECS/Fargate
 
 ```bash
