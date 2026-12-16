@@ -548,10 +548,13 @@ request:
   `what` in step 1 and add `has` as you give the nodes and edges their ids.
 - `flows[].path`: the node and group ids the flow passes, in order, from the request's
   first node to its last (no `*` patterns); `steps: [first, last]` is the range of its
-  badge numbers. Every neighboring pair of the path needs a line, except a node followed
-  by a group that holds it, or the reverse (EC2 → its VPC), which counts as joined.
+  badge numbers. Every neighboring pair of the path needs a line, except at the two
+  ends: a first node followed by a group that holds it, and a group followed by the last
+  node it holds (EC2 → its VPC, VPC → its EC2), count as joined. A middle pair needs its
+  line even inside one group.
   Every badge of the range, each line of a `step_each` number included, must sit on a
-  line of the path, rising along it. Going straight back over a line (A → B → A) is one
+  line of the path, rising along it; a number on several lines ends at the last of them
+  before the next number starts. Going straight back over a line (A → B → A) is one
   hop. When two flows' paths hold the same pair, they share a line: split the diagram by
   flow (SKILL.md step 1).
 - The `request:` line echoes each flow as its first and last id and its step range;
