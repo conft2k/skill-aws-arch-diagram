@@ -152,7 +152,14 @@ separate load balancers.
   document) into each AZ's target, and name the target group in the step description
   or in a 10px sub-caption under the first target (the nlb-mtls example).
 - **Zonal resources stay per AZ**: NAT gateways, subnets, EC2 instances, interface
-  endpoint ENIs and RDS primary/standby are drawn in each AZ they live in. Never put a
+  endpoint ENIs and RDS primary/standby are drawn in each AZ they live in.
+  **One endpoint, an ENI per AZ:** an interface endpoint or a Route 53 Resolver
+  inbound / outbound endpoint is one resource with an ENI in each AZ. Label each AZ's
+  icon as that endpoint's ENI ("Inbound endpoint ENI"), and say it once in the
+  sub-caption or the step row ("one inbound endpoint, an ENI in each AZ"); or draw one
+  `generic` overlay box across the AZs named for the endpoint (like the ASG in the ALB
+  example). Four icons all named "Inbound endpoint" / "Outbound endpoint" read as four
+  endpoints. Never put a
   zonal private resource (RDS, an instance, an interface endpoint) outside its subnet
   container; a load balancer, internal ones included, is one node in the AZ gap instead.
   **Folding AZs on a slide:** when every AZ's path is identical, a slide may draw one
@@ -1007,6 +1014,10 @@ check every hop and caption against how the services actually behave:
 - **Use AWS terms only in their AWS meaning.** "Shared VPC" is a VPC shared through
   AWS RAM; a VPC that hosts common services is a "Shared services VPC" (or "Services
   VPC"). Likewise "Transit VPC" is the legacy appliance-based hub, not a TGW.
+- **A RAM share is a relation, not a hop.** Say it on the shared resource, in its
+  sub-caption ("shared through RAM to Workload"), as `templates/multi-account-egress`
+  does for the TGW. Don't add an AWS RAM node: no packet passes it, so it has no line,
+  and the engine reports it under `no line:`.
 - **Identical hops look identical.** The same hop repeated per AZ (IGW → GWLBe,
   GWLB ⇄ GWLBe) gets the same arrow ends, label and dash style in every AZ; when the
   per-AZ lines join into one trunk (NAT → IGW), they share its single arrowhead.

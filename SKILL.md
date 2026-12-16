@@ -95,7 +95,8 @@ two drawings side by side. Write each flow as the node ids it passes, from the
 request's first node to its last. A line two flows cross the same way, and end the
 same way, carries one badge for each (`step: [3, 8]`). When they cross it in opposite
 directions, or one returns where the other goes on, give each flow its own line between
-the two nodes (an arrow each way, side by side), so the arrow a badge sits on says where
+the two nodes (an arrow each way, side by side, 40px apart with `from_offset` /
+`to_offset` ∓20), so the arrow a badge sits on says where
 that flow goes next. The legend heads each flow's rows with its name. Split into more
 drawings only when one page cannot hold the request at a readable size within step 5's
 tuning budget. Note in the list whether the request asks for one page, or for the flows
@@ -201,7 +202,9 @@ Look at every PNG and slide render before delivering. First read it cold, from t
 picture alone, as someone who has not seen the spec or the request. Write down what
 that reader takes away, in four short lines:
 
-- what is there and where it sits (account, Region, VPC, subnet);
+- what is there and where it sits (account, Region, VPC, subnet): for each element,
+  name the account and Region the picture puts it in. An element whose Region or
+  account the picture leaves open is a defect when the request names one;
 - each flow, by its numbers, with its direction;
 - why the design is built this way;
 - what the reader cannot tell from the picture.
@@ -215,7 +218,9 @@ state them. Some defects:
 - a flow whose direction no arrow shows;
 - an intent stated nowhere, neither in the picture nor in the legend;
 - a symbol that means one thing in one row and another elsewhere;
-- a flow that needs a second picture to follow.
+- a flow that needs a second picture to follow;
+- one resource drawn as several look-alike icons (an endpoint with an ENI in each AZ)
+  with nothing that says they are one.
 
 Fix those in the spec before anything below. Passing the engine's checks does not
 excuse them.
