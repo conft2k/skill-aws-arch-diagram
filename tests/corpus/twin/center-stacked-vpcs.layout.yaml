@@ -1,0 +1,34 @@
+# Repro (user report 2026-12-16): a VPC widened by its title / CIDR line held its one EC2
+# against the left border, all the spare width on the right; PROD and DEV VPC share the wl
+# column, so center-in-box moves that track once for both (the smaller of their two moves).
+name: center-stacked-vpcs
+mode: document
+text_scale: 1.1
+cols: [wl, cwan, fw, nat, igw, inet]
+rows: [top, {id: main, min_gap_before: 160}, {id: bot, min_gap_before: 160}]
+groups:
+  - {id: cloud,  type: cloud}
+  - {id: region, type: region, label: Region ap-northeast-2, in: cloud}
+  - {id: vpcp,   type: vpc, label: PROD VPC, cidr: 10.11.0.0/16, in: region}
+  - {id: vpcd,   type: vpc, label: DEV VPC, cidr: 10.13.0.0/16, in: region}
+  - {id: insp,   type: vpc, label: Inspection VPC, cidr: 10.18.0.0/16, in: region}
+  - {id: egr,    type: vpc, label: Egress VPC, cidr: 10.19.0.0/16, in: region}
+nodes:
+  - {id: ec2p, icon: service/Amazon-EC2, label: EC2, in: vpcp, at: [wl, top]}
+  - {id: ec2d, icon: service/Amazon-EC2, label: EC2, in: vpcd, at: [wl, bot]}
+  - {id: edge, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Core network edge, sub: ["서울 거점", "prod · dev"], in: region, at: [cwan, main]}
+  - {id: fwi,  icon: resource/AWS-Network-Firewall_Endpoints, label: Firewall endpoint, sub: ["NFG inspection", "appliance mode"], in: insp, at: [fw, top]}
+  - {id: fwe,  icon: resource/AWS-Network-Firewall_Endpoints, label: Firewall endpoint, sub: "NFG egress", in: egr, at: [fw, bot]}
+  - {id: nat,  icon: resource/Amazon-VPC_NAT-Gateway, label: Regional NAT, in: egr, at: [nat, bot]}
+  - {id: igw,  icon: resource/Amazon-VPC_Internet-Gateway, label: IGW, on: egr, at: [igw, bot]}
+  - {id: inet, icon: resource/Internet, label: 인터넷, at: [inet, bot]}
+edges:
+  - {e: "vpcd -> edge", step: 1}
+  - {e: "edge <-> fwi", step: 2}
+  - {e: "edge -> vpcp", step: 3}
+  - {e: "edge -> fwe", step: 4}
+  - {e: "fwe -> nat", step: 5}
+  - {e: "nat -> igw"}
+  - {e: "igw -> inet"}
+note:
+  steps: [[a, a], [b, b], [c, c], [d, d], [e, e]]

@@ -43,6 +43,11 @@ constants come from layout_const. Outline (DESIGN 4.2-4.3):
   hug          group left / top edges are pulled toward their content (inner groups
                first) as far as every constraint allows; right / bottom edges are already
                tight in the minimal solution.
+  center       with Decisions.center (layout.center_in_box asks it of the chosen
+               drawing): a box wider / taller than its content needs (title, CIDR line,
+               min_w / min_h, a twin's size) moves its content by half the difference of
+               its two slacks, inner boxes first; content on a shared track moves once for
+               every box on it, by the smallest move they ask (_center_content).
   explain      for every track, the chain of constraints that set its position.
 
 x is solved (and hugged) before y, because two y rules depend on x: which overlay members
@@ -95,6 +100,10 @@ class Decisions:
     # edges that also try the step-around shapes VHVH / HVHV (line-cross ticket 03:
     # selection's shape move for a line over a node on its own row or column)
     steps: Tuple[int, ...] = ()
+    # center-in-box: split a box's spare width / height evenly around its content
+    # (_center_content). The search draws without it; layout.draw_final redraws the chosen
+    # drawing with it and keeps that unless it scores worse
+    center: bool = False
 
 
 @dataclass(frozen=True)
@@ -238,6 +247,9 @@ class _Model:
         self.diag_boxes: List[Tuple[_Item, _Item]] = []   # every diagonal node-box pair build("y") met
         self._past: Dict[Tuple[str, str, bool], bool] = {}   # lines_past() cache
         self._twins: Optional[List[list]] = None   # twin_sets() cache
+        # center-in-box moves: (axis, boxes, px, the variables moved), see _center_content
+        self.center_shift: List[Tuple[str, Tuple[str, ...], float, FrozenSet[str]]] = []
+        self.center_possible = False     # without Decisions.center: whether it would move anything
         # (axis, first key, second key, owner): a node whose xy the solve moved and a sibling
         # it landed on, kept apart like grid siblings (solve() finds them: _xy_clashes)
         self.avoid = list(avoid)
@@ -1859,6 +1871,176 @@ def _shift_slack(cons, val, members: set) -> float:
     return s
 
 
+def _back_slack(cons, val, members: set) -> float:
+    """How far members can move together toward smaller coordinates (_shift_slack's mirror)."""
+    s = float("inf")
+    for c in cons:
+        if c.b in members and c.a not in members:
+            s = min(s, val[c.b] - val[c.a] - c.d)
+    return s
+
+
+def _node_vars(m: _Model, nid: str, axis: str) -> set:
+    """The variables a node's place on this axis is read from: its center variable (an
+    `xy`, flow or relaxed node) and its grid tracks (col / col2, or row)."""
+    n = m.spec.nodes[nid]
+    out = {m.nref(nid, axis, "lo")[0], m.nref(nid, axis, "hi")[0]}
+    if n.xy is None:
+        if axis == "x" and nid not in m.flow:
+            out.update(f"col:{t}" for t in (n.col, n.col2) if t)
+        elif axis == "y" and nid not in m.flowc and n.row:
+            out.add(f"row:{n.row}")
+    return out
+
+
+def _center_unit(m: _Model, axis: str, gid: str, eq: Dict[str, set], sub: Dict[str, set],
+                 val: Dict[str, float]):
+    """The boxes whose content moves with gid's on this axis (center-in-box), and the
+    variables that move: (boxes, variables), or None when gid's content cannot move alone.
+
+    gid's content is everything inside it: its subtree's boxes (their edges, never gid's
+    own), the tracks and center variables of the nodes inside it or on a border inside
+    it, and the tracks its subtree spans. A track is one coordinate for every node on it,
+    so a node outside the boxes on a moved track brings its own box's content along (two
+    VPCs stacked in one column move together); a node on it directly in an ancestor of
+    one of the boxes, or at the top level, would move without its box: None. Twins and
+    template instances move together, so their inner offsets stay alike; one that lies
+    inside or around another box of the unit: None. Carried along as well: a variable
+    held equal to a moved one (an `xy` center on a moved track), an overlay whose members
+    all move, and a track no node sits on that a moved track holds at its own place."""
+    spec = m.spec
+    e0, e1 = ("L", "R") if axis == "x" else ("T", "B")
+    tracks, pre = (spec.cols, "col") if axis == "x" else (spec.rows, "row")
+    owner = {nid: (n.on or n.parent) for nid, n in spec.nodes.items()}
+    alike = [[mem[0] for mem in cls] for cls in m.twin_sets()] + m.template_sets()
+    boxes = {gid}
+    while True:
+        inside = set().union(*(sub[b] for b in boxes))
+        nodes = {nid for nid in spec.nodes if owner[nid] in inside}
+        mem = set()
+        for d in inside - boxes:
+            mem |= {f"group:{d}.{e0}", f"group:{d}.{e1}"}
+        for d in inside:
+            sp = spec.groups[d].span_cols if axis == "x" else spec.groups[d].span_rows
+            if sp:
+                mem |= {f"{'col' if axis == 'x' else 'row'}:{t}" for t in sp}
+        for nid in nodes:
+            mem |= _node_vars(m, nid, axis)
+        while True:                                 # carried along
+            add = {v for u in mem for v in eq[u] if v not in mem and v != "origin"
+                   and not (v.startswith("group:") and split_eid(v)[1] in spec.groups
+                            and not spec.groups[split_eid(v)[1]].overlay)}
+            for g in m.overlays:
+                vs = {f"group:{g.id}.{e0}", f"group:{g.id}.{e1}"}
+                if not vs <= mem and all(x in nodes for x in g.over):
+                    add |= vs
+            # a track no node sits on, folded onto a moved one before it (track order only)
+            for prev, t in zip(tracks, tracks[1:]):
+                v, u = f"{pre}:{t.id}", f"{pre}:{prev.id}"
+                if (t.id in m.bare[axis] and v not in mem and u in mem and v in val
+                        and abs(val[v] - val[u]) <= _EPS):
+                    add.add(v)
+            if not add:
+                break
+            mem |= add
+        more = set()
+        for nid in spec.nodes:
+            if nid in nodes or not (_node_vars(m, nid, axis) & mem):
+                continue
+            o = owner[nid]
+            if o is None or any(b in sub[o] for b in boxes):
+                return None
+            more.add(o)
+        for ids in alike:
+            if boxes & set(ids):
+                more |= set(ids)
+        more -= boxes
+        for o in more:
+            if o in inside or any(b in sub[o] for b in boxes):
+                return None
+        if not more:
+            return boxes, mem
+        boxes |= more
+
+
+def _center_dry(m: _Model, axis: str, cons: List[Requirement], val: Dict[str, float]):
+    """Whether _center_content would move anything on this axis, without moving it (sets
+    m.center_possible): layout.center_in_box redraws only a drawing that has something to
+    center."""
+    kept = list(m.center_shift)
+    _center_content(m, axis, cons, dict(val))
+    if len(m.center_shift) > len(kept):
+        m.center_possible = True
+    m.center_shift = kept
+
+
+def _center_content(m: _Model, axis: str, cons: List[Requirement], val: Dict[str, float]):
+    """Center-in-box: where a box is wider (taller) than its content needs — its title,
+    CIDR line, badge, min_w / min_h, a twin's or an aligned sibling's size — split that
+    slack evenly between the two sides instead of leaving it all on the right (bottom).
+    Innermost boxes first, after _hug; the content moves as one piece (_center_unit), by
+    half the difference of its two slacks (each side's room beyond its pad, top inset or
+    label bottom), rounded toward zero to a whole px. Every box of a unit wants a move
+    of its own: the unit takes the smallest when all point the same way, none otherwise,
+    so content on a shared track is never pushed past the box that wants the least. The
+    move stays within what every constraint allows (_shift_slack / _back_slack), so no
+    box grows and nothing outside the unit moves. Not centered on this axis: a box with
+    pad_left / pad_right (x) or pad_top / pad_bottom (y), whose padded side the author
+    set; a box holding a flow row (x) or a flow column (y) directly, or a box of stacks
+    (y), which have their own alignment. Records each move in m.center_shift."""
+    spec = m.spec
+    e0, e1 = ("L", "R") if axis == "x" else ("T", "B")
+    flow = m.flow if axis == "x" else m.flowc
+    sub = {g.id: set(m._subtree(g.id)) for g in m.tree}
+    most: Dict[Tuple[str, str], float] = {}
+    for c in cons:
+        most[(c.a, c.b)] = max(c.d, most.get((c.a, c.b), _NEG))
+    eq: Dict[str, set] = defaultdict(set)          # equality ties: a → b and b → a summing to 0
+    for (a, b), d in most.items():
+        if (b, a) in most and d + most[(b, a)] >= -_EPS:
+            eq[a].add(b)
+    done: set = set()
+    order = sorted(m.tree, key=lambda g: -g.depth)
+    for g in order:
+        if g.id in done:
+            continue
+        unit = _center_unit(m, axis, g.id, eq, sub, val)
+        if unit is None:
+            done.add(g.id)
+            continue
+        boxes, mem = unit
+        done |= boxes
+        wants = []
+        for b in sorted(boxes):
+            bg = spec.groups[b]
+            held = (bg.pad_left, bg.pad_right) if axis == "x" else (bg.pad_top, bg.pad_bottom)
+            if any(p is not None for p in held) or any(nid in flow for nid in m.child_nodes[b]) \
+                    or (axis == "y" and b in m.floats):
+                wants = None
+                break
+            lo, hi = f"group:{b}.{e0}", f"group:{b}.{e1}"
+            ls = min((val[c.b] - val[c.a] - c.d for c in cons if c.a == lo and c.b in mem), default=None)
+            rs = min((val[c.b] - val[c.a] - c.d for c in cons if c.b == hi and c.a in mem), default=None)
+            if ls is None or rs is None:
+                continue
+            wants.append((rs - ls) / 2)
+        if not wants:
+            continue
+        if all(w > 0 for w in wants):
+            want = min(wants, key=abs)
+        elif all(w < 0 for w in wants):
+            want = max(wants)
+        else:
+            continue
+        want = max(-_back_slack(cons, val, mem), min(want, _shift_slack(cons, val, mem)))
+        shift = math.floor(want + 1e-9) if want > 0 else -math.floor(-want + 1e-9)
+        if shift == 0:
+            continue
+        for v in mem:
+            val[v] += shift
+        m.center_shift.append((axis, tuple(sorted(boxes)), shift, frozenset(mem)))
+
+
 def _explain(m: _Model, axis: str, val, pred) -> List[str]:
     pre = "col" if axis == "x" else "row"
     tracks = m.spec.cols if axis == "x" else m.spec.rows
@@ -1877,7 +2059,9 @@ def _explain(m: _Model, axis: str, val, pred) -> List[str]:
             if u == "origin" or u.startswith(pre + ":"):
                 break
         parts = " + ".join(f"{fmt_num(c.d)} ({c.why}, {c.owner})" for c in reversed(chain)) or "0"
-        out.append(f"{axis} {pre} {t.id} = {fmt_num(val.get(v, 0))}: {u} {fmt_num(val.get(u, 0))} + {parts}")
+        tail = "".join(f"; then centered in {', '.join(bs)} {'+' if sh > 0 else '-'}{fmt_num(abs(sh))}"
+                       for ax, bs, sh, mem in m.center_shift if ax == axis and v in mem)
+        out.append(f"{axis} {pre} {t.id} = {fmt_num(val.get(v, 0))}: {u} {fmt_num(val.get(u, 0))} + {parts}{tail}")
     return out
 
 
@@ -2250,6 +2434,10 @@ def _solve_once(spec: Spec, reqs: Sequence[Requirement], note_block,
     _, ybf, ypred, ycons, yv, w = best
     m.warnings[w0:] = w
     m.align_stacks(ycons, yv)
+    if m.decisions.center:
+        _center_content(m, "y", ycons, yv)
+    else:
+        _center_dry(m, "y", ycons, yv)
     m.warnings += m.twins_unlike("x", xv) + m.twins_unlike("y", yv) + m.overlay_header_warnings()
     m.warnings += _pin_warnings(m, "x", xcons, xv) + _pin_warnings(m, "y", ycons, yv)
 
@@ -2393,7 +2581,15 @@ def _x_twins(m: _Model, extra: Sequence[Requirement]):
         # the model's x state (flow rows, ties, spans) is the last solve's: solve the best again
         del m.warnings[w0:]
         out = _x_stage(m, list(extra) + best[2])
-    return out
+    xbf, xpred, xcons, xv, nodes_x = out
+    m.center_shift = [s for s in m.center_shift if s[0] != "x"]
+    if m.decisions.center:
+        _center_content(m, "x", xcons, xv)
+    else:
+        _center_dry(m, "x", xcons, xv)
+    if any(s[0] == "x" for s in m.center_shift):
+        nodes_x = {nid: _node_center(m, nid, "x", xv) for nid in m.spec.nodes}
+    return xbf, xpred, xcons, xv, nodes_x
 
 
 def _x_stage(m: _Model, extra: Sequence[Requirement]):
@@ -2598,6 +2794,28 @@ def _geometry(m: _Model, xv, yv, note_block) -> Geometry:
                 h = max(h, geom.groups[cid].rect.y0 + note_block.h + margin)
     geom.canvas_w = _r(_up(w + margin))
     geom.canvas_h = _r(_up(h))
+    geom.center_moves = [(ax, bs, sh) for ax, bs, sh, _ in m.center_shift]
+    geom.center_possible = m.center_possible or bool(m.center_shift)
+    for axis in ("x", "y"):
+        sv: Dict[str, float] = defaultdict(float)
+        for ax, _, sh, mem in m.center_shift:
+            if ax == axis:
+                for v in mem:
+                    sv[v] += sh
+        if not sv:
+            continue
+        for nid, n in spec.nodes.items():
+            own = m.nref(nid, axis, "lo")[0]
+            if own.startswith("node:"):
+                sh = sv.get(own, 0.0)
+            elif axis == "x":
+                ends = [sv.get(f"col:{t}", 0.0) for t in (n.col, n.col2 or n.col)]
+                sh = sum(ends) / 2
+            else:
+                sh = sv.get(f"row:{n.row}", 0.0)
+            if sh:
+                sv[f"node:{nid}"] = sh
+        geom.centered[axis] = {v: sh for v, sh in sv.items() if sh}
     return geom
 
 

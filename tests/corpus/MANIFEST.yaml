@@ -788,6 +788,12 @@ cases:
     what: "3 AZ columns with app + DB subnets, ALB forking to 3 EC2s and EC2 -> RDS per AZ; ASG over all three EC2s"
     from: "rr-asgcols/three.layout.yaml"
     good: [R-twin]   # twins drawn alike (no solver twin warning)
+  - path: twin/center-stacked-vpcs.layout.yaml
+    modes: [document]
+    rules: [R-twin, R-flow, R-label, R-border, R-fit]
+    good: [R-twin, R-flow, R-label, R-border, R-fit]
+    what: "PROD / DEV VPCs stacked on one column, each one EC2 under a title and CIDR line wider than it: center-in-box moves the shared column once for both, each EC2 in the middle of its VPC (docs/dev/center-in-box)"
+    from: "user report 2026-12-16 (option-separated)"
   - path: twin/tw-long.layout.yaml
     rules: [R-twin]
     what: "two VPCs stacked in shared columns, each 2 AZs with an ASG over both EC2s; VPC 2 AZ b subnet has a long label"

@@ -376,6 +376,12 @@ def value(var: str, geom: Geometry, axis: str) -> float:
     return geom.groups[gid].rect.get({"L": "x0", "R": "x1", "T": "y0", "B": "y1"}[side])
 
 
+def solved(var: str, geom: Geometry, axis: str) -> float:
+    """value() before center-in-box moved it (Geometry.centered): the solve's own value, for
+    a distance a new Requirement is built from."""
+    return value(var, geom, axis) - geom.centered.get(axis, {}).get(var, 0.0)
+
+
 def build(spec: Spec, extra: Sequence[Requirement], skip: Dict[int, int], place: Optional[str],
           source: str, avoid_headers=None, decisions=None, collect_alternatives=False) -> Build:
     with layout_text.font_context(spec.font_factor, spec.font_steps):
@@ -853,9 +859,11 @@ def bracket(geom: Geometry, axis: str, v: float) -> Optional[Tuple[str, str, flo
     tr = geom.cols if axis == "x" else geom.rows
     pre = "col" if axis == "x" else "row"
     pos = sorted(((p, t) for t, p in tr.items()), key=lambda it: it[0])
+    moved = geom.centered.get(axis, {})
     for (pa, ta), (pb, tb) in zip(pos, pos[1:]):
         if pa <= v < pb and pb - pa > 0.5:
-            return f"{pre}:{ta}", f"{pre}:{tb}", pb - pa
+            a, b = f"{pre}:{ta}", f"{pre}:{tb}"
+            return a, b, pb - pa - moved.get(b, 0.0) + moved.get(a, 0.0)
     return None
 
 
@@ -869,7 +877,9 @@ def stack_bracket(spec: Spec, geom: Geometry, owners: Sequence[str], v: float) -
         for a, c in zip(ids, ids[1:]):
             pa, pc = geom.nodes[a].cy, geom.nodes[c].cy
             if pa <= v < pc:
-                return f"node:{a}", f"node:{c}", pc - pa, col
+                moved = geom.centered.get("y", {})
+                return (f"node:{a}", f"node:{c}", pc - pa - moved.get(f"node:{c}", 0.0)
+                        + moved.get(f"node:{a}", 0.0), col)
     return None
 
 
@@ -1045,7 +1055,7 @@ def room(b: Build, p: Problem, n: int) -> Optional[Requirement]:
     if need <= 0:
         return None
     a, c = (end, wall) if far else (wall, end)
-    cur = value(c, geom, axis) - value(a, geom, axis)
+    cur = solved(c, geom, axis) - solved(a, geom, axis)
     where = f"{gid} {side}" if gid else f"canvas {side}"
     return Requirement(axis, a, c, cur + need, f"feedback: {p.iss.kind.lower()} ({where})", M.edge_eid(n))
 
@@ -1073,7 +1083,7 @@ def header_room(b: Build, p: Problem, n: int) -> Optional[Requirement]:
     nid = min(ends, key=lambda v: abs(value(f"node:{v}", geom, axis) - _centre(s)[i]))
     wall, end = f"group:{gid}.{'L' if axis == 'x' else 'T'}", f"node:{nid}"
     need = band[i + 2] + CL.LINE_CLEAR - min(s["p"][i], s["q"][i])
-    cur = value(end, geom, axis) - value(wall, geom, axis)
+    cur = solved(end, geom, axis) - solved(wall, geom, axis)
     return Requirement(axis, wall, end, cur + need, f"feedback: line in header ({gid})", M.edge_eid(n))
 
 
@@ -1371,7 +1381,11 @@ def _lot_moves(spec: Spec, geom: Geometry, w) -> Tuple[List[_LotMove], str]:
         c = pos[tr.id]
         if not span[0] < c <= span[1]:
             continue
-        gap = c - pos[tracks[i - 1].id]
+        # the solved gap: a center-in-box move is not a gap the author's value holds
+        moved = geom.centered.get("x" if k == 0 else "y", {})
+        pre = "col" if k == 0 else "row"
+        gap = (c - pos[tracks[i - 1].id] - moved.get(f"{pre}:{tr.id}", 0.0)
+               + moved.get(f"{pre}:{tracks[i - 1].id}", 0.0))
         val = float(math.ceil(gap + need))
 
         def put(trial, tid=tr.id, val=val):
@@ -2818,7 +2832,56 @@ def draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
     else:
         rule_guard.selection = True
         result, selection = select_drawing(result, source, scratch, rule_guard, spec)
+    result, line = center_in_box(result, source, scratch, rule_guard, no_check)
+    if line:
+        selection.append(line)
     return result, selection, rule_guard
+
+
+def center_in_box(result, source: str, scratch: Path, rule_guard: RuleGuard, no_check: bool = False):
+    """The chosen drawing again with its boxes' spare width / height split evenly around
+    their content (Decisions.center, layout_solve._center_content), from the same
+    requirements, skips, note place and decisions. Kept unless its complete verdict (every
+    rule, the checks, text size, shape misses, area) is worse, it adds a tier-0 violation
+    identity, its text is smaller or its canvas larger: then the drawing stays as chosen
+    and the returned line says why. With --no-check it is kept unjudged. Returns (result,
+    a line for the selection report or None)."""
+    b, data, fixed, probs, rnd, used, skipped = result
+    if b.decisions.center or not b.geom.center_possible:
+        return result, None
+    decisions = dataclasses.replace(b.decisions, center=True)
+    place = b.nb.place if b.nb.place != "none" else None
+    try:
+        with layout_text.font_context(b.spec.font_factor, b.spec.font_steps):
+            cb = build(b.spec, used, dict(skipped), place, source, avoid_headers=b.avoid_headers,
+                       decisions=decisions)
+    except M.LayoutError:
+        return result, None
+    if not cb.geom.centered:
+        return result, None
+    boxes = len({g for _, gs, _ in cb.geom.center_moves for g in gs})
+    if no_check:
+        return ((cb, cb.svg, 0, [], rnd, used, skipped),
+                f"center-in-box: {boxes} box(es) centered (unjudged, --no-check)")
+    with layout_text.font_context(b.spec.font_factor, b.spec.font_steps):
+        cd, cfixed = fixed_build(cb, scratch, rule_guard)
+        cprobs = rule_guard.problems(cd)
+        before = rule_guard.verdict(b, data, probs, enabled=False)
+        after = rule_guard.verdict(cb, cd, cprobs, enabled=False)
+        why = None
+        if before is None or after is None:
+            why = "the rule checker did not run"
+        elif after > before:
+            why = f"the centered redraw scores worse ({tuple(before)} → {tuple(after)})"
+        elif not rule_guard.admits(b, data, cb, cd):
+            why = "the centered redraw adds a tier-0 violation or smaller text"
+        elif (cb.geom.canvas_w > b.geom.canvas_w + 1e-9 or cb.geom.canvas_h > b.geom.canvas_h + 1e-9):
+            why = "the centered redraw needs a larger canvas"
+        elif drawn_text(cb.spec, cd)[0][0] < drawn_text(b.spec, data)[0][0] - 1e-9:
+            why = "the centered redraw has smaller text"
+    if why:
+        return result, f"center-in-box: not applied, {why}"
+    return (cb, cd, cfixed, cprobs, rnd, used, skipped), f"center-in-box: {boxes} box(es) centered"
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

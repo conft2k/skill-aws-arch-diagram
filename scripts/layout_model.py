@@ -931,6 +931,13 @@ class Geometry:
     warnings: List[str] = field(default_factory=list)
     diag_y: int = 0                  # diagonal box pairs the final solve kept apart on y (W5's slide retry)
     diag_pairs: tuple = ()           # open DiagonalPairs: keys, default axis and x/y growth cost
+    # axis → {variable: px}: how far center-in-box moved a variable (a track, a box edge,
+    # a node center) past the minimal solve; a requirement built from a distance measured
+    # on the drawing subtracts it (layout.solved), so the next solve does not hold the move
+    # as a minimum and grow around it
+    centered: Dict[str, Dict[str, float]] = field(default_factory=dict)
+    center_moves: List[Tuple[str, Tuple[str, ...], float]] = field(default_factory=list)  # (axis, boxes, px)
+    center_possible: bool = False    # a solve without Decisions.center found something to center
 
     def track(self, tid: str) -> float:
         return self.cols[tid] if tid in self.cols else self.rows[tid]
