@@ -24,3 +24,21 @@ The same request goes to the same model on a `bd817f9` snapshot. These criteria 
 - **A route or step number that reads worse.**
   - "Change only what a checklist item fails" may hold back a needed fix. Check whether the step 7 checklist covers it. A step number on a line of the wrong path is not covered in v1.1.1 either (ticket 05).
   - Add the item, or narrow the bullet, and re-run once.
+
+## Comments
+
+### 2026-12-16: result against the baseline
+
+Two runs each, same request, same model (sonnet):
+
+| run | total | `layout.py` calls | two-run R-fit cap | content |
+|---|---|---|---|---|
+| v1.1.1 #1 | 555 s | 18 | (no rule) | flow 1 step 5 on the us-east-1 line |
+| v1.1.1 #2 | 444 s | 21 (27 by the agent's count) | (no rule) | us-east-1 IGW → Internet dropped, no NFG, labels cut for R-fit |
+| bd817f9 #1 | 492 s | 13 | broken | two VPC attachments missing |
+| bd817f9 #2 | 398 s | 18 | broken | eu segments dropped; a document request turned into a slide spec; delivered under the 8pt exception at 9.88pt |
+
+- **Averages.** About 500 s and 19.5 calls before, 445 s and 15.5 calls after (-11%, -21%). That is within run-to-run spread.
+- **The cap.** Both runs broke it.
+- **Decision.** Do not release this sentence on its own. It moves into the guidance redesign, where the decisions move into engine output and a request check, under the priority order "content > story > visual rules".
+- **Pattern in all four runs.** Content (priority 1) was cut to satisfy text size (priority 3).
