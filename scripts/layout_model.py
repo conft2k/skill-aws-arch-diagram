@@ -545,6 +545,8 @@ class Track:
     min_w: float = 0.0              # px: band width ≥ this (cols: width, rows: height)
     flow: Optional[float] = None    # pitch (px) of a flow row / flow column, None = grid track
     align: str = "center"           # flow columns: top | center | bottom in the parent's height
+    shared: bool = False            # cols: every node on this column stays on one x (it is never split)
+    alias_of: Optional[str] = None  # a split column (layout_split): the spec column it stands for; index is that column's
 
 
 @dataclass
@@ -964,6 +966,9 @@ class Geometry:
     nodes: Dict[str, NodeGeom] = field(default_factory=dict)     # Spec.nodes order
     drawing: Box = field(default_factory=lambda: Box(0, 0, 0, 0))   # union of group rects and node footprints
     explain: List[str] = field(default_factory=list)   # --explain lines: which constraint set each gap
+    # "col:<id>" → the constraints that set the column, from the column (or the origin) its
+    # position is counted from (layout_solve.imposed_widths names who set a gap from them)
+    chains: Dict[str, List["Requirement"]] = field(default_factory=dict)
     warnings: List[str] = field(default_factory=list)
     diag_y: int = 0                  # diagonal box pairs the final solve kept apart on y (W5's slide retry)
     diag_pairs: tuple = ()           # open DiagonalPairs: keys, default axis and x/y growth cost

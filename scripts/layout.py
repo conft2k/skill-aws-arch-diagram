@@ -62,7 +62,9 @@ remaining rule violations and delivery guidance appended. Exit status 0 when che
 slide fit and the request list pass, 1 when their problems remain or the spec is invalid;
 rule violations, `story:` and `no line:` are report-only.
 --explain also prints, per track
-(and per flow-column node), the chain of constraints that set its position. --no-check skips the check (and the
+(and per flow-column node), the chain of constraints that set its position, then the boxes
+drawn wider than their own content needs and which columns another row set wider apart
+(imposed_lines). --no-check skips the check (and the
 feedback rounds). The same spec always gives a byte-identical draft.
 
 Needs PyYAML for .yaml specs (`uv run --with pyyaml python3 scripts/layout.py ...` when it
@@ -1648,6 +1650,42 @@ def named_warning(spec: Spec, w: str) -> str:
     return f"{head}{sep}{rest}"
 
 
+IMPOSED_MIN = 16     # px: a box drawn this much wider than its content needs is named (--explain)
+
+
+def imposed_lines(b: Build) -> List[str]:
+    """--explain: the boxes drawn wider than their own content needs, and why
+    (layout_solve.imposed_widths): the columns of theirs another row or a feedback widening
+    set wider apart, with what set them, and the columns between their own that hold only
+    other boxes' nodes. Nothing when no box is IMPOSED_MIN px wider."""
+    spec = b.spec
+    with layout_text.font_context(spec.font_factor, spec.font_steps):
+        got = layout_solve.imposed_widths(spec, layout_route.plan(spec), b.geom, b.decisions)
+    wide = {i.gid: i for i in got if i.imposed >= IMPOSED_MIN}
+    out = []
+    for i in wide.values():
+        below = [wide[g] for g in wide if g != i.gid and i.gid in spec.ancestors(g)]
+        told = {(a, c) for j in below for a, c, *_ in j.gaps} | {(t, a, c) for j in below for t, a, c, _ in j.foreign}
+        out.append(f"  {M.group_name(spec, i.gid)}: {M.fmt_num(round(i.drawn))} wide, its content needs "
+                   f"{M.fmt_num(round(i.alone))} ({M.fmt_num(round(i.imposed))} more, "
+                   f"{round(100 * i.imposed / i.drawn)}%)")
+        for a, c, drawn, alone, chain in i.gaps:
+            if (a, c) in told:
+                continue
+            top = max(chain, key=lambda r: r.d, default=None)
+            by = f": {M.fmt_num(round(top.d))} of it {named_tokens(spec, f'{top.why}, {top.owner}')}" if top else ""
+            out.append(f"    col {a} → {c} is {M.fmt_num(round(drawn))}, its content needs "
+                       f"{M.fmt_num(round(alone))}{by}")
+        for t, a, c, px in i.foreign:
+            if (t, a, c) not in told:
+                out.append(f"    col {t} lies between its columns {a} and {c} ({M.fmt_num(round(px))} apart) and holds "
+                           f"none of its nodes")
+    if out:
+        out.insert(0, "wider than its content (a column is one x for every row; give a box its own columns, or "
+                      "move what sits between them, to narrow it):")
+    return out
+
+
 def summary(spec: Spec, b: Build, out_path: Path, svg: Optional[bytes] = None,
             rule_guard: Optional[RuleGuard] = None) -> List[str]:
     """The summary lines; the slide text size from `svg`, the draft as written (b.svg if None)."""
@@ -3108,6 +3146,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("explain:")
         for line in b.geom.explain:
             print(f"  {named_tokens(spec, line)}")
+        for line in imposed_lines(b):
+            print(line)
     if a.no_check:
         print("check skipped (--no-check)")
         return 0

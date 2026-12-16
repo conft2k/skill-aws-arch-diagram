@@ -2121,11 +2121,13 @@ def _center_content(m: _Model, axis: str, cons: List[Requirement], val: Dict[str
         m.center_shift.append((axis, tuple(sorted(boxes)), shift, frozenset(mem)))
 
 
-def _explain(m: _Model, axis: str, val, pred) -> List[str]:
+def _track_chains(m: _Model, axis: str, pred) -> Dict[str, Tuple[str, List[Requirement]]]:
+    """Per track variable, (the variable its position is counted from, the constraints from
+    there to the track in order): the longest path back to the previous track on it, or to
+    the origin."""
     pre = "col" if axis == "x" else "row"
-    tracks = m.spec.cols if axis == "x" else m.spec.rows
-    out = []
-    for t in tracks:
+    out = {}
+    for t in m.spec.cols if axis == "x" else m.spec.rows:
         v = f"{pre}:{t.id}"
         chain, u, seen = [], v, set()
         while u in pred and u not in seen:
@@ -2138,10 +2140,18 @@ def _explain(m: _Model, axis: str, val, pred) -> List[str]:
             u = c.a
             if u == "origin" or u.startswith(pre + ":"):
                 break
-        parts = " + ".join(f"{fmt_num(c.d)} ({c.why}, {c.owner})" for c in reversed(chain)) or "0"
+        out[v] = (u, chain[::-1])
+    return out
+
+
+def _explain(m: _Model, axis: str, val, pred) -> List[str]:
+    pre = "col" if axis == "x" else "row"
+    out = []
+    for v, (u, chain) in _track_chains(m, axis, pred).items():
+        parts = " + ".join(f"{fmt_num(c.d)} ({c.why}, {c.owner})" for c in chain) or "0"
         tail = "".join(f"; then centered in {', '.join(bs)} {'+' if sh > 0 else '-'}{fmt_num(abs(sh))}"
                        for ax, bs, sh, mem in m.center_shift if ax == axis and v in mem)
-        out.append(f"{axis} {pre} {t.id} = {fmt_num(val.get(v, 0))}: {u} {fmt_num(val.get(u, 0))} + {parts}{tail}")
+        out.append(f"{axis} {pre} {v[4:]} = {fmt_num(val.get(v, 0))}: {u} {fmt_num(val.get(u, 0))} + {parts}{tail}")
     return out
 
 
@@ -2523,6 +2533,7 @@ def _solve_once(spec: Spec, reqs: Sequence[Requirement], note_block,
 
     geom = _geometry(m, xv, yv, note_block)
     geom.explain = _explain(m, "x", xbf, xpred) + _explain(m, "y", ybf, ypred) + _explain_stacks(m, ybf, ypred, yv)
+    geom.chains = {v: c for v, (_, c) in _track_chains(m, "x", xpred).items()}
     geom.warnings = list(m.warnings)
     geom.diag_y = len(m.diag_y)
     geom.diag_pairs = pairs
@@ -2982,3 +2993,168 @@ def overlay_headers(spec: Spec, decisions: Optional[Decisions] = None) -> Dict[s
     beside (left of the first member row) or above the members (_overlay_beside)."""
     m = _Model(spec, decisions=decisions)
     return {g.id: "beside" if m._overlay_beside(g) else "above" for g in m.overlays if g.header is None}
+
+
+# =======================================================================================
+# imposed width, for --explain (read only: no drawing depends on it)
+
+@dataclass
+class Imposed:
+    """What a box's width owes to the rest of the drawing (imposed_widths)."""
+    gid: str
+    drawn: float                     # its drawn width
+    alone: float                     # the width its own content needs (the largest among the boxes drawn like it)
+    # (col a, col b, the gap drawn, the gap its content needs, the constraints that set col b)
+    # for consecutive columns of its own that are drawn wider apart than it needs
+    gaps: List[Tuple[str, str, float, float, List[Requirement]]]
+    # (col, the columns of its own on either side, the px between those): columns between
+    # its own that hold other boxes' nodes and none of its own
+    foreign: List[Tuple[str, str, str, float]]
+
+    @property
+    def imposed(self) -> float:
+        return max(0.0, self.drawn - self.alone)
+
+
+def _own_cols(spec: Spec, gid: str) -> Tuple[set, List[str]]:
+    """(the boxes of gid's subtree, the node ids inside them or on their borders)."""
+    keep = {g.id for g in spec.groups.values() if not g.overlay and gid in spec.ancestors(g.id)}
+    return keep, [nid for nid, n in spec.nodes.items() if n.parent in keep or n.on in keep]
+
+
+def sub_spec(spec: Spec, gid: str) -> Optional[Spec]:
+    """The spec of gid's subtree alone: its boxes, the nodes inside them and on their
+    borders, the overlays with a member inside (around those members only), the lines
+    between them, and only the columns they use, in the drawing's order (a column's
+    min_gap_before stays while the column before it is one of them too). None when a node
+    inside is placed by an `xy` that names anything outside (a number, a track, a node or
+    box of another subtree): its place is then not the subtree's own."""
+    keep, nodes = _own_cols(spec, gid)
+    inside = set(nodes)
+    overlays = {g.id for g in spec.groups.values() if g.overlay and any(x in inside for x in g.over)}
+    for nid in nodes:
+        for c in spec.nodes[nid].xy or ():
+            if not isinstance(c, Expr) or not ((c.kind == "node" and c.ref in inside)
+                                               or (c.kind == "group" and c.ref in keep | overlays)):
+                return None
+    used = set()
+    for nid in nodes:
+        n = spec.nodes[nid]
+        if n.xy is None:
+            used.update(t for t in (n.col, n.col2) if t)
+    for g in keep:
+        for rng in (spec.groups[g].cols, spec.groups[g].span_cols):
+            used.update(rng or ())
+    cols, before = [], None
+    for t in spec.cols:
+        if t.id in used:
+            cols.append(replace(t, index=len(cols), min_gap_before=t.min_gap_before if before in used else 0.0))
+        if t.alias_of is None:
+            before = t.id
+    ci = {t.id: i for i, t in enumerate(spec.cols)}
+    ri = {t.id: i for i, t in enumerate(spec.rows)}
+
+    def cover(ids, idx):
+        ids = sorted((i for i in ids if i in idx), key=idx.get)
+        return (ids[0], ids[-1]) if ids else None
+
+    groups = {}
+    for g in spec.groups.values():
+        if g.id in keep:
+            groups[g.id] = replace(g, parent=None if g.id == gid else g.parent,
+                                   children=[c for c in g.children if c in keep], nodes=list(g.nodes))
+        elif g.id in overlays:
+            over = [x for x in g.over if x in inside]
+            mem = [spec.nodes[x] for x in over if spec.nodes[x].xy is None]
+            groups[g.id] = replace(g, over=over, cols=cover([t for n in mem for t in (n.col, n.col2)], ci),
+                                   rows=cover([n.row for n in mem], ri))
+    ends = inside | keep | overlays
+    edges = [e for e in spec.edges if e.a in ends and e.b in ends]
+    return replace(spec, cols=cols, groups=groups,
+                   nodes={nid: replace(spec.nodes[nid], assoc=None,
+                                       parent=spec.nodes[nid].parent if spec.nodes[nid].parent in keep else None)
+                          for nid in nodes},
+                   edges=[replace(e, n=i) for i, e in enumerate(edges)],
+                   note=None, raw=[], request=None, warnings=[])
+
+
+def _alone(spec: Spec, gid: str, reqs: Sequence[Requirement], decisions: Optional[Decisions]):
+    """gid's width with its subtree solved alone on x (sub_spec, with the route
+    requirements between its own nodes and box sides), and each of its columns' x there;
+    None when it cannot be measured (sub_spec, or the solve fails)."""
+    sub = sub_spec(spec, gid)
+    if sub is None:
+        return None
+
+    def own(v):
+        if v.startswith("node:"):
+            return v[5:] in sub.nodes
+        return v.startswith("group:") and v[6:].rpartition(".")[0] in sub.groups
+
+    try:
+        m = _Model(sub, decisions=decisions)
+        xv = _x_twins(m, [r for r in reqs if r.axis == "x" and own(r.a) and own(r.b)])[3]
+    except (SolveError, KeyError):
+        return None
+    return xv[f"group:{gid}.R"] - xv[f"group:{gid}.L"], {t.id: xv[f"col:{t.id}"] for t in sub.cols}
+
+
+def imposed_widths(spec: Spec, reqs: Sequence[Requirement], geom: Geometry,
+                   decisions: Optional[Decisions] = None) -> List[Imposed]:
+    """Per box (overlays aside), how much wider it is drawn than its own content needs.
+
+    A column is one x for the whole drawing, so the gap between two columns is set by
+    whichever row needs the most, and every box across both columns gets that gap. The width
+    a box's content needs is measured by solving its subtree alone (sub_spec): on its own
+    columns, without the other rows, the feedback widenings and the note. `reqs` are the
+    route requirements of the whole spec (layout_route.plan): those between the subtree's
+    own nodes and box sides count as its content (a label's run, the room right of a title
+    for a vertical line); a line that only crosses the box counts for nothing. Twins, the
+    instances of one template and sibling boxes over the same columns are drawn alike, so
+    each takes the largest need of its class. Boxes that cannot be measured are left out."""
+    m = _Model(spec, decisions=decisions)
+    got = {}
+    for g in m.tree:
+        r = _alone(spec, g.id, reqs, decisions)
+        if r is not None and g.id in geom.groups:
+            got[g.id] = r
+    m.build("x")                     # for the sibling boxes it aligns (m.aligned)
+    cls = {gid: gid for gid in got}
+
+    def find(g):
+        while cls[g] != g:
+            g = cls[g]
+        return g
+
+    alike = [[mem[0] for mem in c] for c in m.twin_sets()] + m.template_sets() \
+        + [list(k[1:]) for k in sorted(m.aligned) if k[0] == "x"]
+    for ids in alike:
+        ids = [i for i in ids if i in got]
+        for i in ids[1:]:
+            cls[find(i)] = find(ids[0])
+    top: Dict[str, float] = {}
+    for gid, (w, _) in got.items():
+        top[find(gid)] = max(top.get(find(gid), 0.0), w)
+    need = {gid: top[find(gid)] for gid in got}
+    col_nodes = defaultdict(set)
+    for nid, n in spec.nodes.items():
+        if n.xy is None:
+            for t in (n.col, n.col2):
+                if t:
+                    col_nodes[t].add(nid)
+    out = []
+    for gid, (_, xs) in got.items():
+        _, nodes = _own_cols(spec, gid)
+        mine = [t for t in xs if col_nodes[t] & set(nodes)]
+        gaps = []
+        for a, b in zip(mine, mine[1:]):
+            drawn, alone = geom.cols[b] - geom.cols[a], xs[b] - xs[a]
+            if drawn - alone >= 1:
+                gaps.append((a, b, drawn, alone, geom.chains.get(f"col:{b}", [])))
+        foreign = []
+        for a, b in zip(mine, mine[1:]):
+            for t in spec.cols:
+                if m.ci[a] < m.ci[t.id] < m.ci[b] and col_nodes[t.id]:
+                    foreign.append((t.id, a, b, geom.cols[b] - geom.cols[a]))
+        out.append(Imposed(gid, geom.groups[gid].rect.w, need[gid], gaps, foreign))
+    return out
