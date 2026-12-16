@@ -1062,10 +1062,10 @@ check every hop and caption against how the services actually behave:
   - in the middle, the network function group as its own node: the same icon, labeled
     with the NFG's name and the kind ("inspection NFG"), sub-captioned "network
     function group, both Regions" when it spans both;
-  - a dashed policy line (`..`, no heads and no badge) from each segment
-    to the NFG, its verb the actions toward it (`send-via · send-to`). The reader then
-    sees which segments the NFG serves as a relation in the picture, apart from the
-    solid packet arrows.
+  - a dashed policy arrow (`..>`, no badge) from each segment to the NFG, its verb the
+    actions toward it (`send-via · send-to`). Both segments point at the NFG, so the
+    row does not read as one line from segment to segment; the reader sees which
+    segments the NFG serves, apart from the solid packet arrows.
 
   The Inspection VPC's attachment belongs to the NFG. It ends inside the Inspection VPC
   at an attachment ENI (`resource/Amazon-VPC_Elastic-Network-Interface`, labeled

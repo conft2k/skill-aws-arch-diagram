@@ -35,3 +35,11 @@ the request asked for one.
 A finding at critical or major is a level 1 or 2 defect (`SKILL.md`). It blocks the
 release in the same way a failing test does. Fix the guidance or the engine that
 produced it, not only the one drawing.
+
+Judge each finding against the reader's own first-step account, not by its label alone.
+A finding blocks only when that account gets the design wrong or leaves out something
+the request needs: a component, a boundary, a hop, a direction, or the intent. When the
+account is right and the finding asks for another way of showing the same thing, it is
+at most minor. Each run of the test tends to find something new to ask for, so without
+this rule the fixes never end and the drawing grows. Record the judgment and the account
+it rests on in the ticket that tracks the release.

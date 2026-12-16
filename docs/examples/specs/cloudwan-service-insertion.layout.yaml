@@ -57,10 +57,10 @@ nodes:
 edges:
   - {e: "pu -> ed_u", verb: production, step: 1}
   # the segment policy: dashed, no heads, no badge (not a packet path)
-  - {e: "sp_u .. nfg_u", verb: send-via · send-to}
-  - {e: "sd_u .. nfg_u", verb: send-via · send-to}
-  - {e: "sp_e .. nfg_e", verb: send-via · send-to}
-  - {e: "sd_e .. nfg_e", verb: send-via · send-to}
+  - {e: "sp_u ..> nfg_u", verb: send-via · send-to}
+  - {e: "sd_u ..> nfg_u", verb: send-via · send-to}
+  - {e: "sp_e ..> nfg_e", verb: send-via · send-to}
+  - {e: "sd_e ..> nfg_e", verb: send-via · send-to}
   - {e: "ed_u -- nfg_u"}
   - {e: "nfg_u -- eni_u", verb: Inspection VPC attachment}
   - {e: "eni_u <-> fw_u", verb: VPC route, step: 2}
