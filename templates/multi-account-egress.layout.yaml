@@ -5,15 +5,15 @@
 # (VPCs, the TGW) it owns there. The engine has no multi-account layout of its own: accounts are ordinary boxes
 # (type: account) nested like this.
 # Copy it into your scratchpad and change the lines marked EDIT; every other line already draws cleanly.
-# One spec for both media: it passes R-fit as a document (≥ 11px in a 760px column) and as a slide (≥ 10pt), titled or not.
-# Six nesting levels make the canvas ~1060px wide at 12px text (8.6px in a 760px document column), so text_scale 1.8
-# (the largest auto step) sets the text; keep account, VPC and node labels as short as these (Workload A, TGW, NAT): a longer
-# one widens a column and drops the document under 11px (this one: 11.3px). The EC2 subnets' 0.0.0.0/0 → TGW route is in
+# One spec for both media: it passes R-fit as a document (≥ 10px in a 1200px column) and as a slide (≥ 10pt), titled or not.
+# text_scale is left on auto: six nesting levels make the document ~1030px wide, inside the 1200px column (11px text),
+# and a slide enlarges its text until it reads at 10pt (15px titled: 10.05pt, 14px untitled: 10.2pt). Keep account, VPC and
+# node labels as short as these (Workload A, TGW, NAT): a longer one widens a column and drops the slide under 10pt,
+# and past 1200px the document shrinks too. The EC2 subnets' 0.0.0.0/0 → TGW route is in
 # step 1, not under EC2: a sub-caption there widens both workload columns. For more workload accounts, draw them on a
 # second slide.
 name: multi-account-egress              # EDIT: the output stem (<name>.draft.svg)
 mode: document                          # document, or slide for a deck (the same spec passes both)
-text_scale: 1.8                         # one key for both modes; auto stops short of 11px on a canvas this wide
 cols: [app, tgw, eni, nat, igw, inet]   # workload VPCs on app; the Network account on tgw..igw; Internet outside the Cloud
 rows: [top, {id: main, min_gap_before: 150}, {id: bot, min_gap_before: 150}]
 # Workload A on top, B on bot, the Network account on main; min_gap_before puts main between them (rows whose nodes

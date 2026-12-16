@@ -23,6 +23,18 @@ from xml.sax.saxutils import escape, quoteattr
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import pytest  # noqa: E402
+import legacy_type  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _v11_type():
+    """The coordinates below reproduce drawings made with the v1.1 text sizes (see legacy_type)."""
+    with legacy_type.scope():
+        yield
+
 
 import check_layout as CL  # noqa: E402
 import embed  # noqa: E402
@@ -513,7 +525,7 @@ class ExampleTest(unittest.TestCase):
             ra, rb = g.groups[a].rect, g.groups[b].rect
             self.assertEqual((ra.x0, ra.x1, ra.h), (rb.x0, rb.x1, rb.h), (a, b))
         self.assertEqual(g.rows["az2"] - g.groups["az.2"].rect.y0, g.rows["az1"] - g.groups["az.1"].rect.y0)
-        self.assertGreaterEqual(g.groups["az.2"].rect.y0 - g.groups["az.1"].rect.y1, K.DOCUMENT.az_gap)
+        self.assertGreaterEqual(g.groups["az.2"].rect.y0 - g.groups["az.1"].rect.y1, K.MODES["document"].az_gap)
         # IGW centered on the inspection VPC's right border, on the main row, mask 48 × 72
         igw, insp = g.nodes["igw"], g.groups["insp"].rect
         self.assertEqual(igw.cx, insp.x1)
@@ -869,8 +881,8 @@ class ConstraintTest(unittest.TestCase):
                           dict(id="vpc", type="vpc", label="VPC", cidr="10.0.0.0/16", parent="region")] + tg,
                          tn + extra)
 
-        for between, lo, hi in ((False, K.DOCUMENT.sibling_gap, K.DOCUMENT.az_gap - 1),
-                                (True, K.DOCUMENT.az_gap, None)):
+        for between, lo, hi in ((False, K.MODES["document"].sibling_gap, K.MODES["document"].az_gap - 1),
+                                (True, K.MODES["document"].az_gap, None)):
             spec = spec_with(between)
             g = LS.solve(spec, [])
             d = g.groups["az.2"].rect.y0 - g.groups["az.1"].rect.y1
@@ -929,7 +941,7 @@ class ConstraintTest(unittest.TestCase):
             i, o = g.groups[inner].rect, g.groups[outer].rect
             return i.x0 - o.x0, o.x1 - i.x1, o.y1 - i.y1
         bl, br, bb = gaps(LS.solve(spec_with(), []), "sn", "vpc")
-        self.assertEqual(bb, K.DOCUMENT.pad)
+        self.assertEqual(bb, K.MODES["document"].pad)
         g = LS.solve(spec_with(pad_bottom=6), [])
         self.assertEqual(gaps(g, "sn", "vpc"), (bl, br, 6))
         self.assertEqual(check(spec_with(pad_bottom=6), g), [])
@@ -943,8 +955,8 @@ class ConstraintTest(unittest.TestCase):
             g = LS.solve(spec, [])
             n = g.nodes["ec2"]
             return g.groups["sn"].rect.y1 - n.lines[-1].y, g.groups["sn"].rect.y1 - n.stack().y1
-        self.assertEqual(node_gap()[0], K.DOCUMENT.label_bottom)
-        self.assertEqual(node_gap(pad_bottom=2)[0], K.DOCUMENT.label_bottom)
+        self.assertEqual(node_gap()[0], K.MODES["document"].label_bottom)
+        self.assertEqual(node_gap(pad_bottom=2)[0], K.MODES["document"].label_bottom)
         self.assertTrue(40 <= node_gap(pad_bottom=40)[1] < 41)   # from the footprint bottom (rounded up)
 
     def test_span_only_box_side_pads(self):
@@ -987,7 +999,7 @@ class ConstraintTest(unittest.TestCase):
         whole = 12 + math.ceil(M.layout_text_width("10.3.0.0/16", 12) / 2) + \
             math.ceil(M.layout_text_width("10.16.0.0/13 → peering", 12) / 2)
         self.assertLess(pitch, whole - 30)
-        level = K.SLIDE.label_gap + (M.layout_text_width("10.3.0.0/16", 12) + M.layout_text_width("VPC·VPN 경로 전파", 12)) / 2
+        level = K.MODES["slide"].label_gap + (M.layout_text_width("10.3.0.0/16", 12) + M.layout_text_width("VPC·VPN 경로 전파", 12)) / 2
         self.assertEqual(pitch, math.ceil(level - 1e-9))
         self.assertEqual(check(spec, g), [])
         # a dy that puts the neighbour's long line level with dev's sub-caption brings it back
@@ -1255,7 +1267,7 @@ class CycleTest(unittest.TestCase):
             spec.groups[f"pub.{i}"].cols = spec.groups[f"pub.{i}"].span_cols = ("pub", "pub")
         g = LS.solve(spec, [])
         self.assertFalse(g.warnings)
-        self.assertGreaterEqual(g.groups["app.1"].rect.x0 - g.groups["pub.1"].rect.x1, K.DOCUMENT.sibling_gap)
+        self.assertGreaterEqual(g.groups["app.1"].rect.x0 - g.groups["pub.1"].rect.x1, K.MODES["document"].sibling_gap)
 
     def test_unknown_variable(self):
         with self.assertRaises(SolveError) as cm:
@@ -1432,7 +1444,7 @@ class DiagonalTest(unittest.TestCase):
         nodes = [dict(id="p", icon="service/Amazon-EC2", label="Primary", col="c", row="r1"),
                  dict(id="q", icon="service/Amazon-EC2", label="Standby", col="d", row="r2")]
         g = LS.solve(build("pair", ["c", "d"], ["r1", "r2"], groups, nodes), [])
-        self.assertGreaterEqual(g.nodes["q"].icon.y0 - g.nodes["p"].stack().y1, K.DOCUMENT.stack_gap - 0.01)
+        self.assertGreaterEqual(g.nodes["q"].icon.y0 - g.nodes["p"].stack().y1, K.MODES["document"].stack_gap - 0.01)
 
 
 def side_az_spec(mode="document", label="ASG", header=None, grid=False, long1=True):

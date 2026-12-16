@@ -43,7 +43,7 @@ def root(view, *parts, **kw):
 TEXT = '<text x="{x}" y="{y}" font-size="14">{s}</text>'
 POLY = '<polyline points="{pts}" fill="none" stroke="#232F3E" stroke-width="1.5" marker-end="url(#arrow)"/>'
 BOX = '<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="none" stroke="#232F3E" stroke-width="2"/>'
-TITLE = '<text x="{x}" y="{y}" font-size="14" font-weight="bold" fill="#232F3E">{s}</text>'
+TITLE = f'<text x="{{x}}" y="{{y}}" font-size="{CL.K.TEXT_TITLE_SIZE}" font-weight="bold" fill="#232F3E">{{s}}</text>'
 
 
 def kinds(r, *ks):
@@ -277,7 +277,7 @@ class FixKeepsDrawingCoordinates(unittest.TestCase):
     """--fix writes the drawing's own coordinates under a non-zero origin."""
 
     def drawing(self, view, ox, oy):
-        # a box at (ox+50, oy+40) whose title sits 4px low (box.y + 22, not + 18)
+        # a box at (ox+50, oy+40) whose title sits 4px low (box.y + TITLE_DY + 4)
         bx, by = ox + 50, oy + 40
         return svg(view, BOX.format(x=bx, y=by, w=400, h=200),
                    TITLE.format(x=bx + CL.K.TITLE_DX_PLAIN, y=by + CL.K.TITLE_DY + 4, s="VPC"),

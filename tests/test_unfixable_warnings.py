@@ -1,4 +1,5 @@
 """Unresolved rules give the spec author guidance without changing the draft."""
+import contextlib
 import json
 import re
 import sys
@@ -9,6 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import layout
+import legacy_type
 import rules
 
 
@@ -462,7 +464,13 @@ def test_line_over_text_without_a_value_says_why(tmp_path, capsys, case, mode, e
         source = tmp_path / "single.layout.yaml"
         source.write_text((ROOT / f"tests/corpus/{case}.layout.yaml").read_text(encoding="utf-8")
                           + "\ntext_scale: 1.5\n", encoding="utf-8")
-    _, _, text = draw(source, tmp_path, capsys, "--mode", mode)
+    if case == "lanes/g":
+        # the trunk reaches the AZ header only at the v1.1 text sizes without enlargement
+        source = tmp_path / "g.layout.yaml"
+        source.write_text((ROOT / f"tests/corpus/{case}.layout.yaml").read_text(encoding="utf-8")
+                          + "\ntext_scale: off\n", encoding="utf-8")
+    with legacy_type.scope() if case == "lanes/g" else contextlib.nullcontext():
+        _, _, text = draw(source, tmp_path, capsys, "--mode", mode)
     warning = next(line for line in text.splitlines()
                    if line.startswith(f"warning: {edge} ") and "LINE OVER TEXT" in line)
     assert f"; no value: {why}" in warning, warning

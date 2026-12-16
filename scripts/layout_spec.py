@@ -1002,7 +1002,7 @@ class _Loader:
                 self.err(loc, "icon: required (a full `set/name` ref, e.g. service/Amazon-EC2)")
             r["icon"] = self.field(r, "icon", self.c_text)
             if "label" not in d:
-                self.err(loc, "label: required (the 14px node label)")
+                self.err(loc, "label: required (the node label)")
             r["label"] = self.field(r, "label", self.c_text, "")
             r["sub"] = self.field(r, "sub", self.c_lines, [])
             r["dx"] = self.field(r, "dx", self.c_num, 0.0)

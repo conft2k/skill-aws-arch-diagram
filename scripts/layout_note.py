@@ -12,13 +12,13 @@ Places (DESIGN 4.7):
          wrap within the column and add rows to the panel.
   pane   a box left of the AWS Cloud, steps only, descriptions wrapped under each hop; the
          Cloud starts 24 right of it and what sits left of the Cloud goes below it.
-  lines  slides: plain 12px lines below the drawing at the Cloud's left edge, step items
+  lines  slides: plain 10px lines below the drawing at the Cloud's left edge, step items
          flowed in a row (20 from a text end to the next badge), ≤ 3 lines. Overflowing
-         notes use the full footer width, wrapping words onto 16px text lines.
+         notes use the full footer width, wrapping words onto text lines LINES_TEXT_PITCH apart.
   none   no note.
 Auto rule: a document with steps gets a pane when its drawing is taller than 0.7 × its
 width, or when top-level items sit left of the AWS Cloud and the pane fits above them
-without pushing them (the space is free: bedrock-dx, nlb-mtls), otherwise a panel; a slide with steps gets a pane when pane + drawing fit the 1108
+without pushing them (the space is free: bedrock-dx, nlb-mtls), otherwise a panel; a slide with steps gets a pane when pane + drawing fit the
 slide width, otherwise lines; a slide never gets a panel. A pane whose coupling would push
 what sits under it down by more than 40 px is widened to 320 first, then given up for the
 panel / lines (with a warning).
@@ -44,7 +44,7 @@ OWNER = M.NOTE_EID
 Z = K.Z_NOTE
 PLACES = ("auto", "panel", "pane", "lines")
 PANE_MAX_PUSH = 40        # DESIGN 4.7: a pane pushing what sits under it down by more than this is widened / dropped
-SIZE = K.TEXT_NOTE.size   # every note text is 12 px
+SIZE = K.TEXT_NOTE.size   # every note text is TEXT_NOTE.size (10 px)
 
 
 # =======================================================================================
@@ -111,7 +111,8 @@ def _auto(spec: Spec, geom: Geometry, cloud: Optional[Box], fixed_w: Optional[fl
         h = pane_height(note.steps, w)
         fit_w = K.PANE_X + w + K.PANE_GAP + d.w + spec.const.canvas_margin
         fit_h = cloud.y0 + h + spec.const.canvas_margin
-        if fit_w > K.SLIDE_MAX_W or fit_h > K.SLIDE_MAX_H[bool(spec.title)]:
+        max_w, max_h = K.slide_max(bool(spec.title), SIZE)       # where the note's text is still ≥ 10pt
+        if fit_w > max_w or fit_h > max_h:
             return other, None, None
     elif not d.h > K.PANE_RATIO * d.w and not _pane_free(spec, geom, cloud, w):
         return other, None, None

@@ -34,7 +34,8 @@ STORY = {"name": "heads", "cols": ["c1", "c2", "c3", "c4", "c5"], "rows": ["r"],
          "edges": [{"e": "a -> b", "step": 1}, {"e": "c -> d", "step": 2}],
          "note": {"steps": [["A → B", "one"], ["C → D", "two"]]},
          "request": {"items": [{"what": "a queue", "has": "q"}]}}
-CHECKED = ROOT / "tests/corpus/xy/xy-off.layout.yaml"      # check problems with fix: / try:, rules, warnings
+CHECKED = ROOT / "tests/corpus/xy/xy-off.layout.yaml"      # a rule: and warning: lines
+PROBLEM = ROOT / "tests/corpus/xy/xy-cross.layout.yaml"    # a check problem with fix: / try:
 
 
 def printed_heads(*argv) -> set:
@@ -72,6 +73,7 @@ class Guidance(unittest.TestCase):
             src.write_text(json.dumps(STORY), encoding="utf-8")
             printed = printed_heads(src, "-o", Path(tmp) / "heads.svg")
             printed |= printed_heads(CHECKED, "--mode", "document", "-o", Path(tmp) / "checked.svg")
+            printed |= printed_heads(PROBLEM, "--mode", "document", "-o", Path(tmp) / "problem.svg")
         self.assertEqual(ENGINE_HEADS - printed, set())
 
 

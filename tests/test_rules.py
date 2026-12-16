@@ -539,7 +539,7 @@ class FitRules(unittest.TestCase):
         self.assertGreater(big[0].cost, 0)
         document = rules.fit_rules(spec(), rules.Drawn.parse(svg(self.CIDR, w=2000, h=1000)))
         self.assertEqual([(v.rule, v.tier) for v in document], [("R-fit", rules.TIER_FIT)])
-        self.assertAlmostEqual(document[0].cost, 11 - 12 * K.DOCUMENT_COLUMN_PX / 2000)
+        self.assertAlmostEqual(document[0].cost, K.DOCUMENT_TARGET_PX - 12 * K.DOCUMENT_COLUMN_PX / 2000)
 
     def test_the_smallest_text_drawn_sets_the_points(self):
         """R-fit weighs the smallest text the draft draws, at the size svg2pptx gives it: a
@@ -766,14 +766,15 @@ class BorderRules(unittest.TestCase):
                 self.assertEqual(codes(self.run_border(vpc(cidr, title), edge(0, [(90, 138), (420, 138)])), "B2"), [])
 
     def test_b2_ipv6_cidr_as_the_engine_draws_it(self):
-        # Codex review repro: a line pinned across the VPC's CIDR row (y0 + 32)
+        # Codex review repro: a line pinned across the VPC's CIDR row (2px above its baseline)
+        y = f"v.y0+{K.CIDR_DY - 2}"
         for cidr in ("2001:db8:1::/64", "10.0.0.0/24"):
             with self.subTest(cidr=cidr):
                 sp, b = build({"name": "cidr-header", "cols": ["c"], "rows": ["r1", "r2"],
                                "groups": [{"id": "v", "type": "vpc", "label": "Workload network", "cidr": cidr}],
                                "nodes": [{"id": "a", "icon": ICON, "label": "EC2", "in": "v", "at": ["c", "r1"]},
                                          {"id": "b", "icon": ICON, "label": "EC2", "in": "v", "at": ["c", "r2"]}],
-                               "edges": [{"e": "a -- b", "points": [["v.x0+26", "v.y0+32"], ["v.x0+170", "v.y0+32"]]}]})
+                               "edges": [{"e": "a -- b", "points": [["v.x0+26", y], ["v.x0+170", y]]}]})
                 got = [v for v in rules.check(sp, b.geom, b.svg) if v.code == "B2"]
                 self.assertEqual([v.owners for v in got], [("edge:0", "group:v")])
 

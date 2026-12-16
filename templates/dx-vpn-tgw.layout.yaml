@@ -2,11 +2,11 @@
 # into one Transit Gateway with two route tables: On-prem RT (associated with the DX gateway and VPN attachments) and
 # VPC RT (associated with the two VPC attachments), and two VPCs each drawn with its private subnet.
 # Copy it into your scratchpad and change the lines marked EDIT; every other line already draws cleanly.
-# This spec passes every rule as a document (11.7px in a 760px column, a little margin over the 11px target for a
-# slightly longer label) and as a slide (10.4pt titled, 11.7pt untitled). For a slide, dx-vpn-tgw-slide.layout.yaml
-# draws larger text (12.5pt): it lays the two paths out flat with each route table in its own column, but it is
-# slide-only (9.5px as a document). This narrow one stays narrow enough for a document with the VPC and subnet boxes
-# kept (never drop the subnet box to win R-fit): the Direct Connect path runs on its own row above the Region, so the
+# This spec is for a document: it passes every rule there at 10px text (the canvas is ~870px wide, inside the 1200px
+# column, so there is room for longer labels). For a slide, use dx-vpn-tgw-slide.layout.yaml (11.6pt): it lays the two
+# paths out flat with each route table in its own column. This one is too tall for a titled slide (9.9pt after the
+# two automatic enlargements; untitled it reaches 10.0pt). It keeps the VPC and subnet boxes (never drop the subnet
+# box to win R-fit): the Direct Connect path runs on its own row above the Region, so the
 # DX gateway (above the Region) and On-prem RT (in it) share one column, and VPC RT sits between the two VPCs.
 # Edit both alike.
 # Placement: the customer gateway, the Internet, Direct Connect (a colocation facility) and Site-to-Site VPN are
@@ -16,15 +16,14 @@
 # (in the Cloud, outside the Region); the TGW and both route tables are regional.
 # Route table sub-captions: "연결:" names the attachments the table is associated with, "전파:" the attachments whose
 # routes propagate into it; keep the two apart.
-# text_scale 1.5 is assumed by the ±23 offsets and the 115px column gaps: the attachment lines enter the TGW's top and
-# bottom 23px either side of center, just clear of its "TGW" label at 1.5. Keep 1.5 here; a larger scale widens that
-# label and the route table captions: at 1.6 with ±23 On-prem RT falls outside its bracket (R-rt RT1), and at 1.8 the
-# engine refuses the HV / VH shapes. The
-# 211px gap before the VPC column keeps the VPC boxes clear of the TGW's attachment lines. If a longer label drops
-# the document under 11px, shorten it (--explain names the column it widens) rather than raising text_scale.
+# Offsets and gaps: the attachment lines enter the TGW's top and bottom 23px either side of center, clear of its
+# "TGW" label (keep that label short: a wide one reaches the lines), and the 115px gap before the TGW column leaves
+# On-prem RT inside the bracket of its two lines. The 211px gap before the VPC column keeps the VPC boxes clear of
+# the TGW's attachment lines and leaves room for the "VPC attachment" label. text_scale is left on auto: a fixed
+# scale of 1.45 or more draws that label onto the VPN line (R-flow F5) unless the VPC gap grows with it. If a longer
+# label takes the canvas past 1200px, shorten it (--explain names the column it widens) rather than raising text_scale.
 name: dx-vpn-tgw                        # EDIT: the output stem (<name>.draft.svg)
 mode: document                          # the slide is dx-vpn-tgw-slide.layout.yaml
-text_scale: 1.5                         # fixed: the offsets and gaps below assume it (see above)
 cols: [dc, link, edge, rtop, {id: tgw, min_gap_before: 115}, {id: vpc, min_gap_before: 211}]
 # dc: on-premises; link: the Internet; edge: outside the Cloud (Direct Connect, Site-to-Site VPN);
 # rtop: the DX gateway (in the Cloud, above the Region) and, below it, On-prem RT; vpc: both VPCs and, between them, VPC RT

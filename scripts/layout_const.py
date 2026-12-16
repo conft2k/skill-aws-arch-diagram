@@ -24,7 +24,7 @@ Every length is in canvas px (SVG user units of a viewBox "0 0 W H"), at icon si
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, Iterable, Optional, Tuple
 
 MODES_ORDER = ("document", "slide")
@@ -33,16 +33,17 @@ MODES_ORDER = ("document", "slide")
 # Icon and node label stack (mode-independent)
 
 S_DEFAULT = 48            # QR 84: every node icon 48x48
-NODE_LABEL_DY = 18        # QR 91: label baseline = icon.y + S + 18 (= icon.y + 66, every example); CL
-SUB_PITCH = 16            # QR 92 / 110: each sub-caption line 16 below the previous line (every example),
-                          # and +16 mask height per extra label line; CL
+NODE_LABEL_DY = 17        # QR 91: label baseline = icon.y + S + 17 (= icon.y + 65 at S = 48): the 12px
+                          # label's top 7.5 under the icon, rounded (v1.1: 18 for 14px text); CL
+SUB_PITCH = 14            # QR 92 / 110: each sub-caption line 14 below the previous line (10px text, 4 between
+                          # lines; v1.1: 16 for 12px), and +14 mask height per extra label line; CL
 END_GAP = 4               # QR 142: a connector stops 4px from an icon (cx ± (S/2 + 4)) or a box border
 EMPHASIS = 64             # QR 87: E = 64, phase 2
 
 
 def label_size(S: float = S_DEFAULT) -> int:
-    """Node label font size: 14 at S = 48, ≈ 0.3 × S, never below 12 (QR 130)."""
-    return max(12, int(round(0.3 * S)))
+    """Node label font size: 12 at S = 48, 0.25 × S, never below 10 (MIN_FONT, QR 130)."""
+    return max(10, int(round(0.25 * S)))
 
 
 # --------------------------------------------------------------------------------------
@@ -59,18 +60,22 @@ INK = "#232F3E"           # QR 122: squid ink, node labels, lines, badges
 GRAY = "#545B64"          # QR 126: sub-captions, verbs, note text
 WHITE = "#FFFFFF"
 
-TEXT_NODE = TextStyle(14, "", INK)          # QR 122
-TEXT_SUB = TextStyle(12, "", GRAY)          # QR 126 (examples: every sub-caption #545B64)
-TEXT_TITLE_SIZE = 14                        # QR 123: container title 14 / 600 / the border color
+# v1.2: every size is 0.86× of v1.1's (14 → 12, 15 → 13, 12 → 10), so a label sits smaller beside its
+# 48px icon. Every offset and slot that holds text is the text's size plus a fixed gap (text_slots()
+# below), so the numbers in this file are what the sizes here give, and a text_scale that brings the
+# sizes back to 14 / 12 gives v1.1's numbers again.
+TEXT_NODE = TextStyle(12, "", INK)          # QR 122
+TEXT_SUB = TextStyle(10, "", GRAY)          # QR 126 (examples: every sub-caption #545B64)
+TEXT_TITLE_SIZE = 12                        # QR 123: container title 12 / 600 / the border color
 TEXT_TITLE_WEIGHT = "600"
-TEXT_CLOUD_TITLE = TextStyle(15, "600", INK)  # QR 124
-TEXT_CIDR = TextStyle(12, "", INK)          # QR 44: CIDR line 12px regular #232F3E (CL CIDR COLOR)
-TEXT_PROTO = TextStyle(12, "", INK)         # QR 125: protocol/port connector label
-TEXT_VERB = TextStyle(12, "", GRAY)         # QR 126: verb / attachment-type label
-TEXT_HOP = TextStyle(12, "600", INK)        # QR 127: legend hop, note row label
-TEXT_NOTE = TextStyle(12, "", GRAY)         # QR 126: note description, summary, slide note line
-TEXT_BADGE = TextStyle(12, "700", WHITE)    # QR 128: step badge digit
-MIN_FONT = 12                               # QR 130; CL SMALL TEXT
+TEXT_CLOUD_TITLE = TextStyle(13, "600", INK)  # QR 124
+TEXT_CIDR = TextStyle(10, "", INK)          # QR 44: CIDR line 10px regular #232F3E (CL CIDR COLOR)
+TEXT_PROTO = TextStyle(10, "", INK)         # QR 125: protocol/port connector label
+TEXT_VERB = TextStyle(10, "", GRAY)         # QR 126: verb / attachment-type label
+TEXT_HOP = TextStyle(10, "600", INK)        # QR 127: legend hop, note row label
+TEXT_NOTE = TextStyle(10, "", GRAY)         # QR 126: note description, summary, slide note line
+TEXT_BADGE = TextStyle(10, "700", WHITE)    # QR 128: step badge digit
+MIN_FONT = 10                               # QR 130; CL SMALL TEXT
 
 # Root font-family (every example's root <svg>). W1 picks the first installed of
 # FONT_CANDIDATES (fc-list) and lists the others after it; with Noto installed (this
@@ -113,11 +118,11 @@ EDGE_OPS: Dict[str, Tuple[bool, bool, bool]] = {
     "..": (True, False, False),
 }
 
-BADGE_R = 10              # QR 158
+BADGE_R = 9               # QR 158: 4 + half the digit's size (v1.1: 10 for a 12px digit)
 BADGE_FILL = INK          # QR 158
-BADGE_DY = 14             # QR 161: badge cy = line.y − 14 (bottom 4 above the line); ex all H badges
+BADGE_DY = 13             # QR 161: badge cy = line.y − 13 (bottom 4 above the line)
 BADGE_TEXT_DY = 4         # QR 159: digit baseline cy + 4
-VBADGE_DX = 22            # DESIGN 4.6: on a vertical piece cx = x − 22 (ex bedrock-dx, nlb-mtls: 22)
+VBADGE_DX = 21            # DESIGN 4.6: on a vertical piece cx = x − 21 (its edge 12 from the line)
 
 PORT_SIDE = 8             # QR 146: several lines into one side: ±8 on a left/right side
 PORT_TOPBOT = 10          # QR 146: ±10 on a top/bottom side
@@ -210,14 +215,14 @@ DOCUMENT = Mode(
     peer_gap=32,            # DESIGN 4.4, QR 59 "24–40" (ex gwlb VPCs 32)
     node_pitch=100,         # QR 55 (ex alb/nlb EC2s 100)
     az_gap=110,             # QR 56 (ex alb 110, nlb 110, gwlb 118, nfw 132, nlb-mtls 162)
-    mask_extra=24,          # QR 110: 48 × 72 in documents (ex all)
+    mask_extra=23,          # QR 110: 48 × 71 in documents (2.5 under the label; v1.1 48 × 72)
     arrow_target=48,        # QR 144 "document ~48"
     arrow_min=20,           # QR 144; CL MIN_ARROW
     trunk_clear=28,         # QR 145 "document ~28" (ex nfw: 1136 − 1108 = 28)
     flow_pitch=160,         # QR 63 (ex alb/nlb regional services 160 apart)
-    label_above=9,          # DESIGN 4.6; examples 8–9 (protocol labels 9, verbs 8), QR 151 "4–8px above"
-    # DESIGN 4.6 said 15; examples win: 16 below the line (gwlb GENEVE, tgw IPsec, nlb-mtls, bedrock-dx).
-    label_below=16,
+    label_above=8.5,        # DESIGN 4.6: the 10px label's bottom 6 above the line (v1.1: 9 for 12px text), QR 151
+    # the 10px label's top 7 below the line (v1.1: 16 for 12px text; ex gwlb GENEVE, tgw IPsec, nlb-mtls)
+    label_below=14.5,
     vlabel_dx=10,           # DESIGN 4.6 (ex alb "동기식 복제" 10, bedrock-dx "AWS 네트워크" 10)
 )
 
@@ -238,13 +243,13 @@ SLIDE = Mode(
     peer_gap=24,            # QR 59
     node_pitch=92,          # DESIGN 4.4 (ex slide alb 96, nlb 92)
     az_gap=86,              # QR 56 (every slide example exactly 86)
-    mask_extra=22,          # QR 110: 48 × 70 on slides (ex all slides)
+    mask_extra=21,          # QR 110: 48 × 69 on slides (0.5 under the label; v1.1 48 × 70)
     arrow_target=20,        # QR 144 (slides keep the minimum)
     arrow_min=20,
     trunk_clear=12,         # QR 145
     flow_pitch=160,         # slides put regional services in a column instead (QR 63); kept for a flow row
-    label_above=9,          # ex slides 8–9
-    label_below=16,
+    label_above=8.5,        # as the document
+    label_below=14.5,
     vlabel_dx=8,            # ex slide alb "동기식 복제" 8 (document 10)
 )
 
@@ -262,14 +267,14 @@ BADGE_SIZE = 24           # QR 34: every example 24 for every group but the AWS 
 CLOUD_BADGE_SIZE = 32     # QR 19/34
 TITLE_DX_BADGE = 32       # QR 42: title x = box.x + 32 with a badge (24 badge + 8)
 TITLE_DX_PLAIN = 12       # QR 42: box.x + 12 without
-TITLE_DY = 18             # QR 42: title baseline box.y + 18
+TITLE_DY = 17             # QR 42: title baseline box.y + 17 (12px, centered on the 24px badge; v1.1 18 for 14px)
 CLOUD_TITLE_DX = 42       # QR 43
-CLOUD_TITLE_DY = 22       # QR 43
-CIDR_DY = 34              # QR 44: CIDR baseline box.y + 34, same x as the title
+CLOUD_TITLE_DY = 21       # QR 43 (13px, centered on the 32px badge; v1.1 22 for 15px)
+CIDR_DY = 31              # QR 44: CIDR baseline box.y + 31 (title + SUB_PITCH), same x as the title
 HEADER_TAIL = 8           # DESIGN 4.3 #4: box width ≥ title_dx + tw(title) + 8 (same for the CIDR line)
 # A box that shows a CIDR pushes what is nested in it lower (QR 46-47), any group type:
-CIDR_TOP_BOX = (46, 46)   # QR 46: nested box top ≥ box.y + 46 (ex all VPCs → AZ 46; nlb-mtls subnet → SG 46)
-CIDR_TOP_ICON = (50, 46)  # DESIGN 4.4 / QR 47: first icon ≥ box.y + 46 (slides); documents +4 like 32 vs 28
+CIDR_TOP_BOX = (43, 43)   # QR 46: nested box top ≥ box.y + 43: 9 under the 10px CIDR line, rounded (v1.1 46)
+CIDR_TOP_ICON = (47, 43)  # DESIGN 4.4 / QR 47: first icon ≥ box.y + 43 (slides); documents +4 like 32 vs 28
 
 
 @dataclass(frozen=True)
@@ -282,6 +287,8 @@ class GroupStyle:
     label: Optional[str]             # default title; None = no title unless the spec gives one
     top_box: Tuple[float, float]     # (document, slide): nested box top ≥ box.y + this (no CIDR)
     top_icon: Tuple[float, float]    # (document, slide): directly contained icon top ≥ box.y + this (no CIDR)
+    # the rows below give both at v1.1's sizes (title 14px, the Cloud's 15px), as the examples they cite
+    # were measured; text_slots() moves them with the title (below the table: 30 → 29, 40 → 39 …; an icon row 8 under the group badge stays there)
     any_dash: bool = False           # the spec may set `dash` (generic only)
 
     @property
@@ -393,13 +400,13 @@ PANE_RATIO = 0.7          # QR 174: document pane when drawing height > 0.7 × w
 # bottom panel (QR 181; ex nfw, gwlb, tgw step rows; alb, nlb summary)
 PANEL_X = 16              # x = 16, width = canvas − 32
 PANEL_GAP = 16            # y = drawing bottom (the Cloud's) + 16; canvas ends 16 below the panel
-PANEL_FIRST = 26          # first baseline panel.y + 26
-PANEL_PITCH = 24          # rows 24 apart
-PANEL_LAST = 18           # height = 26 + 24 × (rows − 1) + 18 (one row: 44)
+PANEL_FIRST = 25          # first baseline panel.y + 25 (the badge's top 12 under the panel's)
+PANEL_PITCH = 22          # rows 22 apart (badges 4 apart)
+PANEL_LAST = 17           # height = 25 + 22 × (rows − 1) + 17 (one row: 42)
 PANEL_ROW_X = 28          # rows start at x 28 (summary text x = 28; step badge left edge = 28)
-PANEL_BADGE_CX = 38
-PANEL_HOP_X = 56
-PANEL_DESC_GAP = 16       # description x = 56 + widest hop + 16, widths by text_width (0.55 em):
+PANEL_BADGE_CX = 37       # PANEL_ROW_X + BADGE_R
+PANEL_HOP_X = 54          # 8 right of the badge
+PANEL_DESC_GAP = 16       # description x = PANEL_HOP_X + widest hop + 16, widths by text_width (0.55 em):
                           # ex nfw 56 + 107.4 + 16 = 179.4 exactly; tgw 222.6 → 223; gwlb 159.6 → 165
 
 # left legend pane (QR 182; ex nlb-mtls 320 wide, bedrock-dx 456 = left column)
@@ -408,42 +415,112 @@ PANE_W = 300
 PANE_W_WIDE = 320         # when a description would run past PANE_WIDE_LINES lines at 300
 PANE_WIDE_LINES = 4
 PANE_GAP = 24             # AWS Cloud x ≥ pane right + 24 (ex bedrock-dx 472 + 24 = 496)
-PANE_BADGE_CX = 38
-PANE_FIRST_CY = 22        # first badge cy = pane.y + 22; hop baseline cy + 4 at x 56
-PANE_HOP_X = 56
-PANE_DESC_DY = 20         # first description baseline = hop baseline + 20
-PANE_DESC_PITCH = 16
-PANE_WRAP_INSET = 52      # wrap descriptions to pane width − 52
-PANE_NEXT_HOP = 28        # next hop baseline = last description baseline + 28
-PANE_END = 14             # pane bottom = last baseline + 14
+PANE_BADGE_CX = 37
+PANE_FIRST_CY = 21        # first badge cy = pane.y + 21; hop baseline cy + 4 at x 54
+PANE_HOP_X = 54
+PANE_DESC_DY = 18         # first description baseline = hop baseline + 18 (8 between the 10px lines)
+PANE_DESC_PITCH = 14      # = SUB_PITCH
+PANE_WRAP_INSET = 50      # wrap descriptions to pane width − 50
+PANE_NEXT_HOP = 27        # next hop baseline = last description baseline + 27
+PANE_END = 13             # pane bottom = last baseline + 13
 PANE_CLIENT_GAP = 16      # client node icon top ≥ pane bottom + 16 (centered on the pane's center x)
 PANE_OUTER_GAP = 24       # a top-level group below the pane: its top ≥ pane bottom + 24 (ex bedrock-dx 652 + 24 = 676)
 
 # slide plain lines (QR 183; ex slides gwlb, nfw, tgw)
-LINES_BADGE_DX = 10       # badge cx = Cloud.x + 10
-LINES_TEXT_DX = 28        # its text at Cloud.x + 28 (= cx + 18), plain 12px #545B64
-LINES_FIRST_CY = 18       # preferred first badge cy; reuse top space to fit the whole badge (≥ LINES_END clear)
-LINES_TEXT_ONLY_DY = 17   # a text-only line: baseline ≥ Cloud bottom + 17, x = Cloud.x
+LINES_BADGE_DX = 9        # badge cx = Cloud.x + 9
+LINES_TEXT_DX = 26        # its text at Cloud.x + 26 (= cx + 17), plain 10px #545B64
+LINES_FIRST_CY = 17       # preferred first badge cy; reuse top space to fit the whole badge (≥ LINES_END clear)
+LINES_TEXT_ONLY_DY = 16   # a text-only line: baseline ≥ Cloud bottom + 16 (its top 8 under, rounded), x = Cloud.x
 LINES_ITEM_GAP = 20       # text end (text_width, 0.55 em) → next badge's left edge (ex: next cx = end + 30)
-LINES_ROW_PITCH = 24      # a second row of badge items 24 below (DESIGN 4.7)
-LINES_TEXT_PITCH = 16     # text-only lines 16 apart
+LINES_ROW_PITCH = 22      # a second row of badge items 22 below (DESIGN 4.7)
+LINES_TEXT_PITCH = 14     # text-only lines 14 apart
 LINES_MAX = 3
 LINES_END = 4             # text bottom allowance and minimum legend top clearance; include the whole badge too
 
 # --------------------------------------------------------------------------------------
+# Text slots: every number above that holds a line of text or a step badge, from the sizes
+
+def _r(value: float) -> int:
+    return math.floor(value + 0.5)
+
+
+_TOP_ANCHORS = {t: (st.top_box, st.top_icon) for t, st in GROUP_STYLES.items()}   # the table's rows
+_BADGE_SIZES = {t: st.badge_size if st.badge else 0 for t, st in GROUP_STYLES.items()}
+_V11_TITLE_BOTTOM = {False: 18 + 0.25 * 14, True: 22 + 0.25 * 15}                 # … and the title they sat under
+
+
+def text_slots(node: int, sub: int, title: int, cloud: int, cidr: int, proto: int, badge: int, note: int) -> dict:
+    """The offsets that depend on the text sizes: each is a glyph (0.75 × size above its
+    baseline, 0.25 × size below) plus a gap that does not change with the size. layout_text
+    calls it for a scaled draft, so a larger text keeps the same clearances and no more.
+
+    Scalars by constant name, plus GROUP_TOPS {type: (top_box, top_icon)}, CIDR_TOP_BOX /
+    CIDR_TOP_ICON and MODES {mode: its four label fields}."""
+    label_dy = _r(7.5 + 0.75 * node)                 # the label's top 7.5 under its icon
+    title_dy, cloud_dy = _r(12 + 0.43 * title), _r(16 + 0.4 * cloud)   # centered on the 24px / 32px badge
+    cidr_dy = title_dy + 4 + cidr
+    bottoms = {False: title_dy + 0.25 * title, True: cloud_dy + 0.25 * cloud}
+    cidr_bottom = cidr_dy + 0.25 * cidr
+    r, digit = _r(4 + 0.5 * badge), _r(0.35 * badge)
+    hop_x = PANEL_ROW_X + 2 * r + 8
+    tops = {}
+    for t, anchors in _TOP_ANCHORS.items():
+        box, icon = (tuple(_r(bottoms[t == "cloud"] + v - _V11_TITLE_BOTTOM[t == "cloud"]) for v in pair)
+                     for pair in anchors)
+        # an icon row that stood 8 under the group badge (a node on the box's border beside it)
+        # stays there when the title above it is smaller
+        under_badge = _BADGE_SIZES[t] + 8
+        icon = tuple(max(v, under_badge) if anchor >= under_badge else v for v, anchor in zip(icon, anchors[1]))
+        tops[t] = (box, icon)
+    whole = lambda v: int(v) if v == int(v) else v   # noqa: E731  (9 at 12px, 8.5 at 10px)
+    label = dict(label_bottom=_r(8.5 + 0.25 * node), label_above=whole(6 + 0.25 * proto),
+                 label_below=whole(7 + 0.75 * proto))
+    return dict(
+        NODE_LABEL_DY=label_dy, SUB_PITCH=4 + sub, TITLE_DY=title_dy, CLOUD_TITLE_DY=cloud_dy, CIDR_DY=cidr_dy,
+        BADGE_R=r, BADGE_DY=r + 4, BADGE_TEXT_DY=digit, VBADGE_DX=r + 12,
+        PANEL_FIRST=12 + r + digit, PANEL_PITCH=2 * r + 4, PANEL_LAST=12 + r - digit,
+        PANEL_BADGE_CX=PANEL_ROW_X + r, PANEL_HOP_X=hop_x,
+        PANE_FIRST_CY=12 + r, PANE_BADGE_CX=PANEL_ROW_X + r, PANE_HOP_X=hop_x, PANE_DESC_DY=8 + note,
+        PANE_DESC_PITCH=4 + note, PANE_WRAP_INSET=hop_x - 4, PANE_NEXT_HOP=_r(0.25 * note + 11 + r + digit),
+        PANE_END=r + 4,
+        LINES_BADGE_DX=r, LINES_TEXT_DX=2 * r + 8, LINES_FIRST_CY=r + 8, LINES_TEXT_ONLY_DY=_r(8 + 0.75 * note),
+        LINES_ROW_PITCH=2 * r + 4, LINES_TEXT_PITCH=4 + note,
+        CIDR_TOP_BOX=(_r(cidr_bottom + 9),) * 2, CIDR_TOP_ICON=(_r(cidr_bottom + 13), _r(cidr_bottom + 9)),
+        GROUP_TOPS=tops,
+        MODES={"document": dict(label, mask_extra=_r(label_dy + 0.25 * node + 2.5)),
+               "slide": dict(label, mask_extra=_r(label_dy + 0.25 * node + 0.5))},
+    )
+
+
+def _slots_here() -> dict:
+    return text_slots(node=TEXT_NODE.size, sub=TEXT_SUB.size, title=TEXT_TITLE_SIZE, cloud=TEXT_CLOUD_TITLE.size,
+                      cidr=TEXT_CIDR.size, proto=TEXT_PROTO.size, badge=TEXT_BADGE.size, note=TEXT_NOTE.size)
+
+
+_SLOTS = _slots_here()
+GROUP_STYLES = {t: replace(st, top_box=_SLOTS["GROUP_TOPS"][t][0], top_icon=_SLOTS["GROUP_TOPS"][t][1])
+                for t, st in GROUP_STYLES.items()}
+# the constants written out above are what the sizes give
+assert all(globals()[name] == value for name, value in _SLOTS.items() if name not in ("GROUP_TOPS", "MODES")), \
+    {name: (globals()[name], value) for name, value in _SLOTS.items()
+     if name not in ("GROUP_TOPS", "MODES") and globals()[name] != value}
+assert all(getattr(MODES[m], field) == value for m, fields in _SLOTS["MODES"].items() for field, value in fields.items())
+
+# --------------------------------------------------------------------------------------
 # Canvas and slide fit (QR 185-192; svg2pptx MARGIN 0.25 in, TITLE_H 0.75 in, 13.333 × 7.5 in)
 
-# The largest canvas on which 12px text (MIN_FONT: the smallest a draft may use, and the
-# note's size) comes out at ≥ 10pt; a draft whose smallest text is F px fits F / 12 times it.
-SLIDE_MAX_W = 1108                     # QR 190: ≤ 1108 × 540 titled for text ≥ 10pt (slide_pt rounded down)
-SLIDE_MAX_H = {True: 540, False: 600}  # titled / untitled (QR 190-191; untitled 604.8 kept at 600)
+# The largest canvas on which 10px text (MIN_FONT: the smallest a draft may use, and the
+# note's size) comes out at ≥ 10pt: 1px = 1pt, so the slide's own area; a draft whose smallest
+# text is F px fits F / 10 times it (12px: 1108 × 540 titled, × 604 untitled).
+SLIDE_MAX_W = 924                      # QR 190: ≤ 924 × 450 titled for text ≥ 10pt
+SLIDE_MAX_H = {True: 450, False: 504}  # titled / untitled (QR 190-191)
 SLIDE_AVAIL_W_PT = 924                 # (13.333 in − 2 × 0.25 in) × 72
 SLIDE_AVAIL_H_PT = {True: 450, False: 504}   # 7.5 in − 2 × 0.25 in (− 0.75 in title) in pt
 SLIDE_MIN_PT = 10                      # svg2pptx MIN_PT
 SLIDE_FLOOR_PT = 8                     # svg2pptx FLOOR_PT
 DOCUMENT_COLUMN_PX = 1200             # the width a document shows the drawing at (policy; never upscale)
-DOCUMENT_TARGET_PX = 11
-DOCUMENT_FLOOR_PX = 9
+DOCUMENT_TARGET_PX = 10
+DOCUMENT_FLOOR_PX = 8
 
 
 def effective_text(mode: str, canvas_w: float, canvas_h: float, min_px: float,
@@ -469,7 +546,7 @@ def slide_pt(w: float, h: float, title: bool = True, px: float = MIN_FONT) -> fl
 
 def slide_max(title: bool = True, px: float = MIN_FONT) -> Tuple[int, int]:
     """The largest canvas (w, h) on which px-size text still comes out at ≥ SLIDE_MIN_PT:
-    SLIDE_MAX_* (set for 12px text) scaled by px / 12."""
+    SLIDE_MAX_* (set for MIN_FONT text) scaled by px / MIN_FONT."""
     return (math.floor(SLIDE_MAX_W * px / MIN_FONT), math.floor(SLIDE_MAX_H[bool(title)] * px / MIN_FONT))
 
 

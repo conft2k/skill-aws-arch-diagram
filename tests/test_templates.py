@@ -4,7 +4,8 @@
     python3 tests/test_templates.py
 
 Each template is run through layout.py's main() as a document, a titled slide and an untitled
-slide (a `mode: slide` template, the slide twin of a document template, as a slide only); the engine's last line must be a plain `Layout OK` (no rule violation left) and no
+slide; a template with a slide twin (<name>-slide.layout.yaml) as a document only, and the twin
+as a slide only. The engine's last line must be a plain `Layout OK` (no rule violation left) and no
 `rule:` line may be printed. The corpus also tags them good; this test fails the suite when one
 stops passing.
 """
@@ -35,8 +36,9 @@ class Templates(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for spec in TEMPLATES:
                 slide_only = "\nmode: slide" in spec.read_text(encoding="utf-8")
+                document_only = spec.with_name(spec.name.replace(".layout.yaml", "-slide.layout.yaml")) in TEMPLATES
                 for mode, args in MODES.items():
-                    if slide_only and mode == "document":
+                    if (slide_only and mode == "document") or (document_only and mode != "document"):
                         continue
                     with self.subTest(template=spec.name, mode=mode):
                         out = io.StringIO()

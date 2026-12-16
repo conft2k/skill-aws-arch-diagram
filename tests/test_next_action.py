@@ -6,6 +6,8 @@ NEXT is the one definition of the `next:` texts (N1 … N11); the order is conte
 request list), story (the steps), then how the drawing looks.
 """
 import json
+import math
+import re
 import sys
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -19,6 +21,14 @@ import layout  # noqa: E402
 import layout_const as K  # noqa: E402
 
 FIX = ROOT / "tests/fixtures/story"
+TARGET, FLOOR = K.DOCUMENT_TARGET_PX, K.DOCUMENT_FLOOR_PX      # the document's text sizes, in px
+UNDER = FLOOR - 0.2                                           # a document text under the floor
+
+
+def need(factor, actual, target=TARGET):
+    """The text_scale the tune line names: the factor that reaches the target, rounded up to 0.01."""
+    return f"{math.ceil(factor * target / actual * 100 - 1e-9) / 100:.2f}"
+
 FIT = "rule: R-fit FIT smallest text (12px, 'x') comes out at 9.5px"
 F3 = "rule: R-flow F3 a crossing"
 SLIDE = "SLIDE TOO SMALL smallest text …"
@@ -59,7 +69,7 @@ MEDIUM = "REQUEST MEDIUM request.medium: the request is a document, this run dra
 
 
 def test_request_comes_first():
-    line = layout.next_action(spec(), 3, None, [F3, "rule: checker error boom"], text(8.0),
+    line = layout.next_action(spec(), 3, None, [F3, "rule: checker error boom"], text(FLOOR - 1),
                               request=[MISSING, MISSING], story=[BREAK])
     assert line == "next: 2 REQUEST problems above — draw the missing items; do not edit request: to pass"
 
@@ -81,15 +91,15 @@ def test_request_next_says_what_to_do_for_each_kind():
 
 
 def test_story_comes_before_problems_and_rules():
-    line = layout.next_action(spec(), 3, None, [F3, "rule: checker error boom"], text(8.0), story=[BREAK])
+    line = layout.next_action(spec(), 3, None, [F3, "rule: checker error boom"], text(FLOOR - 1), story=[BREAK])
     assert line == ("next: step 5 does not continue step 4 — check that its badge is on a line of the path "
                     "its legend row names (steps: above)")
 
 
 def test_checker_error_then_problems_and_other_rules():
-    assert which(layout.next_action(spec(), 2, None, [F3, "rule: checker error boom"], text(8.0))) == "N8"
+    assert which(layout.next_action(spec(), 2, None, [F3, "rule: checker error boom"], text(FLOOR - 1))) == "N8"
     for problems, verdict in ((1, []), (0, [F3]), (0, [F3, FIT]), (2, [FIT])):
-        assert layout.next_action(spec(), problems, None, verdict, text(9.5)) == layout.NEXT["N2"]
+        assert layout.next_action(spec(), problems, None, verdict, text(FLOOR + 0.5)) == layout.NEXT["N2"]
 
 
 def test_nothing_left():
@@ -100,10 +110,10 @@ def test_nothing_left():
 # ---- R-fit: decided on the first run
 
 def test_under_the_floor_stops_tuning_and_stays_in_the_medium():
-    doc = ("next: text under the floor (8.8 < 9px): stop tuning — split the diagram (by Region or by flow) "
-           "as a document, or ask the user")
-    assert layout.next_action(spec(), 0, None, [FIT], text(8.8)) == doc
-    assert layout.next_action(spec(medium="document"), 0, None, [FIT], text(8.8)) == doc
+    doc = (f"next: text under the floor ({UNDER} < {FLOOR}px): stop tuning — split the diagram (by Region or "
+           "by flow) as a document, or ask the user")
+    assert layout.next_action(spec(), 0, None, [FIT], text(UNDER)) == doc
+    assert layout.next_action(spec(medium="document"), 0, None, [FIT], text(UNDER)) == doc
     slide = "next: text under the floor (7.5 < 8pt): stop tuning — split over slides, or ask the user"
     assert layout.next_action(spec("slide"), 0, SLIDE, [FIT], text(7.5, "slide")) == slide
     assert layout.next_action(spec("slide", medium="both"), 0, SLIDE, [FIT], text(7.5, "slide")) == slide
@@ -113,15 +123,15 @@ def test_under_the_floor_stops_tuning_and_stays_in_the_medium():
 
 
 def test_tune_names_a_text_scale_and_the_budget():
-    assert layout.next_action(spec(), 0, None, [FIT], text(10.0)) == (
-        "next: R-fit: tune size or width (text_scale ≈ 1.10; widest column: --explain) — at most two tuning "
+    assert layout.next_action(spec(), 0, None, [FIT], text(TARGET - 1)) == (
+        f"next: R-fit: tune size or width (text_scale ≈ {need(1, TARGET - 1)}; widest column: --explain) — at most two tuning "
         "runs after the first draft, then split as a document or ask")
-    twice = layout.next_action(spec(factor=1.21, steps=(1.1, 1.1)), 0, None, [FIT], text(10.5))
+    twice = layout.next_action(spec(factor=1.21, steps=(1.1, 1.1)), 0, None, [FIT], text(TARGET - 0.5))
     assert twice.endswith("then split as a document or ask (auto already enlarged twice)")
-    assert "text_scale ≈ 1.27;" in twice
-    far = layout.next_action(spec(factor=1.5, scale=1.5), 0, None, [FIT], text(9.1))     # 1.5 × 11 / 9.1
-    assert "text_scale ≈ 1.82;" in far
-    fixed = layout.next_action(spec(factor=1.21, scale=1.21, steps=(1.1, 1.1)), 0, None, [FIT], text(10.5))
+    assert f"text_scale ≈ {need(1.21, TARGET - 0.5)};" in twice
+    far = layout.next_action(spec(factor=1.5, scale=1.5), 0, None, [FIT], text(FLOOR + 0.1))
+    assert f"text_scale ≈ {need(1.5, FLOOR + 0.1)};" in far
+    fixed = layout.next_action(spec(factor=1.21, scale=1.21, steps=(1.1, 1.1)), 0, None, [FIT], text(TARGET - 0.5))
     assert fixed.endswith("or ask")
 
 
@@ -252,10 +262,13 @@ def test_under_the_floor_a_document_request_is_not_told_to_become_a_slide(capsys
     rc, out = run_dict(capsys, tmp_path, wide(request_))
     assert rc == 0
     warning = next(line for line in out if line.startswith("warning: smallest text"))
-    assert warning == ("warning: smallest text 8.8px below target 11px and floor 9px; split the diagram"
-                       + (" or write a mode: slide spec" if slide_advice else ""))
-    assert out[-2] == ("next: text under the floor (8.8 < 9px): stop tuning — split the diagram (by Region or "
-                       "by flow) as a document, or ask the user")
+    canvas = next(line for line in out if line.startswith("canvas: "))
+    actual = re.search(r"→ ([\d.]+)px in a ", canvas).group(1)
+    assert float(actual) < FLOOR
+    assert warning == (f"warning: smallest text {actual}px below target {TARGET}px and floor {FLOOR}px; "
+                       "split the diagram" + (" or write a mode: slide spec" if slide_advice else ""))
+    assert out[-2] == (f"next: text under the floor ({actual} < {FLOOR}px): stop tuning — split the diagram (by "
+                       "Region or by flow) as a document, or ask the user")
     assert out[-1].startswith("Layout OK — 1 rule violation remains (R-fit FIT ×1): text-size issue only")
 
 

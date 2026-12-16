@@ -4,6 +4,7 @@
 # node/edge captions and two note lines to keep titled-slide text at least 10pt.
 name: serverless-order-pipeline-1
 mode: slide
+text_scale: 1.2     # 12px secondary text (14px labels): the sizes this slide was laid out with, ≥ 10pt titled
 cols: [users, edge, x0, x1, x2, x3, x4, x5]
 rows: [web, sync, ana]
 

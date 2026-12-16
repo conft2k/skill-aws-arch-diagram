@@ -1185,15 +1185,17 @@ def xy_built(d, mode):
 class SlideTextSize(unittest.TestCase):
     """SLIDE TOO SMALL weighs the smallest text the draft draws, at the size svg2pptx gives
     it on the slide — not a 12px text the draft may not have. r2-overlay-mixed's smallest is
-    14px: its 674 × 550 titled slide comes out at 11.45pt (12px would be 9.8pt), no warning;
-    tw-long draws 12px text on 554 × 544 titled, 9.9pt, still warned. The deck agrees."""
+    14px: its 674 × 550 titled slide comes out at 11.45pt (12px would be 9.8pt), no warning
+    (v1.1 sizes, tests/legacy_type.py); tw-long drawn without enlargement is still warned.
+    The deck agrees."""
 
     def drawn(self, case):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "t.draft.svg"
             buf = io.StringIO()
             with redirect_stdout(buf):
-                layout.main([str(CORPUS / f"{case}.layout.yaml"), "-o", str(out), "--mode", "slide"])
+                source = case if isinstance(case, Path) else CORPUS / f"{case}.layout.yaml"
+                layout.main([str(source), "-o", str(out), "--mode", "slide"])
             return buf.getvalue(), self.deck_min_pt(out)
 
     @staticmethod
@@ -1263,10 +1265,22 @@ class SlideTextSize(unittest.TestCase):
         self.assertAlmostEqual(deck_pt, 12 * 450 / 378, delta=0.01)
 
     def test_text_under_10pt_still_warns(self):
-        text, deck_pt = self.drawn("twin/tw-long")
-        self.assertIn("SLIDE TOO SMALL smallest text (12px, ", text)
-        self.assertIn("comes out at 9.9pt (< 10) at 554 × 544: 4px too tall for 1108 × 540", text)
-        self.assertAlmostEqual(deck_pt, 12 * 450 / 544, delta=0.01)       # 9.93pt in the deck
+        """tw-long with the enlargement off: the smallest text the engine draws, on a canvas
+        taller than the slide's area, comes out under 10pt; the deck agrees."""
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / "tw-long.layout.yaml"
+            src.write_text((CORPUS / "twin/tw-long.layout.yaml").read_text(encoding="utf-8") + "\ntext_scale: off\n",
+                           encoding="utf-8")
+            text, deck_pt = self.drawn(src)
+        w, h = map(int, re.search(r"canvas: (\d+) × (\d+) \(slide\)", text).groups())
+        max_h = K.SLIDE_MAX_H[True]
+        self.assertGreater(h, max_h)
+        self.assertLess(w / h, K.SLIDE_MAX_W / max_h)                      # the height decides
+        pt = K.MIN_FONT * K.SLIDE_AVAIL_H_PT[True] / h
+        self.assertIn(f"SLIDE TOO SMALL smallest text ({K.MIN_FONT}px, ", text)
+        self.assertIn(f"comes out at {pt:.1f}pt (< {K.SLIDE_MIN_PT}) at {w} × {h}: {h - max_h}px too tall for "
+                      f"{K.SLIDE_MAX_W} × {max_h}", text)
+        self.assertAlmostEqual(deck_pt, pt, delta=0.01)
         self.assertLess(deck_pt, K.SLIDE_MIN_PT)
 
 
@@ -2337,7 +2351,7 @@ class CLI(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("canvas: ", text)
         self.assertRegex(text, r"smallest text \d+px → ")
-        self.assertIn(f"in a {K.DOCUMENT_COLUMN_PX}px column (target 11)", text)
+        self.assertIn(f"in a {K.DOCUMENT_COLUMN_PX}px column (target {K.DOCUMENT_TARGET_PX})", text)
         self.assertRegex(text, r"note: (pane|panel), 3 steps")
         self.assertIn("icons (8 nodes): ", text)
         self.assertIn("x col ", text)

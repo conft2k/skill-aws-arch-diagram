@@ -40,7 +40,7 @@ CASES = [
     ("bench/engine1-egress", ("--mode", "document")),     # RT1 / RT4 on route tables and their hub
     ("flowcol/r3-xy-30", ("--mode", "document", "--explain")),   # moved-xy warnings, --explain chains
     ("twin/grid", ("--mode", "document")),                # an overlay header warning naming a subnet copy
-    ("qa/t2-false-junction", ("--mode", "slide")),        # hard placement warnings
+    ("xy/xy-off", ("--mode", "slide")),                   # hard placement warnings
     ("qa/t1-privatelink", ("--mode", "slide")),           # hand placement try, selection skips, B1 / F1 / F3
     ("twin/three", ("--mode", "slide")),                  # selection: an overlay header flipped
 ]

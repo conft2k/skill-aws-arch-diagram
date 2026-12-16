@@ -17,6 +17,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import pytest  # noqa: E402
+import legacy_type  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _v11_type():
+    """The coordinates below reproduce drawings made with the v1.1 text sizes (see legacy_type)."""
+    with legacy_type.scope():
+        yield
+
 
 import check_layout as CL  # noqa: E402
 import embed  # noqa: E402
@@ -301,7 +313,7 @@ class InsetTest(unittest.TestCase):
                 if not p or r["overlay"] or r["type"] in K.OVERLAY_TYPES:
                     continue
                 with self.subTest(draft=d.name, child=r["type"], at=(r["x"], r["y"])):
-                    self.assertGreaterEqual(min(r["x"] - p["x"], p["x1"] - r["x1"], p["y1"] - r["y1"]), K.SLIDE.pad)
+                    self.assertGreaterEqual(min(r["x"] - p["x"], p["x1"] - r["x1"], p["y1"] - r["y1"]), K.MODES["slide"].pad)
 
     def test_az_gap(self):
         for d in scoped_drafts():
@@ -320,9 +332,9 @@ class InsetTest(unittest.TestCase):
                     if not between:
                         self.assertGreaterEqual(b["y"] - a["y1"], 8)
                     elif d.mode == "slide":
-                        self.assertEqual(b["y"] - a["y1"], SLIDE_AZ_GAPS.get(d.name, K.SLIDE.az_gap))
+                        self.assertEqual(b["y"] - a["y1"], SLIDE_AZ_GAPS.get(d.name, K.MODES["slide"].az_gap))
                     elif "example" not in d.name and "bedrock" not in d.name:
-                        self.assertGreaterEqual(b["y"] - a["y1"], K.DOCUMENT.az_gap)
+                        self.assertGreaterEqual(b["y"] - a["y1"], K.MODES["document"].az_gap)
 
     def test_slide_az_gap_without_extra_requirements(self):
         """An unconstrained slide uses the minimum, keeping the default compact."""
@@ -341,7 +353,7 @@ class InsetTest(unittest.TestCase):
         })
         geom = layout_solve.solve(spec, [])
         gap = geom.groups["az.2"].rect.y0 - geom.groups["az.1"].rect.y1
-        self.assertEqual(gap, K.SLIDE.az_gap)
+        self.assertEqual(gap, K.MODES["slide"].az_gap)
 
 
 class EdgeTest(unittest.TestCase):
@@ -509,7 +521,7 @@ class ConstTest(unittest.TestCase):
                         self.assertLessEqual(gap, K.LABEL_REACH)
                         self.assertGreaterEqual(gap, K.LINE_CLEAR)
             self.assertEqual(m.arrow_min, K.MIN_ARROW)
-        self.assertEqual(K.SLIDE.trunk_clear, K.HUG_CLEAR)
+        self.assertEqual(K.MODES["slide"].trunk_clear, K.HUG_CLEAR)
         self.assertLess(K.JUNCTION_DOT_R, K.BADGE_R)           # a step badge is never read as a junction dot
         self.assertLess(K.JOIN_REACH, K.END_REACH)
         self.assertLess(K.ON_LINE_GAP, K.IN_LINE_GAP)
@@ -631,7 +643,7 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(sp.cloud_id(), "cloud")
         self.assertEqual(sp.node_chain("n"), ["r", "cloud"])
         self.assertEqual(sp.kind("r"), "group")
-        self.assertIs(sp.const, K.DOCUMENT)
+        self.assertIs(sp.const, K.MODES["document"])
         with self.assertRaises(M.SpecError) as cm:
             raise M.SpecError(["nodes[0] n: bad"])
         self.assertEqual(cm.exception.problems, ["nodes[0] n: bad"])

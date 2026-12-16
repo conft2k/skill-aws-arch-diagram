@@ -83,7 +83,7 @@ layers) are in layout_const.py. Python 3.9, standard library only (PyYAML in W1)
         nb    = layout_note.block(spec, geom, place=nb0.place, width=nb0.w if nb0.place == "pane" else None)
         (a slide whose geom is under 10pt with geom.diag_y > 0 runs these four steps again
         with a decision set putting all open pairs on x and keeps the larger text: the weighing counts
-        x and y px alike, while the 1108 × 540 frame makes a px of height cost about twice
+        x and y px alike, while the 924 × 450 frame makes a px of height cost about twice
         a px of width)
         edges, warns = layout_route.draw(spec, geom)
         elements = layout_solve.draw(spec, geom) + edges + nb.elements + raw elements
@@ -186,7 +186,7 @@ Note rects (W4 computes them; W2 needs only place/w/h):
          fit its radius and half-stroke below the last baseline + 4 by reusing empty top
          space (keep ≥ 4 px clear of the drawing), then grow h for any remaining excess.
          rect = Box(cloud.x0, drawing.y1, rightmost text end, drawing.y1 + h), w its width.
-         Items: a step = badge + "{hop} {desc}" as one grey 12px line; text-only notes:
+         Items: a step = badge + "{hop} {desc}" as one grey 10px line; text-only notes:
          the summary, then each row as "{label} {text}" (W6's slide specs follow this)
   none   below() = 0
 "cloud" is spec.cloud_id(), the first group of type cloud. Pane Requirements (W4):
@@ -413,7 +413,7 @@ is a list of one-line strings, each starting with the spec location ("nodes[3] n
     the slide spec's empty `att` column no longer needed; a Spoke RT above-left of a
     Security VPC no longer pushes its rows, and the spoke VPC AZ sharing them, down; the
     centralized-egress spec's empty `sp` column no longer needed). The weighing counts x
-    and y px alike; a slide frame (1108 × 540) does not: when the final geometry of a slide
+    and y px alike; a slide frame (924 × 450) does not: when the final geometry of a slide
     is under 10pt with pairs on y (Geometry.diag_y: every box pair the final solve kept
     apart on y), W5 builds again with every open pair on x in a second decision set and keeps
     the larger text (slides/nfw without `att` and without the stacked-between rule: y 1036 ×
@@ -594,8 +594,8 @@ class Assoc:
 class Node:
     id: str                         # expanded id ("nat.1")
     icon: str                       # resolved bundle ref "set/name"
-    label: str                      # 14px label (per-instance value picked)
-    sub: List[str] = field(default_factory=list)   # 12px sub-caption lines
+    label: str                      # node label (per-instance value picked)
+    sub: List[str] = field(default_factory=list)   # 10px sub-caption lines
     parent: Optional[str] = None    # containing group (`in`); for `on` nodes the VPC's parent; None = top level
     col: Optional[str] = None       # col track; colspan: first track (None = flow-row node)
     col2: Optional[str] = None      # colspan last track (`at: [b1..b2, r]`), None = no span
@@ -624,8 +624,8 @@ class Edge:
     op: str                         # "->" "<->" "--" "..>" "<..>" ".."
     a_kind: str = "node"            # "node" | "group"
     b_kind: str = "node"
-    label: Optional[str] = None     # protocol / port, 12px #232F3E
-    verb: Optional[str] = None      # verb / attachment type, 12px #545B64
+    label: Optional[str] = None     # protocol / port, 10px #232F3E
+    verb: Optional[str] = None      # verb / attachment type, 10px #545B64
     step: Optional[int] = None      # badge number on this instance (resolved)
     step_at: Union[str, Place] = "mid"     # mid | start | end | gap | stem | branch | Place
     label_at: Union[None, str, Place] = None   # None = auto; above | below | left | right | Place
@@ -705,7 +705,7 @@ class RequestSpec:
 class Spec:
     name: str                       # output stem (<name>.draft.svg)
     mode: str = "document"          # document | slide
-    title: bool = True              # slide: a title band above the diagram (540 vs 600 limit)
+    title: bool = True              # slide: a title band above the diagram (450pt vs 504pt high for the drawing)
     S: float = K.S_DEFAULT          # node icon size
     font: str = K.FONT_FAMILY_DEFAULT   # root font-family attribute value
     cols: List[Track] = field(default_factory=list)
@@ -1315,7 +1315,7 @@ def el_circle(cx: float, cy: float, r: float, fill: str, *, z: int = K.Z_BADGE, 
 
 
 def el_badge(cx: float, cy: float, n: int, *, z: int = K.Z_BADGE, owner: str = "") -> List[Element]:
-    """A step badge: circle r 10 #232F3E, digit 12px 700 #FFFFFF at baseline cy + 4 (QR 158)."""
+    """A step badge: circle r 10 #232F3E, digit 10px 700 #FFFFFF at baseline cy + 4 (QR 158)."""
     st = K.TEXT_BADGE
     digit = TextLine(str(n), cx, cy + K.BADGE_TEXT_DY, st.size, st.fill, st.weight, "middle")
     return [el_circle(cx, cy, K.BADGE_R, K.BADGE_FILL, z=z, owner=owner), el_text(digit, z=z, owner=owner)]

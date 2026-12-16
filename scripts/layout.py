@@ -360,7 +360,7 @@ def drawn_text(spec: Spec, svg: bytes):
     return K.effective_text(spec.mode, vb[2], vb[3], t[0], spec.title), t, (vb[2], vb[3])
 
 
-# check_layout's fixed answers that change a text's size (SMALL TEXT raises it to 12px; CIDR
+# check_layout's fixed answers that change a text's size (SMALL TEXT raises it to MIN_FONT; CIDR
 # IN TITLE uses the scoped CIDR font on its own line): a round showing one is judged on its
 # draft after fix_pass, as the written draft will be.
 TEXT_SIZE_FIXES = {"SMALL TEXT", "CIDR IN TITLE"}
@@ -403,7 +403,7 @@ def build_at_size(spec: Spec, extra: Sequence[Requirement], skip: Dict[int, int]
     decisions = decisions or layout_solve.Decisions()
     b = _build(spec, extra, skip, place, source, decisions=decisions, **route_kw)
     if decisions.diag is None and b.geom.diag_y and slide_problem(spec, b.feedback_svg):
-        # the solve weighs a diagonal pair's x and y growth px for px, but a 1108 × 540
+        # the solve weighs a diagonal pair's x and y growth px for px, but a 924 × 450
         # slide has half the room down: with the pairs put on y leaving the text under
         # 10pt, build again with every pair on x and keep the larger text (both passes
         # solve the note too, so its place and size follow the geometry it sits on)
@@ -2091,7 +2091,8 @@ def render_readable(spec: Spec, source: str, scratch: Path, no_check: bool = Fal
         if t is None or actual >= target:
             break
         trial = copy.deepcopy(b.spec)
-        step = min(1.8, target / actual)
+        # at least one whole px on the smallest text: a smaller step rounds back to the same sizes
+        step = min(1.8, max(target / actual, 1 + 0.5 / t[0] + 1e-9))
         if gentle:
             step = min(step, 1 + 1 / t[0])
         trial.font_factor *= step
@@ -3020,8 +3021,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--mode", choices=K.MODES_ORDER, help="override the spec's mode")
     t = ap.add_mutually_exclusive_group()
     t.add_argument("--title", dest="title", action="store_true", default=None,
-                   help="slide with a title band (540 high)")
-    t.add_argument("--no-title", dest="title", action="store_false", help="slide without one (600 high)")
+                   help="slide with a title band (450pt high for the drawing)")
+    t.add_argument("--no-title", dest="title", action="store_false", help="slide without one (504pt high)")
     ap.add_argument("--explain", action="store_true", help="print which constraints set each track")
     ap.add_argument("--no-check", action="store_true", help="skip the in-process check and its feedback rounds")
     a = ap.parse_args(argv)

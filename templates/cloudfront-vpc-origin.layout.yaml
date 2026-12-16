@@ -1,10 +1,13 @@
 # Starter template: Users → CloudFront → VPC origin → internal ALB in private subnets → ECS tasks (Fargate) in two AZs.
 # Copy it into your scratchpad and change the lines marked EDIT; every other line already draws cleanly.
-# One spec for both media: it passes R-fit as a document (≥ 11px in a 760px column) and as a slide (≥ 10pt), titled or not.
-# The document canvas is ~880px wide with its text auto-enlarged to 16px (13.8px in a 760px column); each column you add (a DB tier) or a longer
-# label or note row widens it: re-run and, if the summary drops under 11px, set text_scale (e.g. 1.3) or shorten.
+# One spec for both media: it passes R-fit as a document (≥ 10px in a 1200px column) and as a slide (≥ 10pt), titled or not.
+# text_scale 1.2 draws 12px text, the size a slide of this shape needs (10.1pt titled, 11.0pt untitled); the document
+# is ~1020px wide, inside the 1200px column, so its text stays 12px. For a document only, delete the key: the text is
+# then 10px. Each column you add (a DB tier) or a longer label or note row widens the slide: re-run and, if the
+# summary drops under 10pt, shorten.
 name: cloudfront-vpc-origin             # EDIT: the output stem (<name>.draft.svg)
 mode: document                          # document, or slide for a deck (the same spec passes both)
+text_scale: 1.2                         # one key for both media (see above)
 cols: [users, cf, alb, task, igw]       # tiers left → right; igw: right of the VPC's columns, so the IGW goes on its right border
 rows: [az1, main, az2]                  # one row per AZ; main is the gap row the ALB and the IGW sit on
 

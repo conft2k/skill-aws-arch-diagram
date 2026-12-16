@@ -94,7 +94,7 @@ def test_verdict_uses_each_part_in_spec_order(tmp_path, index, direction, expect
             + [violation("R-fit", shortfall, 2)],
             codes=["LINE OFF CANVAS"] * clipping + ["LINE OVER TEXT"] * (checks - clipping),
             warnings=["edge:0 drew VH instead of HV"] * misses,
-            canvas=[area, 1],
+            canvas=[1, area],      # a width inside the document column: the text keeps its size
         )
 
     got = compare(tmp_path, report(scored(current_parts)), report(scored(baseline_parts)))
@@ -144,8 +144,9 @@ def test_filtered_run_compares_only_matching_baseline_runs(tmp_path):
 
 
 def test_fit_uses_effective_text_when_no_fit_violation_was_recorded(tmp_path):
-    base = report(run(text={"actual": 9, "target": 11}))
-    now = report(run(text={"actual": 10, "target": 11}))
+    target = C.K.DOCUMENT_TARGET_PX
+    base = report(run(text={"actual": target - 2, "target": target}))
+    now = report(run(text={"actual": target - 1, "target": target}))
     got = compare(tmp_path, now, base)
     assert got["runs"][0]["verdict"] == "better"
     assert got["runs"][0]["baseline_verdict"][4] == 2
@@ -266,16 +267,18 @@ def test_draft_shortfall_precedes_smaller_area_despite_rounded_fit_cost(tmp_path
         violations = rules.fit_rules(SimpleNamespace(mode="document", title=False), rules.Drawn.parse(svg))
         return report(run(canvas=[w, h], title=False, rule_checked=True,
                           violations=[v.as_dict() for v in violations],
-                          text={"actual": round(actual, 3), "target": 11}))
+                          text={"actual": round(actual, 3), "target": target}))
 
     scale = C.K.DOCUMENT_COLUMN_PX / 760          # the widths below are for a 760px column
+    target = C.K.DOCUMENT_TARGET_PX
+    cost = round(target - 12 * 760 / 1000, 2)     # both drafts round to this cost
     width *= scale
     before, now = recorded(1000 * scale, 1000), recorded(width, 999)
-    assert before["runs"][0]["violations"][0]["cost"] == now["runs"][0]["violations"][0]["cost"] == 1.88
+    assert before["runs"][0]["violations"][0]["cost"] == now["runs"][0]["violations"][0]["cost"] == cost
     got = compare(tmp_path, now, before, drawing(width, 999), drawing(1000 * scale, 1000))
     assert got["runs"][0]["verdict"] == "worse"
     assert got["runs"][0]["current_verdict"][4] > got["runs"][0]["baseline_verdict"][4]
-    assert got["runs"][0]["current_verdict"][4] == pytest.approx(11 - 12 * C.K.DOCUMENT_COLUMN_PX / width)
+    assert got["runs"][0]["current_verdict"][4] == pytest.approx(target - 12 * C.K.DOCUMENT_COLUMN_PX / width)
 
 
 @pytest.mark.parametrize("expect,old_result,new_result", [

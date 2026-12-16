@@ -99,6 +99,13 @@ class Draft:
         root = ET.parse(path).getroot()
         self.text_scale = float(root.get("data-text-scale", "1"))
         self.font_steps = layout_text.svg_steps(root)
+        # the text sizes and offsets the engine uses at this draft's text scale (a draft drawn
+        # with other base sizes than layout_const's is not read: see tests/legacy_type.py)
+        with layout_text.font_context(layout_text.svg_factor(root), self.font_steps):
+            self.k = dict(title=K.TEXT_TITLE_SIZE, title_reach=K.CLOUD_TITLE_DY + 8, cidr=K.TEXT_CIDR.size,
+                          cidr_pitch=K.CIDR_DY - K.TITLE_DY, label=K.label_size() - 1,
+                          label_reach=K.NODE_LABEL_DY + 12, sub=K.TEXT_SUB.size, sub_pitch=K.SUB_PITCH,
+                          digit_dy=K.BADGE_TEXT_DY, badge_dy=K.BADGE_DY, vbadge_dx=K.VBADGE_DX)
         vb = root.get("viewBox", "0 0 0 0").split()
         self.canvas = (num(vb[2]), num(vb[3]))
         self.texts, self.rects, self.images, self.lines, self.circles = [], [], [], [], []
@@ -109,9 +116,6 @@ class Draft:
         self._badges()
         self._nets()
         self._leftover_texts()
-
-    def font_px(self, size):
-        return layout_text.font_size(size, self.text_scale, self.font_steps)
 
     # -- raw element walk (translate offsets applied, <g id> wrappers transparent) --------
     def _walk(self, el, ox, oy):
@@ -176,18 +180,18 @@ class Draft:
             title = None
             best = None
             for t in self.texts:
-                if t["used"] or t["anchor"] != "start" or t["weight"] not in ("600", "700", "bold") or t["fs"] < self.font_px(14):
+                if t["used"] or t["anchor"] != "start" or t["weight"] not in ("600", "700", "bold") or t["fs"] < self.k["title"]:
                     continue
                 dx, dy = t["x"] - b[0], t["y"] - b[1]
-                if 0 <= dx <= 50 and 0 < dy <= 30 * self.text_scale and (best is None or dy + dx < best[0]):
+                if 0 <= dx <= 50 and 0 < dy <= self.k["title_reach"] and (best is None or dy + dx < best[0]):
                     best = (dy + dx, t)
             cidr = None
             if best:
                 title = best[1]
                 title["used"] = "group"
                 for t in self.texts:
-                    if (not t["used"] and t["fs"] <= self.font_px(12) and abs(t["x"] - title["x"]) <= 1
-                            and abs(t["y"] - title["y"] - round(16 * self.text_scale)) <= 2):
+                    if (not t["used"] and t["fs"] <= self.k["cidr"] and abs(t["x"] - title["x"]) <= 1
+                            and abs(t["y"] - title["y"] - self.k["cidr_pitch"]) <= 2):
                         cidr = t
                         t["used"] = "group"
                         break
@@ -235,8 +239,8 @@ class Draft:
             b = im["box"]
             cx, cy = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2
             label, subs = None, []
-            cands = [t for t in self.texts if not t["used"] and t["fs"] >= self.font_px(13) and t["anchor"] == "middle"
-                     and abs(t["x"] - cx) <= 3 and b[3] < t["y"] <= b[3] + 30 * self.text_scale]
+            cands = [t for t in self.texts if not t["used"] and t["fs"] >= self.k["label"] and t["anchor"] == "middle"
+                     and abs(t["x"] - cx) <= 3 and b[3] < t["y"] <= b[3] + self.k["label_reach"]]
             stack = [b]
             if cands:
                 label = min(cands, key=lambda t: t["y"])
@@ -244,8 +248,8 @@ class Draft:
                 stack.append(label["box"])
                 y = label["y"]
                 while True:
-                    nxt = [t for t in self.texts if not t["used"] and t["fs"] <= self.font_px(12) and t["anchor"] == "middle"
-                           and abs(t["x"] - cx) <= 3 and abs(t["y"] - y - round(16 * self.text_scale)) <= 2]
+                    nxt = [t for t in self.texts if not t["used"] and t["fs"] <= self.k["sub"] and t["anchor"] == "middle"
+                           and abs(t["x"] - cx) <= 3 and abs(t["y"] - y - self.k["sub_pitch"]) <= 2]
                     if not nxt:
                         break
                     t = nxt[0]
@@ -285,7 +289,7 @@ class Draft:
                 continue
             digit = None
             for t in self.texts:
-                if not t["used"] and abs(t["x"] - c["c"][0]) <= 2 and abs(t["y"] - (c["c"][1] + round(4 * self.text_scale))) <= 2:
+                if not t["used"] and abs(t["x"] - c["c"][0]) <= 2 and abs(t["y"] - (c["c"][1] + self.k["digit_dy"])) <= 2:
                     digit = t
                     break
             if digit is None:
@@ -309,11 +313,11 @@ class Draft:
             for a, b in zip(ln["pts"], ln["pts"][1:]):
                 if abs(a[1] - b[1]) < 0.5:          # horizontal
                     lo, hi = sorted((a[0], b[0]))
-                    if lo - 2 <= c[0] <= hi + 2 and abs(c[1] - (a[1] - (round(10 * self.text_scale) + 4))) <= 3:
+                    if lo - 2 <= c[0] <= hi + 2 and abs(c[1] - (a[1] - self.k["badge_dy"])) <= 3:
                         return i
                 elif abs(a[0] - b[0]) < 0.5:        # vertical
                     lo, hi = sorted((a[1], b[1]))
-                    if lo - 2 <= c[1] <= hi + 2 and abs(c[0] - (a[0] - (round(10 * self.text_scale) + 12))) <= 3:
+                    if lo - 2 <= c[1] <= hi + 2 and abs(c[0] - (a[0] - self.k["vbadge_dx"])) <= 3:
                         return i
                 d = seg_dist(c, a, b)
                 if best is None or d < best[0]:
