@@ -115,8 +115,9 @@ separate load balancers.
   it visibly belongs to every AZ it spans. Keep it clear of the AZ and subnet borders
   (≥8px). Make the gap ≥110px in a document; on a slide 86px is the minimum (the
   70px IGW mask plus 8px above and below), label it with the short type:
-  "ALB", "NLB", "GWLB". Put the IGW on the VPC border at the same height so the path
-  IGW → load balancer is one straight line. Keep Users and the IGW in that gap in
+  "ALB", "NLB", "GWLB". When inbound traffic passes the IGW, put it on the VPC border at
+  the same height so the path IGW → load balancer is one straight line (other IGWs:
+  "Pick the edge that faces what it connects to"). Keep Users and that IGW in that gap in
   every diagram of the set, even when the IGW fans out to per-AZ nodes (e.g. GWLB
   endpoints) — consistent placement matters more than saving a bend.
 - **Keep the main nodes on one line; number the steps when the path detours.** If
@@ -151,7 +152,8 @@ separate load balancers.
   document) into each AZ's target, and name the target group in the step description
   or in a 12px sub-caption under the first target (the nlb-mtls example).
 - **Zonal resources stay per AZ**: NAT gateways, subnets, EC2 instances, interface
-  endpoint ENIs and RDS primary/standby are drawn in each AZ they live in.
+  endpoint ENIs and RDS primary/standby are drawn in each AZ they live in (a slide may
+  fold identical AZs: SKILL.md, "Folding AZs on a slide").
 - **Per-AZ nodes only on request**: draw one LB node per AZ only when the diagram is
   about that behavior (static EIP per AZ, cross-zone load balancing, AZ failover) and
   the user asked for it. Say so in the reply.
@@ -583,7 +585,9 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   nothing of its own lives there; narrow the column instead.
 - **Compact, not empty.** Size every container to what it holds: 16–24px between a
   container's border and its children (the header row — badge + label — takes 30px, 46px with a CIDR line under the title,
-  at the top), and node centers about 2–2.5 × S apart (100–120px at S=48). Don't leave
+  at the top), and node centers about 2–2.5 × S apart (100–120px at S=48) in a document; a slide's
+  tighter padding and spacing are in "Padding between nested containers" and
+  quick_reference.md, "Spacing". Don't leave
   empty quadrants or a subnet much larger than its contents; shrink the box or the
   canvas instead. The diagram should fill its canvas with ≤24px outer margin. Only the
   rules that need room get it: ≥8px around an IGW/VGW mask, ≥8px between labels and
@@ -658,8 +662,8 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   (document: ~48px) so it has a visible shaft — a head sitting right at the junction
   looks like a glitch. When the node sits on a container border (the IGW on the VPC's
   right edge), widen that container — and everything right of it — rather than
-  squeezing the trunk; on a slide keep the 1108px canvas width, since a wider canvas
-  shrinks the text under 10pt. check_layout.py reports SHORT ARROW and LINE HUGS
+  squeezing the trunk; on a slide keep the canvas within the width that leaves its
+  text ≥ 10pt ("Text size"). check_layout.py reports SHORT ARROW and LINE HUGS
   BORDER for these.
 - **Outbound through a NAT gateway** is the dashed private-node → NAT gateway hop; the
   NAT gateway → IGW hop may be left implied when the IGW is already on the diagram
@@ -699,8 +703,9 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   instances have public IPs.
 - **Write routes in full CIDR form** — "0.0.0.0/0", "10.0.0.0/8", "10.1.0.0/16" — the
   same way everywhere; add "같은 AZ" when the target is per-AZ. A slide may write a
-  short name instead ("기본", "앱") only when the same slide defines it with its CIDR
-  (a note line: "기본 = 0.0.0.0/0").
+  short name instead ("기본", "앱") only when the same slide defines it with its CIDR:
+  in a note line ("기본 = 0.0.0.0/0") when the note has no steps, else in the
+  description of the first step that uses it or in a node sub-caption.
 - **ASG and target group boxes inside a subnet** keep 8px from the subnet's borders
   and 8px between their own border and every label inside; start the box to the right
   of the subnet's header label, or below it.
@@ -722,8 +727,9 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
      pane plus the drawing fit the slide's width and the pane its height (1108 × 540
      titled, 1108 × 600 untitled). In both, the pane may push what sits under
      it down by at most 40px (widen it to 320 first). The pane makes the figure
-     landscape, which suits slides. `layout.py` applies exactly this test for
-     `note.place: auto`.
+     landscape, which suits slides. On the spec path `layout.py` starts from this test
+     and may keep the other place when that clears R-fit; the place its `note:` line
+     names stands (layout_spec.md → note).
   2. **Bottom note panel** — every other document note.
   3. **Plain lines below the Cloud** — every other slide note. A slide never gets a
      bottom panel.
@@ -844,11 +850,12 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   centered on it (baseline = line y + 3 on a horizontal part), with a rect in the
   background color (`#FFFFFF`) 2px larger than the text right behind it, both drawn last
   in the file so they sit on top of every line and box; the line shows on both sides of
-  the label. The other side (below / left) is the last resort, for a hand-edited draft.
+  the label. The other side (below / left) is the last resort.
   On the spec path the engine walks this order itself and warns when it leaves the
-  preferred side; a label it put on the other side is an R-label L1 violation, cleared
-  by making room on the preferred side or moving the label to another line of the same
-  type (layout_spec.md → edges, `label_at`).
+  preferred side. A label it put on the other side is an R-label L1 violation: make
+  room on the preferred side or move the label to another line of the same type. A
+  side you choose yourself with `label_at`, after seeing the render, is accepted
+  (layout_spec.md → edges, `label_at`, gives the condition).
 - **Fixed header geometry.** A container's header label sits at baseline container.y +
   18 (x + 32 with a badge, x + 12 without); any box nested inside starts at container.y
   + 30 or lower (VPC → AZ, AZ → subnet) — **+ 46 when the container shows its CIDR**
@@ -858,7 +865,7 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   header label) — + 46 when the subnet shows its CIDR. check_layout.py reports TITLE
   OFFSET and HEADER CLEARANCE.
 - **Side-by-side Regions** (or VPCs drawn as boxes) sit 24–40px apart.
-- **Slide vertical budget.** On a titled slide (540px) a two-AZ diagram fits with: Cloud
+- **Slide vertical budget.** On a titled slide (540px high at 12px text) a two-AZ diagram fits with: Cloud
   header 34, Region / VPC headers 30 each (VPC 46 when it shows its CIDR), AZ rows of
   144 (AZ header 30 + a 106px subnet: icon at +28, 48px icon, label baseline 18 below
   it, 8px under the label — + 8px padding; ≈152 when an ASG header sits in the row,
@@ -870,10 +877,10 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
   point — "Plain lines on a slide"), then split the diagram — never shrink icons
   or fonts.
 - **Padding between nested containers:** 16–24px in a document; on a slide 8px (the
-  engine's slide default) to fit the height. An outer box that holds only boxes (AWS
-  Cloud, Region) may go down to 5px on a side when those few px are what keeps the
-  slide ≥ 10pt (`pad_left` / `pad_right` / `pad_bottom`; slide examples alb 5, gwlb 6);
-  every label and icon clearance still holds. One draft shared by the document
+  engine's slide default) to fit the height. One side of a box may go down to 5px
+  (`pad_left` / `pad_right` / `pad_bottom`; slide examples alb 5, gwlb 6) when those
+  few px are what keeps the slide ≥ 10pt and that side's border faces only child
+  boxes, so every label and icon clearance still holds. One draft shared by the document
   and the slide follows the slide values. Wider gaps are expected
   where something sits in them: the IGW/VGW mask on a VPC border, the global-services
   strip, a regional-services row or column, a connector and its label, or the width a
@@ -886,7 +893,8 @@ draft path copies an example, or start from `docs/examples/specs/example.layout.
 - **Symbol legend** (line styles, junction dots) only if the diagram has non-obvious
   symbols. Without a step legend it is one label row of the note; with one, the note
   stays steps only and the description of the first step that meets the symbol says
-  what it means.
+  what it means — a symbol no step meets is explained on the drawing, in its line's
+  label or the sub-caption of a node beside it.
 
 ## Font
 

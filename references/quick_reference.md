@@ -58,7 +58,7 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 
 | What | Document | Slide |
 |---|---|---|
-| Padding, container border ↔ child | 16–24 (examples 16–20) | 8 (examples 8–12); an outer box holding only boxes down to 5 on a side when that keeps the slide ≥ 10pt (examples 5–6) |
+| Padding, container border ↔ child | 16–24 (examples 16–20) | 8 (examples 8–12); down to 5 on a side that faces only child boxes, when that keeps the slide ≥ 10pt (examples 5–6; guide, "Padding between nested containers") |
 | Node centers apart | 100–120 (2–2.5 × S; engine default 100); examples 95–120 inside one container, 150–230 with a subnet border between | from 92 (engine default; examples 92–96); labels and borders between widen it as in a document |
 | Gap between AZ rows (holds the LB, IGW, Users) | ≥ 110 (examples 110–162) | 86 minimum |
 | AZ row height, two-AZ slide | — | 144; 152 with an ASG header in the row; +18 when subnets show a CIDR |
@@ -66,10 +66,10 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 | Side-by-side Regions or VPC boxes | 24–40 apart | 24–40 |
 | Users ↔ AWS Cloud border | ≈ 80 (room for a 12px protocol label) | same |
 | On-premises ↔ Cloud border, VPN path (Internet + VPN icons) | 220–280 | same |
-| On-premises ↔ Cloud border, Direct Connect icon | 140–180 | same |
+| On-premises ↔ Cloud border, Direct Connect alone | 140–180; with a VPN path too, the one gap takes the VPN row's 220–280 | same |
 | Regional services row above the VPC | ~160 between centers | column beside the VPC, one per AZ row or gap |
 
-Slide vertical budget (titled, 540px): Cloud header 34, Region and VPC headers 30 each
+Slide vertical budget (titled, 540px at 12px text): Cloud header 34, Region and VPC headers 30 each
 (VPC 46 with a CIDR), AZ rows 144, AZ gap 86, 8px paddings, the note (one legend row
 ≈ 30, three lines ≈ 60).
 
@@ -99,8 +99,9 @@ font size.
 - Sub-caption: 12px, 16px below the label line (every example), `#545B64` in the
   examples; route captions ("0.0.0.0/0 → TGW") are sub-captions.
 - One load balancer (ALB, NLB, GWLB) is one node in the AZ gap, in its tier's column, on
-  the main line with Users and the IGW; zonal resources (NAT gateway, GWLBe, instances,
-  RDS primary/standby, endpoint ENIs) once per AZ.
+  the main line with Users and an IGW on the inbound path; zonal resources (NAT gateway,
+  GWLBe, instances, RDS primary/standby, endpoint ENIs) once per AZ (a slide may fold
+  identical AZs: SKILL.md, "Folding AZs on a slide").
 - Short labels: "IGW", "VGW", "ALB", "NLB", "GWLB", "GWLBe", "EICE"; subnets by role
   ("Public subnet", "App subnet", "DB subnet").
 
@@ -198,7 +199,8 @@ Decide in this order; exactly one place, always outside the AWS Cloud box:
 1. **Left legend pane** — the diagram has a step legend and (document) the drawing
    without the note is taller than 0.7 × its width or free room above something left of
    the Cloud holds the pane, or (slide) pane + drawing fit the slide's width and height;
-   the pane pushes what is under it ≤ 40px. `note.place: auto` applies this test.
+   the pane pushes what is under it ≤ 40px. On the spec path the place in `layout.py`'s
+   `note:` line stands (layout_spec.md → note).
 2. **Bottom panel** — every other document note.
 3. **Plain lines below the Cloud** — every other slide note. A slide never gets a panel.
 

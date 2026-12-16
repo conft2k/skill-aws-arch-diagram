@@ -405,9 +405,10 @@ two workload accounts and a Network account this way.
   end's row).
 - `label`: protocol and port, 12px squid ink (`"HTTPS :443"`). `verb`: a verb or
   attachment type, 12px grey (`DNS 조회`, `VPC attachment`). The loader rejects either one
-  when a phrase in it is the exact name of an official icon, score 95 (SERVICE AS TEXT)
-  — make it a node. Short forms that score lower (`IGW`, `ALB`) pass the loader and
-  must become nodes all the same: look for them yourself.
+  when a phrase in it, 3 characters or longer, scores ≥ 95 against a `service/` or
+  `resource/` icon (SERVICE AS TEXT; `AWS Direct Connect`) — make it a node. Names the
+  loader lets through — shorter ones (`S3`) and short forms that score lower (`IGW`,
+  `ALB`) — must become nodes all the same: look for them yourself.
 - Step badges: `step: n` (first instance only), plus `step_each: true` (every instance),
   or `steps: {gwlbe.1: 4, gwlbe.2: 4}` per instance. Every number needs exactly one
   `note.steps` row and the reverse (the loader checks).
@@ -492,7 +493,9 @@ use the short form only where a node label already shows it. Leave `place` on au
 when the drawing is taller than 0.7 × its width or something left of the Cloud leaves
 room above it, else the bottom panel; a slide gets a pane when it fits the slide's width
 and height, else ≤ 3 plain lines, never a panel. Either pane is dropped (with a warning)
-when it would push what sits under it more than 40px down.
+when it would push what sits under it more than 40px down. That is the first choice:
+while R-fit remains the engine also draws the other place and keeps it when it scores
+better, so the `note:` summary line names the place that stands.
 
 ```yaml
 # from: gwlb-reference-architecture.layout.yaml
@@ -626,7 +629,8 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   They are report-only: they change neither the draft nor the exit status. The last line
   starts with `Layout OK` (exit 0) or `N problems` (exit 1), followed, when needed, by
   `— 3 rule violations remain (R-flow F3 ×2, R-flow F5 ×1): fix them with the spec hints before delivering`.
-  Change the spec and re-run until `Layout OK` **and no rule violations remain**; see
+  Change the spec and re-run until `Layout OK` **and no rule violations remain** (the
+  one other way to deliver is SKILL.md's "8pt exception", for a slide only); see
   [the rule-to-spec table in SKILL.md](../SKILL.md#6-run-the-engine-until-layout-ok-with-no-rule-violations).
   R-fit alone is a text-size issue: adjust `text_scale`, shorten labels, rearrange tracks
   or split the diagram. For a document spec run with `--mode slide`, write a slide spec

@@ -257,11 +257,13 @@ The engine measures the smallest text at the reader's size: target 10pt on a fit
 By default it enlarges every font together and lays out again, at most twice, keeping
 the earlier result if text shrinks or check/other rule counts grow. Use `text_scale: off`
 to retain the original layout, or a number such as `text_scale: 1.4` for a fixed multiplier.
-Below the 8pt/9px floor, split the diagram (a document spec can also become a `mode: slide` spec).
+Text still under the target is an R-fit violation to clear (below); under the 8pt/9px
+floor the only ways out are to split the diagram or, for a document spec, to make it a
+`mode: slide` spec.
 
 **Document R-fit.** In a document the drawing is shrunk to a 760px column, so unscaled 12px text
 reaches 11px only on a canvas ≤ ~830px wide; a typical slide-size draft (1000–1100px)
-comes out at 8–9px. A slide is judged on its own 1108 × 540 canvas, so the same draft can
+comes out at 8–9px. A slide is judged by its fit to the 16:9 slide, so the same draft can
 pass as a slide and fail as a document. Fix a document in this order: drop a column or
 shorten the labels and note rows that set the widest columns (`--explain` names them);
 then set a fixed `text_scale` (1.5–1.8): text grows faster than the canvas, since icons
@@ -313,13 +315,14 @@ and balance, whitespace and readability still need eyes. When the render shows a
 problem, fix it in the spec and regenerate (or in the draft, once you have edited it).
 Go through this checklist:
 
-- [ ] Main traffic path reads left → right along each row; return/outbound/management
-      arrows that go another way are dashed, and the only solid ones that do are a lane
-      wrap, a hub hop and a detour branch (Diagram rules, "Traffic flows left → right").
-- [ ] Badges that number one flow are met in reading order (a Z), within the limits of
-      "Numbered steps read like text".
-- [ ] Tiers are columns, AZs are rows; Users and an IGW that carries inbound traffic sit
-      in the gap between the AZ rows, on one line with the load balancer.
+- [ ] The main traffic path follows "Traffic flows left → right" (Diagram rules; its
+      solid exceptions and a requested direction included); every other arrow that goes
+      another way is dashed.
+- [ ] Badges that number one flow follow "Numbered steps read like text" (Diagram
+      rules, with the rules that come before it).
+- [ ] Tiers are columns, AZs are rows; Users, an IGW on the inbound path and the load
+      balancer share one line in the AZ gap (guide, "Fully managed multi-AZ services
+      are one node").
 - [ ] Every arrowhead sits on a segment ≥ 20px long (~48px in a document), and a trunk
       that joins or forks per-AZ lines keeps ≥ 12px (~28px in a document) from the
       boxes it passes (widen the corridor, not the canvas on a slide).
@@ -343,7 +346,7 @@ Go through this checklist:
 - [ ] Slides: the export printed no note — all slide text is ≥ 10pt; 8–10pt only under
       the 8pt exception; never under 8pt.
 - [ ] Every AWS service/resource with an official icon is an icon node, not a label or
-      text box.
+      text box (step 4, "drawn as that icon", with its three exceptions).
 - [ ] A TGW / peering topology labels each attachment type once, draws each TGW route
       table as a node with its routes, and — when it explains how traffic is routed —
       numbers one representative flow on the attachment lines, with no separate flow
@@ -508,7 +511,8 @@ draft path you draw them yourself. The decisions behind them are yours on both p
 - **Traffic flows left → right**: users and entry points on the left, data stores on the
   right, every main-path arrow along a row pointing right. In a VPC that means tiers as
   columns (public → private → data) and AZs as rows. Top-to-bottom only for non-traffic
-  diagrams or on request. Three kinds of solid main-path hop go another way: the wrap
+  diagrams or on request; the main path then runs in that direction and is checked
+  along it. Three kinds of solid main-path hop go another way: the wrap
   from the end of one lane to the start of the next, a hop into or out of a central hub
   (TGW, Cloud WAN edge), and a branch that leaves the main line and rejoins it (IGW →
   per-AZ GWLBe → GWLB) — see the guide's "Traffic flows left to right". Align on a grid.
@@ -523,8 +527,8 @@ draft path you draw them yourself. The decisions behind them are yours on both p
   group stays left (or bottom) even as the last hop; a detour branch keeps the
   main-line alignment; badges that number separate flows or a setup action stay on
   their own flow — see the guide's "Numbered steps read in reading order".
-- **Compact layout, readable text**: containers hug their contents (16–24px padding,
-  node centers ~100–120px apart, no empty areas), and text is 14px for node and
+- **Compact layout, readable text**: containers hug their contents with no empty areas (padding and node
+  spacing by mode: quick_reference.md, "Spacing"), and text is 14px for node and
   container labels, 12px for connector/secondary labels, never smaller — see the
   guide's "Compact, not empty" and "Text size". Every px value in this skill is at
   `text_scale` 1; with a scale the engine multiplies the text sizes and the header
@@ -613,8 +617,7 @@ draft path you draw them yourself. The decisions behind them are yours on both p
   load balancer is one node.
 - Don't route the main traffic path up/down or right-to-left along a row in a traffic
   diagram; rearrange the containers (tiers as columns) until it flows left → right.
-  The lane wrap, hub hops and detour branches of "Traffic flows left → right" are the
-  only exceptions.
+  "Traffic flows left → right" names the only exceptions.
 - Don't mix icon sizes (e.g. 56px services next to 36px gateways) — one size for every
   node icon, unless you are deliberately emphasizing specific services.
 - Don't use rainbow connectors or inconsistent arrow styles.
