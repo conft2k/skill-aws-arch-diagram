@@ -40,8 +40,7 @@ draft. The engine does not count them; you do.
   value, shorter labels, rearranged tracks, pads or gaps. A re-run that adds a missing
   item or applies `try:` lines for other problems does not count.
 - **When it ends early.** At once, with no tuning run, when the `next:` line says the
-  text is under the floor or that `text_scale` alone cannot reach the target (the table
-  below).
+  text is under the floor (N4 in the table below).
 - **What comes next.** Change the diagram itself, in the medium the user asked for:
   split it by Region or by flow (a document stays documents, a slide becomes more
   slides). Write a `mode: slide` spec for a document spec only when the user asked for a
@@ -66,7 +65,6 @@ the engine's; this table says what each one asks for.
 | N1 | the spec did not load | Fix every spec line reported, in one edit, then re-run |
 | N2 | a problem, or a rule other than R-fit, is left | Apply every `try:` line in one batch, then re-run; for a rule without one, `layout_spec.md`, "What to try for a rule" |
 | N4 | R-fit, and the smallest text is under the floor | Stop tuning: split the diagram in the medium asked for, or ask the user ("The tuning budget") |
-| N3 | R-fit, and the scale it needs is above what `text_scale` can give | Shorten the labels of the widest column once (`--explain` names it); if R-fit stays, split in the medium asked for or ask |
 | N7 | R-fit on a document spec drawn with `--mode slide` | Write a slide spec only if the user asked for a slide ("One diagram as a document and a slide"); otherwise judge it as a document |
 | N6 | a slide at 8–10pt whose only open items are `SLIDE TOO SMALL` and R-fit | On the numbers it meets the 8pt exception; use it only when "The 8pt exception" holds in full |
 | N5 | any other R-fit | Tune size or width within the budget ("Document R-fit", "The tuning budget"), then split or ask |

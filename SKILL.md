@@ -159,7 +159,7 @@ every other line.
 The same spec always gives a byte-identical draft, so with several diagrams re-run only
 the spec you changed. The engine does not count the tuning budget of the stop
 conditions above; you do. Its `next:` line says at the first R-fit run when tuning
-cannot work (N3 and N4 in the `next:` table), and then the budget is already spent.
+cannot work (N4 in the `next:` table), and then the budget is already spent.
 
 ### 6. Export
 
