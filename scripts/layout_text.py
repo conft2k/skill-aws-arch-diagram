@@ -18,23 +18,14 @@ import layout_const as K
 
 _LOCK = threading.RLock()
 _KEY = (1.0, ())
-# Scale glyph offsets and their containing header/note slots, retaining icon sizes,
-# canvas margins, routing clearances and media thresholds.
-_LENGTHS = (
-    "NODE_LABEL_DY", "SUB_PITCH", "TEXT_TITLE_SIZE", "TITLE_DY", "CLOUD_TITLE_DY", "CIDR_DY",
-    "BADGE_R", "BADGE_DY", "BADGE_TEXT_DY", "VBADGE_DX",
-    "PANEL_FIRST", "PANEL_PITCH", "PANEL_LAST", "PANEL_BADGE_CX", "PANEL_HOP_X",
-    "PANE_FIRST_CY", "PANE_BADGE_CX", "PANE_HOP_X", "PANE_DESC_DY", "PANE_DESC_PITCH",
-    "PANE_WRAP_INSET", "PANE_NEXT_HOP", "PANE_END",
-    "LINES_BADGE_DX", "LINES_TEXT_DX", "LINES_FIRST_CY", "LINES_TEXT_ONLY_DY",
-    "LINES_ROW_PITCH", "LINES_TEXT_PITCH", "LINES_END",
-)
-_BASE = {name: getattr(K, name) for name in _LENGTHS}
+# The text sizes scale; every offset and slot that holds text follows from the scaled sizes
+# (layout_const.text_slots: glyph + a fixed gap), so icon sizes, canvas margins, routing
+# clearances and the gaps around text stay as they are.
 _STYLES = {name: value for name, value in vars(K).items() if isinstance(value, K.TextStyle)}
+_TITLE = K.TEXT_TITLE_SIZE
 _GROUPS = K.GROUP_STYLES
 _MODES = K.MODES
 _LABEL_SIZE = K.label_size
-_CIDR_BOX, _CIDR_ICON = K.CIDR_TOP_BOX, K.CIDR_TOP_ICON
 _CHECKERS = []
 
 
@@ -92,31 +83,21 @@ def font_context(factor: float, steps=()):
         previous = _KEY
         try:
             _KEY = key
-            for name, value in _BASE.items():
-                set_(K, name, rounded(value, factor))
-            for name, value in _STYLES.items():
-                set_(K, name, replace(value, size=font_size(value.size, factor, steps)))
-            set_(K, "TEXT_TITLE_SIZE", font_size(_BASE["TEXT_TITLE_SIZE"], factor, steps))
-            # Keep the badge/label's gap from its connector fixed as glyphs grow.
-            set_(K, "BADGE_DY", K.BADGE_R + (_BASE["BADGE_DY"] - _BASE["BADGE_R"]))
-            set_(K, "VBADGE_DX", K.BADGE_R + (_BASE["VBADGE_DX"] - _BASE["BADGE_R"]))
+            sizes = {name: font_size(style.size, factor, steps) for name, style in _STYLES.items()}
+            title = font_size(_TITLE, factor, steps)
+            for name, style in _STYLES.items():
+                set_(K, name, replace(style, size=sizes[name]))
+            set_(K, "TEXT_TITLE_SIZE", title)
             set_(K, "label_size", lambda size=K.S_DEFAULT: font_size(_LABEL_SIZE(size), factor, steps))
-            set_(K, "GROUP_STYLES", {
-                name: replace(st, top_box=tuple(rounded(v, factor) for v in st.top_box),
-                              top_icon=tuple(rounded(v, factor) for v in st.top_icon))
-                for name, st in _GROUPS.items()
-            })
-            set_(K, "CIDR_TOP_BOX", tuple(rounded(v, factor) for v in _CIDR_BOX))
-            set_(K, "CIDR_TOP_ICON", tuple(rounded(v, factor) for v in _CIDR_ICON))
-            set_(K, "MODES", {
-                name: replace(mode, mask_extra=rounded(mode.mask_extra, factor),
-                              label_bottom=rounded(mode.label_bottom, factor),
-                              label_above=mode.label_above + K.GLYPH_DESCENT * (
-                                  K.TEXT_PROTO.size - _STYLES["TEXT_PROTO"].size),
-                              label_below=mode.label_below + K.GLYPH_ASCENT * (
-                                  K.TEXT_PROTO.size - _STYLES["TEXT_PROTO"].size))
-                for name, mode in _MODES.items()
-            })
+            slots = K.text_slots(node=sizes["TEXT_NODE"], sub=sizes["TEXT_SUB"], title=title,
+                                 cloud=sizes["TEXT_CLOUD_TITLE"], cidr=sizes["TEXT_CIDR"],
+                                 proto=sizes["TEXT_PROTO"], badge=sizes["TEXT_BADGE"], note=sizes["TEXT_NOTE"])
+            tops, modes = slots.pop("GROUP_TOPS"), slots.pop("MODES")
+            for name, value in slots.items():
+                set_(K, name, value)
+            set_(K, "GROUP_STYLES", {name: replace(st, top_box=tops[name][0], top_icon=tops[name][1])
+                                     for name, st in _GROUPS.items()})
+            set_(K, "MODES", {name: replace(mode, **modes[name]) for name, mode in _MODES.items()})
             note = sys.modules.get("layout_note")
             if note is not None:
                 set_(note, "SIZE", K.TEXT_NOTE.size)

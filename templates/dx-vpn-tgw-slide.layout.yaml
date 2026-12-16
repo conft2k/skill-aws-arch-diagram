@@ -3,16 +3,16 @@
 # (associated with the DX gateway and VPN attachments) and VPC RT (associated with the two VPC attachments), and two
 # VPCs each drawn with its private subnet.
 # Copy it into your scratchpad and change the lines marked EDIT; every other line already draws cleanly.
-# This spec is for a slide (12.5pt titled or not); as a document it comes out at 9.5px, under the 11px target, so
-# use dx-vpn-tgw.layout.yaml for the document and keep the two specs' labels alike.
+# This spec is for a slide (11.6pt titled or not, 15px text); a document does not need text that large beside its
+# icons, so use dx-vpn-tgw.layout.yaml (10px text) for the document and keep the two specs' labels alike.
 # Each route table has its own column between the TGW and the attachments it is associated with, and both paths run
 # flat: Direct Connect on the top row, the VPN on the bottom one.
 # Placement (Site-to-Site VPN outside the AWS Cloud on the edge column, the same placement as Direct Connect), route
 # table sub-captions ("연결:" association, "전파:" propagation) and the offsets: as in the document spec. text_scale
-# 1.5 is assumed by the ±23 offsets and the 115px column gaps; keep it.
+# 1.5 (15px text) is what the ±23 offsets and the 115px column gaps were checked with; keep it.
 name: dx-vpn-tgw-slide                  # EDIT: the output stem (<name>.draft.svg)
 mode: slide                             # the document is dx-vpn-tgw.layout.yaml
-text_scale: 1.5                         # fixed: the offsets and gaps below assume it (see above)
+text_scale: 1.5                         # fixed: the offsets and gaps below were checked with it (see above)
 cols: [dc, link, edge, dxgw, rtop, {id: tgw, min_gap_before: 115}, {id: rtvpc, min_gap_before: 115}, {id: vpc, min_gap_before: 110}]
 # dc: on-premises; link: the Internet; edge: outside the Cloud (Direct Connect, Site-to-Site VPN); dxgw: in the Cloud,
 # outside the Region; rtop / rtvpc: one column per route table, on the side of its attachments; vpc: both VPCs

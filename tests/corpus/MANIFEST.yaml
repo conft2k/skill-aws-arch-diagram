@@ -18,8 +18,8 @@
 #              R-border a connector does not read as part of a group's box: it keeps 12px from a
 #                       border it runs along (check_layout LINE HUGS BORDER) and stays out of a
 #                       group's header band (badge, title, CIDR line; user decision 2026-11-07)
-#              R-fit    text meets the medium's target: ≥ 11px in a 1200px document column,
-#                       ≥ 10pt on a 1108 × 540 titled slide
+#              R-fit    text meets the medium's target: ≥ 10px in a 1200px document column,
+#                       ≥ 10pt on a titled slide (924 × 450 for 10px text)
 #              R-reject the spec is rejected with a clear message
 #   good     rules the case's drafts keep: the rule checker (scripts/rules.py) finds no
 #            violation of them in any drawn run (the runner reports a run that disagrees)
@@ -157,7 +157,7 @@ cases:
     rules: [R-fit, R-rt, R-label]
     what: "nfw slide, empty att col, no spoke subnet boxes, verb on vpca<->tgw, single tgw<->eni.* VH edge"
     from: "e-nfw/t4.layout.yaml"
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # 9.65pt (SLIDE TOO SMALL too)
+    bad: {R-fit: {slide-no-title: canvas}}   # untitled 9.17pt after both automatic steps (SLIDE TOO SMALL too); titled 10.06pt passes
   - path: flowcol/fc.layout.yaml
     rules: [R-flow, R-label]
     what: "flow column with edge labels/verbs and Korean sub lines on stacked ACM/CloudWatch/S3"
@@ -235,7 +235,7 @@ cases:
     from: "gen/rr-rtside__var4__dx30.layout.json"
   - path: rt/nd-single.layout.yaml
     rules: [R-rt, R-label]
-    bad: {R-rt: {document: node:rtsp}}   # ticket 06 review: the 90% effective-text-size floor keeps the readable document default (RT2 241px > 112); both slide modes pass
+    # R-rt passes in every mode since the 10px base text (v1.2.0); until then the document kept RT2 (241px > 112)
     what: "nfw doc with VPC B removed: single spoke VPC A (az1) above the Spoke RT"
     from: "gen/rtlone__single__nd_single.layout.json"
   - path: flowcol/base.layout.yaml
@@ -246,12 +246,12 @@ cases:
     rules: [R-flow]
     what: "3 per-row AZs: ALB forks to 3 EC2s that merge dashed into CloudWatch on a bottom-aligned flow column"
     from: "r3-merge/v3az.layout.json"
-    bad: {R-flow: {slide-no-title: edge:3}}   # ticket 10 removes titled-slide F3 within the shared candidate budget; document also passes
+    bad: {R-flow: {slide: edge:3}}   # with the 10px base text the titled slide (616 × 710) keeps F3 (edges[2]'s AZ 2 / AZ 3 crossing by a bend); the untitled slide and the document pass
   - path: trunk/merge-v3az-top.layout.yaml
     rules: [R-flow]
     what: "merge-v3az with the CloudWatch flow column set to align: top: 3 EC2s merge dashed into a top-pinned node"
     from: "r3-merge/v3az_top.layout.json"
-    bad: {R-flow: {slide-no-title: edge:3}}   # ticket 10 removes titled-slide F3; only the untitled fan crossing remains
+    bad: {R-flow: {slide: edge:3}}   # as merge-v3az: only the titled slide's fan crossing remains
   - path: trunk/merge-vfan.layout.yaml
     rules: [R-flow]
     what: "2 per-row AZs: EC2s merge dashed into CloudWatch (bottom flow column); S3 on a top row fans dashed to them"
@@ -420,7 +420,7 @@ cases:
     rules: [R-flow, R-label]
     what: "order pipeline in lanes (base): VHV bus -> rule wrap with bend_y gap(auth,ana), trunk from_offset 0, Aurora overlay"
     from: "review-lanes/a.yaml"
-    bad: {R-flow: {slide: edge:9, slide-no-title: edge:9}}   # on a slide edge:9's arrowhead ends sideways between Cognito's caption and the rule's icon
+    # R-flow passes in every mode since the 10px base text (v1.2.0): edge:9's arrowhead no longer ends between Cognito's caption and the rule's icon
   - path: lanes/b.layout.yaml
     rules: [R-flow, R-label]
     what: "lanes with ana min_gap_before 180, sfn -> reserve.* trunk without from_offset 0"
@@ -675,8 +675,8 @@ cases:
     what: "xy reference cycle through template instances (e2.1 -> e3.1 -> e2.1) is refused"
     from: "review-tgw/t_cyc.yaml"
   - path: xy/t-grp.layout.yaml
-    note: "xy sn.y1-40 would leave the label below the subnet: moved up to sn.y1-54; col.c, which no grid node uses, gets a node's room instead of folding onto col a"
-    match: "xy y sn.y1-40 moved 14 px up to sn.y1-54"
+    note: "xy sn.y1-40 would leave the label below the subnet: moved up to sn.y1-53; col.c, which no grid node uses, gets a node's room instead of folding onto col a"
+    match: "xy y sn.y1-40 moved 13 px up to sn.y1-53"
     rules: [R-flow]
     what: "per-AZ subnet template: e2 pinned xy [col.c, sn.y1-40] relative to its own subnet copy"
     from: "review-tgw/t_grp.yaml"
@@ -1205,7 +1205,7 @@ cases:
   - path: qa/t2-alb-trunk-header.layout.yaml
     rules: [R-border]
     what: "6-node ALB trunk crosses the next AZ subnet header; LINE IN HEADER / R-border B2"
-    bad: {R-border: {slide: edge:3, slide-no-title: edge:3}}   # B2: the remaining ALB trunk leg passes through AZ2's subnet title; budgeted candidates cannot clear it; try routing hints or subnet pad / min_w / min_h
+    # R-border passes in every mode since the 10px base text (v1.2.0): the shorter subnet title leaves the ALB trunk leg room
   # Inspection VPC의 AZ 1과 AZ 2가 행 순서를 위아래로 뒤집어 그려집니다(timing 테스트 e2e tgw-gwlb-inspection: AZ 1은 흐름 행이 위·appliance 행이 아래, AZ 2는 반대).
   # 두 AZ는 제목이 번호만 다르므로 twin 판정에서 제목이 같고, 행 순서만 다릅니다. 엔진은 spec의 행 순서를 그대로 그리므로 R-twin TWR(행 순서가 다른 twin)로 보고합니다.
   - path: qa/timing-mirrored-az-rows.layout.yaml
@@ -1235,7 +1235,8 @@ cases:
   # engine-blockers 01 (stage 5 cf-vpc-origin QA): a trunk onto / out of an overlay group meets it at one point.
   - path: qa/ov-trunk-to-group.layout.yaml
     rules: [R-flow, R-label, R-border]
-    good: [R-flow, R-label, R-border]
+    good: [R-flow, R-label]
+    bad: {R-border: {slide: edge:1, slide-no-title: edge:1}}   # the document passes; drawn as a slide with the 10px base text the columns stand closer (the 'PostgreSQL :5432' label is narrower) and the stem into the cluster's center (to_offset: 0) crosses the 'DB subnet' title of AZ 2
     what: "task.* -> aurora (overlay over db.*) with trunk: true, to_offset: 0: one HVH stem from both AZs' tasks into the cluster's center, label once"
     from: "stage5 qa-after cf-vpc-origin redraw 6"
   - path: qa/ov-trunk-from-group.layout.yaml
@@ -1255,7 +1256,7 @@ examples:
   # alb(8.4pt)와 nlb(8.9pt)는 하한은 넘지만 10pt 목표에 못 미칩니다.
   - path: ../../docs/examples/specs/alb-reference-architecture.layout.yaml
     rules: [R-flow, R-label, R-twin, R-fit]
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # slides 8.36 / 9.81pt < 10pt; the document passes (12px in a 1200px column)
+    bad: {R-fit: {slide: canvas}}   # titled slide 7.12pt < 8pt; untitled 10.02pt after one automatic step; the document passes (10px in a 1200px column)
     what: "ALB 3-tier: Users → IGW → internet-facing ALB → one ASG / target group over two AZs → RDS Multi-AZ, with Route 53 and the regional services row (ACM, WAF, CloudWatch, S3)"
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
   - path: ../../docs/examples/specs/bedrock-dx-reference-architecture.layout.yaml
@@ -1263,11 +1264,11 @@ examples:
     what: "Claude Code on Amazon Bedrock over Direct Connect: on-premises PC → DX → VGW → VPC endpoints in Seoul (+ us-west-2 option B), with a step legend pane"
     good: [R-flow, R-label]   # ticket 07: on a slide selection skips edge:2's next routing alternative, so 'DNS :53' sits right of its vertical line (L1 gone); bus drop badges 4-6 sit by their drops
     bad:
-      R-fit: {document: canvas, slide: canvas, slide-no-title: canvas}   # document 9.54px < 11px; slides 4.35 / 4.88pt < 8pt
+      R-fit: {document: canvas, slide: canvas, slide-no-title: canvas}   # document 9.54px < 10px; slides 5.25 / 5.88pt < 8pt
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
   - path: ../../docs/examples/specs/centralized-egress.layout.yaml
     rules: [R-flow, R-label, R-rt, R-fit]
-    bad: {R-fit: {document: canvas, slide: canvas, slide-no-title: canvas}}   # document 9.40px < 11px; slides 6.65 / 7.16pt < 8pt
+    bad: {R-fit: {document: canvas, slide: canvas, slide-no-title: canvas}}   # document 7.50px < 8px (no automatic step: the first would move a step badge off its trunk branch); slides 6.94 / 7.46pt < 8pt
     what: "Centralized egress through a Security VPC: App VPC A and App VPC B (EC2 → TGW ENI per AZ) → TGW (Spoke RT on the spoke side, Firewall RT on the Security VPC side) → Security VPC over two AZs (TGW subnet → firewall subnet → public subnet with NAT) → IGW → Internet"
     good: [R-flow, R-rt, R-label]   # golden: Spoke RT between the spoke attachments, Firewall RT between the Security VPC ones
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
@@ -1288,24 +1289,24 @@ examples:
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
   - path: ../../docs/examples/specs/nfw-reference-architecture.layout.yaml
     rules: [R-flow, R-label, R-rt, R-border, R-fit]
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # titled 8.11pt < 10pt, untitled 8.45pt < 10pt; the document passes (13.03px in a 1200px column)
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # titled 9.60pt < 10pt, untitled 9.22pt < 10pt; the document passes (10px in a 1200px column)
     what: "Centralized inspection with AWS Network Firewall: spoke VPCs A and B → TGW → inspection VPC over two AZs (TGW subnet → firewall subnet → public subnet with NAT) → IGW → Internet; the Spoke RT and the Firewall RT each beside the attachments they are associated with"
     good: [R-flow, R-rt, R-label, R-border]   # golden (rules-design R-rt: Spoke RT and Firewall RT inside their brackets); Layout OK; R-border: lines into nested subnets with badges and titles, none along a border or through a header band
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
   - path: ../../docs/examples/specs/nlb-mtls-reference-architecture.layout.yaml
     rules: [R-flow, R-label, R-twin, R-fit]
-    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # titled 7.86pt < 8pt, untitled 8.39pt < 10pt; the document passes (12px in a 1200px column)
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # titled 7.38pt < 8pt, untitled 9.80pt < 10pt; the document passes (10px in a 1200px column)
     what: "NLB mutual TLS: client → IGW → NLB (nlb-sg, trust store from S3) → same-AZ EC2 in backend-sg, with a left legend pane"
     good: [R-flow]   # badge 3 and 'TCP :80' are placed by the spec (step_at / label_at, 19.9 / 47.9px from their line): exempt from F5 by the user decision of 2026-11-07; arrows into the SGs end 4px inside the subnet borders
   # alb(8.4pt)와 nlb(8.9pt)는 하한은 넘지만 10pt 목표에 못 미칩니다.
   - path: ../../docs/examples/specs/nlb-reference-architecture.layout.yaml
     rules: [R-flow, R-label, R-twin, R-fit]
-    bad: {R-fit: {slide: canvas}}   # titled 8.91pt < 10pt; untitled 10.02pt and the document (12px in a 1200px column) pass
+    bad: {R-fit: {slide: canvas}}   # titled 9.32pt < 10pt; untitled 10.17pt and the document (10px in a 1200px column) pass
     what: "Internet-facing NLB over two AZs: Users → IGW → NLB (TLS, ACM cert) → ASG / target group of EC2, outbound via the same-AZ NAT gateway, Route 53 alias and regional ACM / CloudWatch / S3"
   # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
   - path: ../../docs/examples/specs/serverless-order-pipeline.layout.yaml
     rules: [R-flow, R-label, R-fit]
-    bad: {R-fit: {document: canvas, slide: canvas, slide-no-title: canvas}}   # document 10.84px < 11px; slides 4.085 / 4.575pt < 8pt
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}   # slides 3.57 / 4.0pt < 8pt; the document passes (10px, 1184px wide)
     what: "Serverless order pipeline folded into lanes, top to bottom: request lane (CloudFront → API Gateway → Lambda → DynamoDB → Streams → Pipes → event bus), analytics lane (EventBridge rule → SQS → Ingest Lambda → Firehose → S3) and fulfillment lane (Step Functions → payment · VPC stock reservation on Aurora · SNS → SES); the rule at the head of the analytics lane also starts the fulfillment workflow"
   - path: ../../docs/examples/specs/tgw-reference-architecture.layout.yaml
     rules: [R-flow, R-label, R-rt]
@@ -1374,7 +1375,7 @@ examples:
 #     label_at: stem)
 #   - var*.py mutations whose result equals a kept case; the scratch gen*.py that draw SVG
 #     directly (no spec) and review-check/cases*.py (raw SVG check cases, no spec)
-  # templates/: the starter specs SKILL.md step 2 points a first-time author to; each passes every rule in every mode it lists (dx-vpn-tgw-slide: slide only).
+  # templates/: the starter specs SKILL.md step 2 points a first-time author to; each passes every rule in every mode it lists (dx-vpn-tgw: document only, dx-vpn-tgw-slide: slide only).
   - path: ../../templates/cloudfront-vpc-origin.layout.yaml
     rules: [R-flow, R-label, R-twin, R-border, R-fit]
     good: [R-flow, R-label, R-twin, R-border, R-fit]
@@ -1385,6 +1386,7 @@ examples:
     good: [R-flow, R-label, R-rt, R-border, R-fit]
     what: "Starter template, slide twin of dx-vpn-tgw: router → Direct Connect (transit VIF) → DX gateway and CGW → Internet → Site-to-Site VPN, both services outside the Cloud in one column, into one TGW; each route table on its own column inside the bracket of its attachment lines; Prod / Dev VPCs with private subnets (TGW ENIs); text_scale 1.5"
   - path: ../../templates/dx-vpn-tgw.layout.yaml
+    modes: [document]   # too tall for a titled slide at the text two automatic enlargements reach (9.9pt); the slide is dx-vpn-tgw-slide
     rules: [R-flow, R-label, R-rt, R-border, R-fit]
     good: [R-flow, R-label, R-rt, R-border, R-fit]
     what: "Starter template (document): router → Direct Connect (transit VIF) → DX gateway on a row above the Region and CGW → Internet → Site-to-Site VPN, both services outside the Cloud in one column, into one TGW; On-prem RT under the DX gateway inside the DXGW / VPN bracket, VPC RT between the Prod / Dev VPCs (private subnets, TGW ENIs) inside theirs; text_scale 1.5"

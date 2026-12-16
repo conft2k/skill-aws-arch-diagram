@@ -24,6 +24,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "tests"))
+
+import pytest  # noqa: E402
+import legacy_type  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _v11_type():
+    """The coordinates below reproduce drawings made with the v1.1 text sizes (see legacy_type)."""
+    with legacy_type.scope():
+        yield
+
 
 import check_layout as CL  # noqa: E402
 import embed  # noqa: E402

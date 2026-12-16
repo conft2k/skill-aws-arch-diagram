@@ -16,8 +16,10 @@ import layout_text
 
 
 COLUMN = K.DOCUMENT_COLUMN_PX
-# the canvas a 12px text comes out at 8.8px on (under the 9px floor), and the column gap that draws it
+# a canvas on which the smallest text (MIN_FONT) comes out under the floor, and the column gap that draws it
 WIDE = round(1034 * COLUMN / 760)
+assert K.MIN_FONT * COLUMN / WIDE < K.DOCUMENT_FLOOR_PX
+SUB, NODE = K.TEXT_SUB.size, K.TEXT_NODE.size
 
 
 @pytest.mark.parametrize("width,size,actual", [
@@ -27,14 +29,14 @@ WIDE = round(1034 * COLUMN / 760)
 def test_document_effective_text(width, size, actual):
     value, unit, target, floor = K.effective_text("document", width, 100, size, True)
     assert value == pytest.approx(actual)
-    assert (unit, target, floor) == ("px", 11, 9)
+    assert (unit, target, floor) == ("px", K.DOCUMENT_TARGET_PX, K.DOCUMENT_FLOOR_PX)
 
 
 @pytest.mark.parametrize("title", [True, False])
 def test_slide_effective_text(title):
     value, unit, target, floor = K.effective_text("slide", 1200, 700, 12, title)
     assert value == K.slide_pt(1200, 700, title, 12)
-    assert (unit, target, floor) == ("pt", 10, 8)
+    assert (unit, target, floor) == ("pt", K.SLIDE_MIN_PT, K.SLIDE_FLOOR_PT)
 
 
 @pytest.mark.parametrize("title", [True, False])
@@ -60,9 +62,9 @@ def test_large_document_enlarges_toward_target(tmp_path):
     after = layout.render_readable(sp, "wide.yaml", tmp_path / "round.svg")
     old = layout.drawn_text(sp, before[1])[0][0]
     new = layout.drawn_text(after[0].spec, after[1])[0][0]
-    assert old < 9
+    assert old < K.DOCUMENT_FLOOR_PX
     assert new > old
-    assert new >= 10.5
+    assert new >= K.DOCUMENT_TARGET_PX - 0.5
     assert not after[3]
 
 
@@ -86,16 +88,20 @@ def test_slide_enlarges_and_fixed_multiplier_does_not_retry(tmp_path):
     result = layout.render_readable(fixed, "wide.yaml", tmp_path / "round.svg")
     assert result[0].spec.font_factor == 1.5
     assert {int(t.get("font-size")) for t in ET.fromstring(result[1]).iter()
-            if t.tag.endswith("}text")} == {18, 21}
+            if t.tag.endswith("}text")} == {layout_text.rounded(SUB, 1.5), layout_text.rounded(NODE, 1.5)}
 
 
-@pytest.mark.parametrize("scale,expected", [("auto", 20), (1.5, 24), ("off", 16)])
+@pytest.mark.parametrize("scale,expected", [("auto", None), (1.5, 24), ("off", 16)])
 def test_raw_default_font_scales_with_nodes(tmp_path, scale, expected):
     document = {**wide_spec(), "text_scale": scale,
                 "raw": [{"layer": "above", "svg": '<text x="400" y="60">Raw annotation</text>'}]}
     sp = layout_spec.load(document)
     result = layout.render_readable(sp, "wide.yaml", tmp_path / "round.svg")
     texts = list(layout.CL.slide_texts(ET.fromstring(result[1])))
+    if scale == "auto":      # the 16px SVG default grows by the passes the engine chose for its own text
+        drawn = result[0].spec
+        assert drawn.font_factor > 1
+        expected = layout_text.font_size(16, drawn.font_factor, drawn.font_steps)
     assert next(size for size, text in texts if text == "Raw annotation") == expected
     assert not result[3]
     if scale == "off":
@@ -131,7 +137,7 @@ def test_raw_font_transform_preserves_unrelated_bytes_and_rounds_each_pass():
     assert layout.scale_raw_text(quoted, 1.5) == quoted.replace("font-size='16'", "font-size='24'")
 
 
-@pytest.mark.parametrize("scale,expected", [("off", 16), ("auto", 20), (1.5, 24)])
+@pytest.mark.parametrize("scale,expected", [("off", 16), ("auto", None), (1.5, 24)])
 @pytest.mark.parametrize("fragment", [
     '<text x="400" y="60">Raw <tspan>annotation</tspan></text>',
     '<text x="400" y="60">Raw <tspan id="part"><tspan>annotation</tspan></tspan></text>',
@@ -150,6 +156,9 @@ def test_plain_raw_tspan_layout_and_pptx_export(tmp_path, scale, expected, fragm
     assert rendered.returncode == 0, rendered.stdout + rendered.stderr
     root = ET.fromstring(draft.read_bytes())
     assert all("font-size" not in span.attrib for span in root.iter() if span.tag.endswith("}tspan"))
+    if scale == "auto":      # the passes the engine chose, as the draft records them
+        expected = layout_text.font_size(16, layout_text.svg_factor(root), layout_text.svg_steps(root))
+        assert expected > 16
     assert (expected, "Raw annotation") in layout.CL.slide_texts(root)
 
     exported = subprocess.run([sys.executable, str(ROOT / "scripts/export.py"), str(draft), "--pptx", str(deck)],
@@ -204,7 +213,7 @@ def test_small_document_text_is_warning_without_check_problem(tmp_path, capsys):
     source.write_text(json.dumps({**wide_spec(), "text_scale": "off"}))
     assert layout.main([str(source), "-o", str(tmp_path / "wide.svg")]) == 0
     text = capsys.readouterr().out
-    assert f"in a {COLUMN}px column (target 11)" in text
+    assert f"in a {COLUMN}px column (target {K.DOCUMENT_TARGET_PX})" in text
     assert "warning: smallest text" in text
     assert "split the diagram or write a mode: slide spec" in text
     assert "TEXT TOO SMALL" not in text
@@ -252,8 +261,31 @@ def test_wrapped_footer_uses_enlarged_words_and_contains_badges(factor):
                 assert float(e.attrs["cy"]) - float(e.attrs["r"]) >= enlarged.rect.y0
 
 
+def test_slots_follow_the_sizes_and_give_v11_numbers_at_v11_sizes():
+    """Every text offset is the glyph plus a fixed gap, so the sizes of v1.1 give its tables
+    (what an enlarged slide comes back to), and larger text keeps the same gaps."""
+    sys.path.insert(0, str(ROOT / "tests"))
+    import legacy_type as v11
+    got = K.text_slots(node=14, sub=12, title=14, cloud=15, cidr=12, proto=12, badge=12, note=12)
+    assert got.pop("GROUP_TOPS") == v11.GROUP_TOPS
+    assert got.pop("MODES") == v11.MODES
+    assert (got.pop("CIDR_TOP_BOX"), got.pop("CIDR_TOP_ICON")) == (v11.CIDR_TOP_BOX, v11.CIDR_TOP_ICON)
+    assert got == {name: v11.LENGTHS[name] for name in got}
+    here = {name: getattr(K, name) for name in got}
+    with layout_text.font_context(1.8):
+        label, sub = K.TEXT_NODE.size, K.TEXT_SUB.size
+        assert K.NODE_LABEL_DY - K.GLYPH_ASCENT * label == pytest.approx(7.5, abs=0.5)      # label top ↔ icon
+        assert K.SUB_PITCH - sub == here["SUB_PITCH"] - SUB                                 # between two lines
+        assert K.MODES["document"].label_bottom - K.GLYPH_DESCENT * label == pytest.approx(8.5, abs=0.5)
+        assert K.BADGE_DY - K.BADGE_R == here["BADGE_DY"] - here["BADGE_R"]                 # badge ↔ its line
+    assert {name: getattr(K, name) for name in got} == here
+
+
 def test_enlarged_cidr_extends_checked_header_band():
     import check_layout as checker
+    header_size = K.TEXT_CIDR.size
+    with layout_text.font_context(1.5):
+        line_y = 100 + K.CIDR_DY          # on the enlarged CIDR line's baseline, under the unscaled one
     def header(factor):
         with layout_text.font_context(factor):
             root = ET.fromstring(
@@ -262,11 +294,13 @@ def test_enlarged_cidr_extends_checked_header_band():
                 'fill="none" stroke="#00A4A6"/>'
                 f'<text x="112" y="{100 + K.CIDR_DY}" font-size="{K.TEXT_CIDR.size}">'
                 '2001:db8::/64</text></g>'
-                '<line x1="110" y1="145" x2="350" y2="145" stroke="#232F3E"/></svg>')
+                f'<line x1="110" y1="{line_y}" x2="350" y2="{line_y}" stroke="#232F3E"/></svg>')
         return [p for p in checker.run_checks(root) if p.kind == "LINE IN HEADER"]
     assert not header(1)
     issue, = header(1.5)
-    assert issue.ctx["band"][3] == 100 + layout_text.rounded(34, 1.5) + 18 * K.GLYPH_DESCENT
+    with layout_text.font_context(1.5):
+        assert K.TEXT_CIDR.size == layout_text.rounded(header_size, 1.5)
+        assert issue.ctx["band"][3] == 100 + K.CIDR_DY + K.TEXT_CIDR.size * K.GLYPH_DESCENT
 
 
 def test_scaled_step_circle_is_not_a_group_badge():
@@ -291,27 +325,24 @@ def test_fixed_cidr_uses_scaled_size_in_final_draft(tmp_path):
     result = layout.render_readable(sp, "raw.yaml", tmp_path / "round.svg")
     cidr, = [t for t in ET.fromstring(result[1]).iter()
              if t.tag.endswith("}text") and t.text == "10.0.0.0/16"]
-    assert cidr.get("font-size") == "18"
-    assert layout.drawn_text(sp, result[1])[1][0] == 18
+    assert cidr.get("font-size") == str(layout_text.rounded(K.TEXT_CIDR.size, 1.5))
+    assert layout.drawn_text(sp, result[1])[1][0] == layout_text.rounded(K.MIN_FONT, 1.5)
 
 
 def test_structure_allows_scaled_note_reflow_but_checks_its_content(tmp_path):
     sys.path.insert(0, str(ROOT / "tests"))
     import compare_structure as compare
-    import embed
-    original, _, problems = embed.unembed(
-        (ROOT / "tests/fixtures/examples-91062e1/nlb-mtls-reference-architecture.svg").read_text())   # unscaled, as drawn at 91062e1
-    assert not problems
-    orig_path = tmp_path / "orig.svg"
-    orig_path.write_text(original)
-    scaled = tmp_path / "nlb.layout.yaml"    # 1.6×: large enough that the pane's note reflows into a panel below
-    scaled.write_text(
-        (ROOT / "docs/examples/specs/nlb-mtls-reference-architecture.layout.yaml").read_text(encoding="utf-8")
-        + "\ntext_scale: 1.6\n", encoding="utf-8")
-    sp = layout_spec.load(scaled)
-    enlarged = layout.render_readable(sp, "nlb.yaml", tmp_path / "round.svg")[1]
-    gen_path = tmp_path / "enlarged.svg"
-    gen_path.write_bytes(enlarged)
+    source = (ROOT / "docs/examples/specs/nlb-mtls-reference-architecture.layout.yaml").read_text(encoding="utf-8")
+
+    def drawn(name, scale):
+        path = tmp_path / f"{name}.layout.yaml"
+        path.write_text(source + f"\ntext_scale: {scale}\n", encoding="utf-8")
+        out = tmp_path / f"{name}.svg"
+        out.write_bytes(layout.render_readable(layout_spec.load(path), "nlb.yaml", tmp_path / "round.svg")[1])
+        return out
+
+    # unscaled the note is a pane beside the drawing; at 1.86× it reflows into a panel below
+    orig_path, gen_path = drawn("orig", "off"), drawn("enlarged", 1.86)
     old, new = compare.Draft(orig_path), compare.Draft(gen_path)
     assert (old.note_kind, new.note_kind) == ("pane", "panel")
     assert not compare.compare(old, new)
@@ -326,21 +357,24 @@ def test_typography_scope_restores_after_exception():
     before = (K.TEXT_NOTE, K.GROUP_STYLES, K.MODES, layout_note.SIZE, layout_note.wrap.__defaults__)
     with pytest.raises(RuntimeError):
         with layout_text.font_context(1.8):
-            assert K.TEXT_NOTE.size == 22
-            assert layout_note.SIZE == 22
+            large = layout_text.rounded(before[0].size, 1.8)
+            assert K.TEXT_NOTE.size == large > before[0].size
+            assert layout_note.SIZE == large
             with layout_text.font_context(1):
-                assert K.TEXT_NOTE.size == 12
-            assert K.TEXT_NOTE.size == 22
+                assert K.TEXT_NOTE == before[0]
+            assert K.TEXT_NOTE.size == large
             raise RuntimeError()
     assert (K.TEXT_NOTE, K.GROUP_STYLES, K.MODES, layout_note.SIZE, layout_note.wrap.__defaults__) == before
 
 
 def test_each_automatic_pass_rounds_the_previous_font_size():
-    assert layout_text.font_size(12, 1.8 * 1.8, (1.8, 1.8)) == 40
+    assert layout_text.font_size(12, 1.8 * 1.8, (1.8, 1.8)) == 40      # 12 → 22 → 40, not round(38.88)
+    twice = lambda size: layout_text.rounded(layout_text.rounded(size, 1.8), 1.8)  # noqa: E731
+    title = K.TEXT_TITLE_SIZE
     with layout_text.font_context(1.8 * 1.8, (1.8, 1.8)):
-        assert K.TEXT_SUB.size == 40
-        assert K.TEXT_TITLE_SIZE == 45
-    assert K.TEXT_SUB.size == 12
+        assert K.TEXT_SUB.size == twice(SUB)
+        assert K.TEXT_TITLE_SIZE == twice(title)
+    assert K.TEXT_SUB.size == SUB
 
 
 def test_standalone_checker_uses_scaled_header_metrics(tmp_path):

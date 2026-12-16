@@ -3,6 +3,7 @@
 # Omitted to keep text >=10pt: exact CIDRs, full CLI environment/telemetry settings, DNS suffix/hostname lists and API/IAM policy details; the document spec keeps these operational details. AWS_REGION=us-west-2 and the in-Region/us. profile choice are retained because they distinguish this option.
 name: bedrock-dx-reference-architecture-2
 mode: slide
+text_scale: 1.2     # 12px secondary text (14px labels): the sizes this slide was laid out with, ≥ 10pt titled
 cols: [pc, rtr, dx, dxgw, vgw, res, br, svc]
 rows: [dnsr, main, sso]
 

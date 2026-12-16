@@ -3,7 +3,7 @@
 # Omitted to keep text >=10pt: exact CIDRs (no CIDR routes drawn), CLI environment/telemetry settings, DNS suffix/hostname lists, API method names, and detailed IAM/SCP ARN/RequestedRegion conditions. These operational details remain in the document spec's eight-step legend.
 name: bedrock-dx-reference-architecture-1
 mode: slide
-text_scale: off
+text_scale: 1.2     # 12px secondary text (14px labels): the sizes this slide was laid out with, ≥ 10pt titled
 cols: [pc, rtr, dx, dxgw, vgw, ep1, ep2, {id: svc, flow: 104}, dst]
 rows: [top, {id: main, min_gap_before: 100}, bot]
 

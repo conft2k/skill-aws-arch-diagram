@@ -3,6 +3,7 @@
 # across the pair; prose is condensed into captions and two note lines for >=10pt.
 name: serverless-order-pipeline-2
 mode: slide
+text_scale: 1.2     # 12px secondary text (14px labels): the sizes this slide was laid out with, ≥ 10pt titled
 cols: [{id: notify, flow: 110}, {id: workflow, flow: 110}, app, proxycol, db1, db2, {id: secrets, flow: true}]
 rows: [az1, vmain, az2]
 

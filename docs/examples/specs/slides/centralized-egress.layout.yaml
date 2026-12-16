@@ -7,6 +7,7 @@
 # attachment association, same-AZ steering and appliance-mode symmetry remain explicit.
 name: centralized-egress
 mode: slide
+text_scale: 1.2     # 12px secondary text (14px labels): the sizes this slide was laid out with, ≥ 10pt titled
 title: true
 cols: [ec2, att, rtsp, tgw, rtfw, seni, fw, nat, igw, inet]
 rows: [a, main, b]

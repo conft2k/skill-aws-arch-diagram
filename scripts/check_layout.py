@@ -9,7 +9,7 @@ Reports, and exits with status 1 on any of them:
   LINE OVER ICON   a connector or container border crosses an icon or badge
   TEXT OVERLAP     two labels overlap, or a label overlaps an icon
   TEXT TOO CLOSE   two labels side by side are less than 4px apart (a label and its
-                   sub-caption stack 16px apart and are not checked)
+                   sub-caption stack 14px apart and are not checked)
   TEXT AT BORDER   a label is closer than 8px to a container border (a bold header
                    label: 4px)
   OFF CANVAS       a label runs past the edge of the viewBox (min-x min-y width height,
@@ -19,10 +19,10 @@ Reports, and exits with status 1 on any of them:
                    the top or a side of a connector label (another connector's line)
   BADGE NEAR ICON  a group badge (e.g. an ASG's) is within 8px of a node icon
   TEXT NEAR ICON   a label is within 8px of a node icon it doesn't label (a header
-                   label: 6px, so nodes start at subnet.y + 28 or lower)
+                   label: 6px, so nodes start at subnet.y + 27 or lower)
   HEADER CLEARANCE a container title (or its CIDR line) has a nested box's top border
-                   < 8px below it (nested boxes start at container.y + 30, + 46 with a CIDR)
-  SMALL TEXT       a label is smaller than 12px
+                   < 8px below it (nested boxes start at container.y + 29, + 43 with a CIDR)
+  SMALL TEXT       a label is smaller than 10px
   SERVICE AS TEXT  a connector label names an AWS service or resource that has an
                    official icon in the bundle — draw it as an icon node instead
                    (labels centered under an icon are node labels and are skipped)
@@ -71,8 +71,8 @@ Reports, and exits with status 1 on any of them:
                    node, border within 6px, nor a label its arrowhead points into: a bus
                    line's open end, even with the bus's name beside it) is left out
                    when two or more ends of the net touch something
-  TITLE OFFSET     a container title not on its box's header row (baseline box.y + 18;
-                   the 15px AWS Cloud title + 22)
+  TITLE OFFSET     a container title not on its box's header row (baseline box.y + 17;
+                   the 13px AWS Cloud title + 21)
   OUTSIDE CLOUD    a Direct Connect location, Internet or Site-to-Site VPN icon inside the
                    AWS Cloud box (drafts only: needs bundle: refs)
   CIDR IN TITLE    a container title that carries its CIDR (the CIDR is its own line)
@@ -105,15 +105,15 @@ far that a piece into the moved run would flip or vanish or an end piece drop un
 
 --fix repairs, in place, only the problems whose answer is fixed, and only when the
 re-check shows the change clears the problem and raises no new one:
-  SMALL TEXT       font-size="12"
-  TITLE OFFSET     the title's y (and its CIDR line's) back to box.y + 18 / + 22
-  CIDR IN TITLE    the CIDR moved out of the title onto its own 12px #232F3E line
-  CIDR OFF HEADER  the CIDR line set to the title's x, baseline 16px lower — or, when the
+  SMALL TEXT       font-size="10"
+  TITLE OFFSET     the title's y (and its CIDR line's) back to box.y + 17 / + 21
+  CIDR IN TITLE    the CIDR moved out of the title onto its own 10px #232F3E line
+  CIDR OFF HEADER  the CIDR line set to the title's x, baseline 14px lower — or, when the
                    title itself drifted (≤ 12px) from its header slot, both put back there
   CIDR COLOR       fill="#232F3E"
   label centering  a node label a few px off its icon's center (seen as TEXT NEAR ICON
                    or SERVICE AS TEXT) gets text-anchor="middle" and x = icon center; a
-                   node label overlapping its own icon gets baseline icon bottom + 18
+                   node label overlapping its own icon gets baseline icon bottom + 17
   masks            a white mask rect that covers only part of the icon or label it hides
                    the border behind is grown to cover all of it (when nothing else
                    would disappear under it)
@@ -438,7 +438,7 @@ def title_at(t, r):
 # Circled digits (①–⑳, ❶–➓): a step legend repeats the diagram's badges instead.
 CIRCLED = re.compile("[\u2460-\u2473\u2776-\u2793]")
 # A label that is nothing but a CIDR. A container's CIDR is its own line right under the
-# container's title (same x, 16px lower); a bare one elsewhere is allowed only as the
+# container's title (same x, CIDR_PITCH lower); a bare one elsewhere is allowed only as the
 # sub-caption of a node (single-icon VPC, customer gateway).
 BARE_CIDR = re.compile(r"^\d{1,3}(\.\d{1,3}){3}/\d{1,2}$")
 CIDR_IN = re.compile(r"\d{1,3}(\.\d{1,3}){3}/\d{1,2}")
@@ -1143,7 +1143,7 @@ def run_checks(root):
                 f"{num(i['el'].get('cy')) + i['off'][1]:g}), including its stroke, "
                 f"runs past {canvas_desc(canvas)}", [i], i=i)
     # A container title sits in its box's header row: x = box.x + 32 (with a badge) or
-    # + 12 (label only), baseline box.y + 18. A title that drifted when content was moved
+    # + 12 (label only), baseline box.y + TITLE_DY. A title that drifted when content was moved
     # reads as belonging to nothing.
     rects = container_rects(root)
     clouds = [r for r in rects for i in icons
@@ -1283,8 +1283,8 @@ def run_checks(root):
             [{"el": s["el"]}, r], s=s, run=run, side=side, d=d, r=r)
     for t in texts:
         if t["title"] and CIDR_IN.search(t["s"]):
-            add("CIDR IN TITLE", f"CIDR IN TITLE   {t['s']!r} — put the CIDR on its own 12px {CIDR_COLOR.upper()} line "
-                "under the title (same x, baseline 16px lower)", [t], t=t)
+            add("CIDR IN TITLE", f"CIDR IN TITLE   {t['s']!r} — put the CIDR on its own {K.TEXT_CIDR.size}px {CIDR_COLOR.upper()} line "
+                f"under the title (same x, baseline {CIDR_PITCH}px lower)", [t], t=t)
         if BARE_CIDR.match(t["s"]) and id(t) not in node_labels:
             titles = [h for h in texts if h["title"] and h is not t]
             under = any(abs(h["box"][0] - t["box"][0]) <= 1 and cidr_below(t["y"] - h["y"]) for h in titles)
@@ -1294,7 +1294,7 @@ def run_checks(root):
                 if near and abs(near["box"][0] - t["box"][0]) <= 8 and cidr_below(t["y"] - near["y"], 8):
                     add("CIDR OFF HEADER", f"CIDR OFF HEADER {t['s']!r} is {t['box'][0] - near['box'][0]:+g}px off "
                         f"the x of {near['s']!r} and {t['y'] - near['y']:g}px below it — "
-                        "same x as the title, baseline 16px lower", [t], t=t, title=near)
+                        f"same x as the title, baseline {CIDR_PITCH}px lower", [t], t=t, title=near)
                 else:
                     add("CIDR OFF HEADER", f"CIDR OFF HEADER {t['s']!r} floats inside a box — put it right under its "
                         "container's title and move whatever crosses the header instead", [t], t=t, title=None)
@@ -1826,8 +1826,8 @@ class Advisor:
 
     def title_home(self, t):
         """(rect, dx, dy) for a title within 12px each way of its box's header slot — x = box.x
-        + 12 (+ 32 beside a 24px badge, + 42 beside the Cloud's 32px one), baseline box.y + 18
-        (+ 22 for the 15px Cloud title); dx = dy = 0 when it sits there, None for a bold label
+        + 12 (+ 32 beside a 24px badge, + 42 beside the Cloud's 32px one), baseline box.y + TITLE_DY
+        (CLOUD_TITLE_DY for the Cloud title); dx = dy = 0 when it sits there, None for a bold label
         that is no box's title."""
         if not t["title"]:
             return None
@@ -1862,7 +1862,7 @@ class Advisor:
                 if abs(d) > 1e-6:
                     edits.append(("attr", cidr["el"], a, fnum(num(cidr["el"].get(a)) + d)))
             if abs(cdx) > 1e-6 or abs(cdy) > 1e-6:
-                text += f" with its CIDR line {cidr['s']!r} (same x, baseline 16px lower)"
+                text += f" with its CIDR line {cidr['s']!r} (same x, baseline {CIDR_PITCH}px lower)"
         return [(0.5, edits, f"{text} — back to the header slot of {self.rdesc(r[4])}")]
 
     def text_cands(self, t, ob, gap, axes="xy"):
@@ -2033,7 +2033,8 @@ class Advisor:
         if not h.text:
             if any(isinstance(v, dict) and "s" in v and (v["title"] or self.header_of(v)) for v in iss.ctx.values()):
                 h.text = ("a container title stays on its box's header row (x = box.x + 12, + 32 beside a badge; "
-                          "baseline box.y + 18; its CIDR line 16px lower): move the other element, or the box")
+                          f"baseline box.y + {K.TITLE_DY}; its CIDR line {CIDR_PITCH}px lower): move the other "
+                          "element, or the box")
             else:
                 h.text = "no single move found that clears it — move the other element or resize the box"
         return h
@@ -2417,7 +2418,7 @@ class Advisor:
                 parts.append(f"{a}={el.get(a)}→{fnum(num(el.get(a)) + d)}")
         lead = f"if it is the CIDR of {title['s']!r}, " if route else ""
         text = (f"{lead}move {self.tdesc(t)} under {title['s']!r}: {', '.join(parts)} "
-                f"(the title's x, baseline 16px below its y){self.local(t)}")
+                f"(the title's x, baseline {CIDR_PITCH}px below its y){self.local(t)}")
         if route and self.cidr_under(title):
             text = f"{title['s']!r} already has a CIDR line; delete this one" + route
         else:
@@ -2430,7 +2431,8 @@ class Advisor:
     def h_glyph_step(self, iss, t):
         plain = re.sub(r"\s+", " ", CIRCLED.sub("", t["s"])).strip()
         return (f"set {self.tdesc(t)} to {plain!r} and number the step with a badge instead: "
-                '<circle r="10"> in the step color + a white bold 12px digit (baseline cy + 4)')
+                f'<circle r="{K.BADGE_R}"> in the step color + a white bold {K.TEXT_BADGE.size}px digit '
+                f'(baseline cy + {K.BADGE_TEXT_DY})')
 
     def h_off_canvas(self, iss, t):
         vx, vy, cw, ch = self.canvas
@@ -2593,7 +2595,7 @@ class Advisor:
             cx = (x0 + x1) / 2
             if abs(a["cx"] - cx) <= OFF_CENTER and a["y"] > (i["box"][1] + y1) / 2 and not len(a["el"]) \
                     and not a["title"]:
-                # Its own label, too high or off-center: centered, baseline icon bottom + 18.
+                # Its own label, too high or off-center: centered, baseline icon bottom + NODE_LABEL_DY.
                 el = a["el"]
                 dy = y1 + NODE_LABEL_DY - a["y"]
                 sub = [c for c in self.own_labels(i) if c["el"] is not a["el"] and c["y"] > a["y"]]
