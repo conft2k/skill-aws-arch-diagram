@@ -4,7 +4,7 @@
 # This slide explains mTLS, not routing; services, connections, protocols and mTLS facts match the document spec.
 name: nlb-mtls-reference-architecture
 mode: slide
-text_scale: auto    # the engine enlarges to 14px secondary text: 10.1pt with a slide title (the SG round the NLB keeps a gap from the subnets beside it)
+text_scale: auto    # the engine enlarges to 14px secondary text: 10.1pt with a slide title (the SG round the NLB keeps a gap from the subnets above and below it)
 cols: [client, igw, pub, app, svc]
 rows: [az1, main, az2]
 

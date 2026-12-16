@@ -536,7 +536,7 @@ def close_borders(rects, limit, run=BORDER_RUN):
     for i, a in enumerate(boxes):
         for j in range(i + 1, len(boxes)):
             b = boxes[j]
-            if contains(a, b) or contains(b, a):
+            if contains(a, b, 0) or contains(b, a, 0):       # exactly: 1px out is not inside
                 continue
             for axis, (lo, hi, plo, phi) in (("x", (0, 2, 1, 3)), ("y", (1, 3, 0, 2))):
                 shared = min(a[phi], b[phi]) - max(a[plo], b[plo])

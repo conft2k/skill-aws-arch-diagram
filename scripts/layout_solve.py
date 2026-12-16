@@ -1252,40 +1252,38 @@ class _Model:
 
     def _overlay_beside_boxes(self, g):
         """The boxes an overlay neither lies in nor crosses but that sit beside it:
-        [(item, "L" | "R" | "T" | "B")] — the children of the boxes that hold its members
-        that hold none themselves, by the side their tracks lie on (left / right of the
-        members' columns first, else above / below their rows). The overlay keeps the
-        sibling gap from each, so its border never lies on theirs (Cloud WAN: the core
-        network beside the Production and Development VPCs, under and over the Inspection
-        VPCs)."""
+        [(item, x side, y side)] — the children of the boxes that hold its members (of the
+        canvas, for members in no box) that hold none themselves and that no member sits on
+        (an IGW `on:` a VPC: the overlay crosses that VPC). A side is "L" / "R" (the box's
+        columns lie left / right of every member's) or "T" / "B" (its rows above / below),
+        None when the tracks overlap or one of them is not known on that axis (an `xy`
+        member, a flow track): nothing is decided from part of the members. The overlay
+        keeps the sibling gap from each on one axis, so its border never lies on theirs
+        (Cloud WAN: the core network beside the Production and Development VPCs, under and
+        over the Inspection VPCs)."""
         holds = set()
         for m in g.over:
-            p = self.spec.nodes[m].parent
-            while p is not None:
-                holds.add(p)
-                p = self.spec.groups[p].parent
-        rng = [(self.node_rng(m, "x"), self.node_rng(m, "y")) for m in g.over]
-        xs = [r for r, _ in rng if r is not None]
-        ys = [r for _, r in rng if r is not None]
-        if not xs or not ys:
-            return []
-        mx = (min(r[0] for r in xs), max(r[1] for r in xs))
-        my = (min(r[0] for r in ys), max(r[1] for r in ys))
+            n = self.spec.nodes[m]
+            for p in (n.parent, n.on):
+                if p is None and n.on is None:
+                    holds.add(None)              # the canvas holds it
+                while p is not None:
+                    holds.add(p)
+                    p = self.spec.groups[p].parent
+        rng = {"x": [self.node_rng(m, "x") for m in g.over], "y": [self.node_rng(m, "y") for m in g.over]}
+        span = {ax: (min(r[0] for r in rs), max(r[1] for r in rs)) if rs and None not in rs else None
+                for ax, rs in rng.items()}
         out = []
         for o in self.tree:
             if o.id in holds or o.parent not in holds:
                 continue
             it = self.item_group(o.id)
-            if it.xr is None or it.yr is None:
-                continue
-            if it.xr[1] < mx[0]:
-                out.append((it, "L"))
-            elif it.xr[0] > mx[1]:
-                out.append((it, "R"))
-            elif it.yr[1] < my[0]:
-                out.append((it, "T"))
-            elif it.yr[0] > my[1]:
-                out.append((it, "B"))
+            side = {}
+            for ax, r, (lo, hi) in (("x", it.xr, "LR"), ("y", it.yr, "TB")):
+                m = span[ax]
+                side[ax] = None if r is None or m is None else lo if r[1] < m[0] else hi if r[0] > m[1] else None
+            if side["x"] or side["y"]:
+                out.append((it, side["x"], side["y"]))
         return out
 
     def _overlay_x(self, g):
@@ -1320,7 +1318,9 @@ class _Model:
                     self.add("x", self.hi(o, "x"), gl, mc.sibling_gap, f"overlay {gid} right of {o.key}", own)
                 elif o.xr is not None and o.xr[0] > c:
                     self.add("x", gr, self.lo(o, "x"), mc.sibling_gap, f"overlay {gid} left of {o.key}", own)
-        for it, side in self._overlay_beside_boxes(g):
+        for it, side, other in self._overlay_beside_boxes(g):
+            if other:
+                continue        # diagonal: one axis only, decided once x is solved (y_after_x)
             if side == "L":
                 self.add("x", self.hi(it, "x"), gl, mc.sibling_gap, f"overlay {gid} right of {it.key}", own)
             elif side == "R":
@@ -1611,7 +1611,13 @@ class _Model:
                 if ks[-1] < len(ids) - 1:
                     it = self.item_node(ids[ks[-1] + 1])
                     self.add("y", gr, self.lo(it, "y"), mc.box_node_gap, f"overlay {gid} above {it.nid}", own)
-            for it, side in self._overlay_beside_boxes(g):
+            for it, xside, side in self._overlay_beside_boxes(g):
+                if xside and side:
+                    # diagonal: apart on x already (the solved x) → nothing to add; else on y
+                    ol, orr = xv[f"group:{it.gid}.L"], xv[f"group:{it.gid}.R"]
+                    if (orr + mc.sibling_gap <= L if xside == "L"
+                            else xv[f"group:{gid}.R"] + mc.sibling_gap <= ol):
+                        continue
                 if side == "T":
                     self.add("y", self.hi(it, "y"), gl, mc.sibling_gap, f"overlay {gid} below {it.key}", own)
                 elif side == "B":

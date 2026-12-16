@@ -29,7 +29,7 @@ def measure(path, limit):
     root = ET.parse(path).getroot()
     rects = CL.container_rects(root)
     owner = CL.group_owners(root)
-    pairs = CL.close_borders(rects, FAR)
+    pairs = CL.close_borders(rects, max(FAR, limit))     # the 40px cut is the histogram's only
     rows = [(name(root, owner, a), name(root, owner, b), axis, d, run) for a, b, axis, d, run in pairs]
     return [r for r in rows if r[3] < limit], [r[3] for r in rows]
 
@@ -44,7 +44,7 @@ def main(argv=None):
     for path in a.drafts:
         close, dists = measure(path, a.limit)
         total += len(close)
-        hist.update(int(d // 4) * 4 for d in dists)
+        hist.update(int(d // 4) * 4 for d in dists if d < FAR)
         print(f"{len(close):3d}  {min((r[3] for r in close), default=float('nan')):6.1f}  {path}")
         if a.pairs:
             for x, y, axis, d, run in close:
