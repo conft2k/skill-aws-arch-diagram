@@ -419,9 +419,13 @@ two workload accounts and a Network account this way.
   `ALB`) — must become nodes all the same: look for them yourself.
 - Step badges: `step: n` (first instance only), plus `step_each: true` (every instance),
   or `steps: {gwlbe.1: 4, gwlbe.2: 4}` per instance. Every number needs exactly one
-  `note.steps` row and the reverse (the loader checks). A line two flows cross takes a
-  list, `step: [4, 7]`, one badge per number, placed apart along the line in number
-  order (`steps:` per instance takes lists the same way).
+  `note.steps` row and the reverse (the loader checks). A line two flows cross in the
+  same direction takes a list, `step: [4, 7]`, one badge per number, placed apart along
+  the line in number order (`steps:` per instance takes lists the same way). Flows that
+  cross it in opposite directions, or where one turns back and the other goes on, get a
+  line each between the same two nodes (`a -> b` and `b -> a`, or `<->` and `->`), each
+  with its own badge: a badge list on a two-way arrow does not say which way each flow
+  goes.
 - `step_at`: `mid` (default: the longest piece), `start`, `end`, `gap` (the piece outside
   every container), `stem` / `branch` (trunks), or `[x, y]` expressions. `label_at`: auto
   (above a horizontal piece, right of a vertical one; with a badge on the piece the two
@@ -542,8 +546,8 @@ request:
   flows:
     - {what: "1: us Prod EC2 → eu Dev EC2 (dual-hop)", path: [ec2pu, spu, cwu, fwu, cwu, cwe, fwe, cwe, sde, ec2de], steps: [1, 6]}
     - {what: "2: eu Dev EC2 → Internet (send-to)", path: [ec2de, sde, cwe, fwe, nate, igwe, ine], steps: [7, 11]}
-    # flow 2 crosses sde -- cwe and cwe -- fwe again: those lines carry a badge of each
-    # flow (step: [6, 7], step: [5, 8]), and the drawing stays one picture
+    # flow 2 goes back over sde -- cwe (the other way) and on from fwe to nate (flow 1
+    # turns back there): each flow gets its own line for those pairs, one picture still
 ```
 
 - `items[].has`: a node id, a group id, a `*` pattern, or a line `"a -- b"`; one or a
@@ -559,8 +563,9 @@ request:
   Every badge of the range, each line of a `step_each` number included, must sit on a
   line of the path, rising along it; a number on several lines ends at the last of them
   before the next number starts. Going straight back over a line (A → B → A) is one
-  hop. When two flows' paths hold the same pair, they share a line: that line carries
-  a badge of each (`step: [a, b]`).
+  hop. When two flows' paths hold the same pair, the check passes with one line that
+  carries a badge of each (`step: [a, b]`), or with a line per flow; draw a line per
+  flow when they go opposite ways (see Step badges).
 - The `request:` line echoes each flow as its first and last id and its step range;
   check those ends against the user's request.
 - `medium` must agree with the spec's `mode` (or `--mode`); `both` agrees with either.

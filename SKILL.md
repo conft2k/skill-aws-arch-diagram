@@ -92,8 +92,11 @@ them to understand it, and a concept drawn only as a line label is not drawn.
 
 Draw every flow the request names in one picture: the reader should not have to set
 two drawings side by side. Write each flow as the node ids it passes, from the
-request's first node to its last. A line two flows cross carries one badge for each
-(`step: [3, 8]`), and the legend heads each flow's rows with its name. Split into more
+request's first node to its last. A line two flows cross the same way, and end the
+same way, carries one badge for each (`step: [3, 8]`). When they cross it in opposite
+directions, or one returns where the other goes on, give each flow its own line between
+the two nodes (an arrow each way, side by side), so the arrow a badge sits on says where
+that flow goes next. The legend heads each flow's rows with its name. Split into more
 drawings only when one page cannot hold the request at a readable size within step 5's
 tuning budget. Note in the list whether the request asks for one page, or for the flows
 to be compared side by side: then ask the user before splitting (a smaller text size, a
