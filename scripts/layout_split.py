@@ -119,12 +119,16 @@ def _at(spec: Spec, nid: str, end: str) -> bool:
 
 
 def _range(spec: Spec, end: str, place: Dict[str, int]) -> Optional[Tuple[int, int]]:
-    """The column places a line's end covers: a node's column(s), a box's range."""
+    """The column places a line's end covers, as the router reads them (layout_route._end):
+    a node's column(s), the column its `xy` is tied to, a box's range."""
     if end in spec.groups:
         c = spec.groups[end].cols
         return (place[c[0]], place[c[1]]) if c else None
     n = spec.nodes[end]
-    if n.xy is not None or n.col is None:
+    if n.xy is not None:
+        x = n.xy[0]
+        return (place[x.ref], place[x.ref]) if isinstance(x, Expr) and x.kind == "col" and x.ref in place else None
+    if n.col is None:
         return None
     return tuple(sorted((place[n.col], place[n.col2 or n.col])))
 

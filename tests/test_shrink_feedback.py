@@ -115,3 +115,44 @@ def test_the_redraws_are_bounded(tmp_path, monkeypatch):
     monkeypatch.setattr(layout, "build", lambda *a, **k: n.append(1) or build(*a, **k))
     assert shrink(wide, guard, tmp_path) == (wide, None)
     assert len(n) == layout.SHRINK_BUILDS
+
+
+# review of ab9839a..bfe34cb
+
+def tail_node(data, n):
+    """The node the tail of edge n is drawn on, or None."""
+    import rules
+    d = rules.Drawn.parse(data)
+    hit = rules.CL.end_icon(d.points(d.edge_paths[n][0])[0], d.feet)
+    return d.icon_node.get(id(hit)) if hit is not None else None
+
+
+def test_room_that_keeps_a_node_under_a_hand_placed_line_end_stays(tmp_path):
+    """`n4 -> n1` by `points`, its tail where N4 is with one column's width of added room
+    before it. Without the room N5 stands there: the tail is on a node (no LOOSE END), the
+    arrowhead where it was (no F4), and the line reads N5 → N1."""
+    g = layout.draw_selected(layout_spec.load(row()), "t.yaml", tmp_path / "first.svg")[0][0].geom
+    pitch = g.cols["c5"] - g.cols["c4"]
+    x, x1, top = g.cols["c4"] + pitch, g.cols["c1"], g.nodes["n4"].icon.y0
+    spec = row()
+    spec["edges"].append({"e": "n4 -> n1", "points": [[x, top], [x, top - 14], [x1, top - 14], [x1, top]]})
+    n = len(spec["edges"]) - 1
+    _, wide, guard = widened(spec, tmp_path, room("c3", "c4", 2 * pitch))
+    assert tail_node(wide[1], n) == "n4"
+    (b, data, *_), _ = shrink(wide, guard, tmp_path)
+    assert tail_node(data, n) == "n4"
+    assert b.geom.cols["c4"] - b.geom.cols["c3"] > pitch
+
+
+def test_a_redraw_with_a_badge_newly_unclear_keeps_the_room(tmp_path, monkeypatch):
+    _, wide, guard = widened(row(), tmp_path, room("c2", "c3", 400))
+    build = layout.build
+
+    def unclear(*a, **k):
+        b = build(*a, **k)
+        b.warnings.append("edges[0] n1 -> n2: step_at puts badges 1–2 in a row from (1,1) along the line, "
+                          "where one is not clear of a line, an icon, a text or the canvas edge; move the point")
+        return b
+
+    monkeypatch.setattr(layout, "build", unclear)
+    assert shrink(wide, guard, tmp_path) == (wide, None)

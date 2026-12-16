@@ -3036,7 +3036,8 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
     decisions. A redraw replaces the drawing only when its canvas is smaller on one side and
     no larger on the other, its text no smaller (sizes above the target count as the
     target), and it has no more check problems, rule violations, refused or missed shapes
-    or labels on their line, no worse complete verdict and no new tier-0 violation identity.
+    or labels on their line, no line end off what it was on and no badge newly unclear
+    (placement_lost), no worse complete verdict and no new tier-0 violation identity.
 
     Runs only for a drawing whose text is under its target or that is too small on its
     slide: there a smaller canvas is larger text; elsewhere the redraws would buy only
@@ -3076,7 +3077,7 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
         with layout_text.font_context(cur.spec.font_factor, cur.spec.font_steps):
             cd, cfixed = fixed_build(cb, scratch, rule_guard)
             cprobs = rule_guard.problems(cd)
-            if problem_count(cprobs) > problem_count(cur_probs):
+            if problem_count(cprobs) > problem_count(cur_probs) or placement_lost(cur, cur_data, cb, cd):
                 return None
             new_size, old_size = drawn_text(cb.spec, cd)[0][0], drawn_text(cur.spec, cur_data)[0][0]
             if min(new_size, target) < min(old_size, target) - 1e-9:
@@ -3125,6 +3126,52 @@ COMPACT_MIN = 16       # px narrower a column-split drawing must be to replace t
 COMPACT_LIFTS = 3      # redraws spent narrowing the room given back to a label the split pushed onto its line
 
 
+# layout_route's warnings for badges it could not place clear (each follows the line's locator)
+BADGE_WARNINGS = (": no clear spot for badge ", ": no piece of the line holds its ", ": step_at puts badges ")
+
+
+def badge_warnings(b: Build) -> set:
+    """(line, kind) of each badge the router placed where it is not clear."""
+    return {(w[:w.index(k)], k) for w in b.warnings for k in BADGE_WARNINGS if k in w}
+
+
+def attached_ends(b: Build, data: bytes) -> set:
+    """(edge, 0 tail | 1 head) of each line end drawn on what the spec attaches it to: a
+    node's footprint, or a box's border within the check's reach. The rules look at
+    arrowheads only (F4) and the check passes an end on any node (LOOSE END), so a redraw
+    that moves a node from under a hand-placed end shows in neither."""
+    import rules
+    d = rules.Drawn.parse(data)
+    out = set()
+    for e in b.spec.edges:
+        for pid in d.edge_paths.get(e.n, ()):
+            pts = d.points(pid)
+            for k, pt, target, kind in ((0, pts[0], e.a, e.a_kind), (1, pts[-1], e.b, e.b_kind)):
+                if kind == "node":
+                    hit = rules.CL.end_icon(pt, d.feet)
+                    on = hit is not None and d.icon_node.get(id(hit)) == target
+                else:
+                    r = d.group_rect.get(target)
+                    on = r is not None and rules._border_dist(pt, r) <= rules.CL.END_REACH
+                if on:
+                    out.add((e.n, k))
+    return out
+
+
+def placement_lost(b: Build, data: bytes, cb: Build, cd: bytes) -> Optional[str]:
+    """Why a narrower redraw `cb` of `b` may not replace it for what neither the check nor
+    the rules see, or None: a line end no longer on the node / box it was drawn on, or a
+    badge the router could not place clear that it could before. Per line."""
+    try:
+        if attached_ends(b, data) - attached_ends(cb, cd):
+            return "a line end comes off what it was drawn on"
+    except Exception:  # noqa: BLE001 — unreadable drafts: keep the drawing as chosen
+        return "the line ends could not be compared"
+    if badge_warnings(cb) - badge_warnings(b):
+        return "a badge lands where it is not clear"
+    return None
+
+
 def labels_on_line(b: Build) -> List[str]:
     """The lines whose label the router put on the line itself for want of room beside it."""
     return sorted(w.split(": label ", 1)[0] for w in b.warnings if ON_LINE in w)
@@ -3155,9 +3202,10 @@ def compact_tracks(spec: Spec, chosen, source: str, scratch: Path):
     and selection). It replaces the chosen drawing only when its canvas is narrower and no
     taller, its text no smaller (sizes above the target count as the target), it has no more
     check problems, no worse complete verdict,
-    no new tier-0 violation identity, no more refused or missed line shapes and no more
-    labels pushed onto their line (labels_on_line; neither the check nor the rules see
-    those). When all that fails is a label the narrower gap pushed onto its line, the two
+    no new tier-0 violation identity, no more refused or missed line shapes, no more
+    labels pushed onto their line (labels_on_line), no line end off the node or box it was
+    on and no badge newly placed where it is not clear (placement_lost; neither the check
+    nor the rules see those). When all that fails is a label the narrower gap pushed onto its line, the two
     columns that line runs between get their unsplit distance back (Spec.col_gaps), and up
     to COMPACT_LIFTS further redraws look for a smaller distance that still clears it.
     A spec with nothing to split, or one a single x solve shows no narrower split, costs
@@ -3198,6 +3246,9 @@ def compact_tracks(spec: Spec, chosen, source: str, scratch: Path):
             return "more lines miss their shape"
         if len(labels_on_line(cb)) > len(labels_on_line(b)):
             return "a label lands on its line"
+        lost = placement_lost(b, data, cb, cd)
+        if lost:
+            return lost
         before = rule_guard.verdict(b, data, probs, enabled=False)
         after = guard.verdict(cb, cd, cp, enabled=False)
         old, new = rule_guard.check(b.spec, b.geom, data), guard.check(cb.spec, cb.geom, cd)
