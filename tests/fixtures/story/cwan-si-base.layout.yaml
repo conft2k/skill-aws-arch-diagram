@@ -1,0 +1,76 @@
+name: cwan-service-insertion
+mode: document
+text_scale: 1.8
+cols: [c1, {id: c2, min_gap_before: 230}, c3, c4, {id: c5, min_gap_before: 230}, igw, inet]
+rows: [uins, um, em, eins]
+
+groups:
+  - {id: cloud, type: cloud}
+  - {id: us, type: region, label: Region us-east-1, in: cloud}
+  - {id: eu, type: region, label: Region eu-west-1, in: cloud}
+  - {id: pvu, type: vpc, label: Production VPC, in: us}
+  - {id: pvusn, type: private, label: Subnet, in: pvu}
+  - {id: dvu, type: vpc, label: Development VPC, in: us}
+  - {id: dvusn, type: private, label: Subnet, in: dvu}
+  - {id: iu, type: vpc, label: Inspection VPC, in: us}
+  - {id: fwsnu, type: private, label: Firewall subnet, in: iu}
+  - {id: natsnu, type: public, label: Public subnet, in: iu}
+  - {id: pve, type: vpc, label: Production VPC, in: eu}
+  - {id: pvesn, type: private, label: Subnet, in: pve}
+  - {id: dve, type: vpc, label: Development VPC, in: eu}
+  - {id: dvesn, type: private, label: Subnet, in: dve}
+  - {id: ie, type: vpc, label: Inspection VPC, in: eu}
+  - {id: fwsne, type: private, label: Firewall subnet, in: ie}
+  - {id: natsne, type: public, label: Public subnet, in: ie}
+  - {id: core, type: cloudwan, label: Core network, over: [spu, cwu, sdu, spe, cwe, sde]}
+
+nodes:
+  - {id: inu, icon: resource/Internet, label: Internet, at: [inet, uins]}
+  - {id: ine, icon: resource/Internet, label: Internet, at: [inet, eins]}
+  - {id: ec2pu, icon: service/Amazon-EC2, label: EC2, in: pvusn, at: [c1, um]}
+  - {id: ec2du, icon: service/Amazon-EC2, label: EC2, in: dvusn, at: [c5, um]}
+  - {id: ec2pe, icon: service/Amazon-EC2, label: EC2, in: pvesn, at: [c1, em]}
+  - {id: ec2de, icon: service/Amazon-EC2, label: EC2, in: dvesn, at: [c5, em]}
+  - {id: spu, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: ["send-via: development","send-to: Internet"], in: us, at: [c2, um]}
+  - {id: sdu, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: ["send-via: production","send-to: Internet"], in: us, at: [c4, um]}
+  - {id: spe, icon: resource/AWS-Cloud-WAN_Segment-Network, label: production, sub: ["send-via: development","send-to: Internet"], in: eu, at: [c2, em]}
+  - {id: sde, icon: resource/AWS-Cloud-WAN_Segment-Network, label: development, sub: ["send-via: production","send-to: Internet"], in: eu, at: [c4, em]}
+  - {id: cwu, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Edge, in: us, at: [c3, um]}
+  - {id: cwe, icon: resource/AWS-Cloud-WAN_Core-Network-Edge, label: Edge, in: eu, at: [c3, em]}
+  - {id: fwu, icon: service/AWS-Network-Firewall, label: Firewall, in: fwsnu, at: [c3, uins]}
+  - {id: natu, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT, in: natsnu, at: [c4, uins]}
+  - {id: igwu, icon: resource/Amazon-VPC_Internet-Gateway, label: IGW, on: iu, at: [igw, uins]}
+  - {id: fwe, icon: service/AWS-Network-Firewall, label: Firewall, in: fwsne, at: [c3, eins]}
+  - {id: nate, icon: resource/Amazon-VPC_NAT-Gateway, label: NAT, in: natsne, at: [c4, eins]}
+  - {id: igwe, icon: resource/Amazon-VPC_Internet-Gateway, label: IGW, on: ie, at: [igw, eins]}
+
+edges:
+  - {e: "ec2pu -- spu", step: 1, step_at: start}
+  - {e: "spu -- cwu"}
+  - {e: "cwu -- sdu", step: 5, step_at: start}
+  - {e: "sdu -- ec2du"}
+  - {e: "ec2pe -- spe"}
+  - {e: "spe -- cwe"}
+  - {e: "cwe -- sde"}
+  - {e: "sde -- ec2de", step: 6}
+  - {e: "cwu -- cwe", from_side: bottom, to_side: top, from_offset: 24, to_offset: 24, label: AWS 백본, step: 3}
+  - {e: "cwu -- fwu", verb: NFG inspection, step: 2}
+  - {e: "cwe -- fwe", from_side: bottom, from_offset: -24, step: 4}
+  - {e: "fwu ..> natu"}
+  - {e: "natu ..> igwu"}
+  - {e: "igwu ..> inu"}
+  - {e: "fwe -> nate", step: 7}
+  - {e: "nate -> igwe", step: 8}
+  - {e: "igwe -> ine", step: 9}
+
+note:
+  steps:
+    - ["Prod EC2 → us-east-1 edge:", "Production VPC attachment가 production 세그먼트로 들어갑니다."]
+    - ["us edge → Inspection VPC:", "send-via로 NFG inspection을 거칩니다(Network Firewall 검사)."]
+    - ["us edge → eu edge:", "dual-hop: 백본을 건너 eu-west-1 edge로 갑니다."]
+    - ["eu edge → Inspection VPC:", "eu-west-1 Inspection VPC도 거칩니다."]
+    - ["eu edge → Dev EC2:", "development 세그먼트의 Development VPC로 전달합니다."]
+    - ["Dev EC2 → eu edge:", "development 세그먼트로 올라갑니다."]
+    - ["Network Firewall → NAT:", "send-to로 같은 Region의 Inspection VPC에서 검사합니다."]
+    - ["NAT → IGW:", "NAT 게이트웨이가 주소를 변환합니다."]
+    - ["IGW → Internet:", "인터넷으로 나갑니다."]
