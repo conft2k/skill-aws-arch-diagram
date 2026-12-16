@@ -92,7 +92,7 @@ both hops of a hub they both cross). When they do, plan one diagram per flow:
 - each diagram draws the whole topology and numbers one flow's steps, from 1;
 - its `request:` carries that flow alone, with the full path the request names, and
   every item;
-- the two diagrams share their file name stem and end in `-flow1`, `-flow2`, with the
+- the two diagrams share their file name stem and end in `-1`, `-2`, with the
   flow named in each caption or title.
 
 Never shorten a path, drop a hop or move a flow's first node to make two flows fit one
