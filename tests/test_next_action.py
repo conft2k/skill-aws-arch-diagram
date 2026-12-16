@@ -235,7 +235,7 @@ def test_a_spec_error_says_fix_every_line(capsys, tmp_path):
 
 def wide(request=None, **more):
     d = {"name": "wide", "mode": "document", "text_scale": "off",
-         "cols": ["a", {"id": "b", "min_gap_before": 950}], "rows": ["main"],
+         "cols": ["a", {"id": "b", "min_gap_before": round(1034 * K.DOCUMENT_COLUMN_PX / 760) - 84}], "rows": ["main"],
          "nodes": [{"id": i, "icon": "service/AWS-Lambda", "label": i.upper(), "sub": "Details",
                     "at": [i, "main"]} for i in ("a", "b")],
          "edges": ["a -> b"]}

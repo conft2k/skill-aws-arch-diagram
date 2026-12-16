@@ -268,12 +268,14 @@ def test_draft_shortfall_precedes_smaller_area_despite_rounded_fit_cost(tmp_path
                           violations=[v.as_dict() for v in violations],
                           text={"actual": round(actual, 3), "target": 11}))
 
-    before, now = recorded(1000, 1000), recorded(width, 999)
+    scale = C.K.DOCUMENT_COLUMN_PX / 760          # the widths below are for a 760px column
+    width *= scale
+    before, now = recorded(1000 * scale, 1000), recorded(width, 999)
     assert before["runs"][0]["violations"][0]["cost"] == now["runs"][0]["violations"][0]["cost"] == 1.88
-    got = compare(tmp_path, now, before, drawing(width, 999), drawing(1000, 1000))
+    got = compare(tmp_path, now, before, drawing(width, 999), drawing(1000 * scale, 1000))
     assert got["runs"][0]["verdict"] == "worse"
     assert got["runs"][0]["current_verdict"][4] > got["runs"][0]["baseline_verdict"][4]
-    assert got["runs"][0]["current_verdict"][4] == pytest.approx(11 - 12 * 760 / width)
+    assert got["runs"][0]["current_verdict"][4] == pytest.approx(11 - 12 * C.K.DOCUMENT_COLUMN_PX / width)
 
 
 @pytest.mark.parametrize("expect,old_result,new_result", [

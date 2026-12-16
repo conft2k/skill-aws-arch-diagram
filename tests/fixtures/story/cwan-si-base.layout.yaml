@@ -1,6 +1,6 @@
 name: cwan-service-insertion
 mode: document
-text_scale: 1.8
+text_scale: 1.2
 cols: [c1, {id: c2, min_gap_before: 230}, c3, c4, {id: c5, min_gap_before: 230}, igw, inet]
 rows: [uins, um, em, eins]
 

@@ -714,6 +714,7 @@ class ShapeMissResolve(unittest.TestCase):
         d = yaml.load((ROOT / "tests" / "corpus" / "flowcol" / "r2-float-two.layout.yaml")
                       .read_text(encoding="utf-8"), Loader=loader)
         d["mode"] = "document"
+        d["text_scale"] = "off"       # the rounds only: an enlargement after them widens the canvas again
         next(g for g in d["groups"] if g["id"] == "cloud")["pad_right"] = 924
         real, rounds = layout.build, []
 
@@ -2241,7 +2242,7 @@ class ResultSummary(unittest.TestCase):
                           "fix them with the spec hints before delivering"))
 
     def test_fit_only_is_a_size_issue_with_exit_zero(self):
-        rc, text, _ = main_on(self.simple_spec(1200))
+        rc, text, _ = main_on(self.simple_spec(K.DOCUMENT_COLUMN_PX + 440))
         self.assertEqual(rc, 0)
         self.assertEqual(text.splitlines()[-1],
                          "Layout OK — 1 rule violation remains (R-fit FIT ×1): "
@@ -2252,7 +2253,7 @@ class ResultSummary(unittest.TestCase):
     def test_document_override_guidance_and_slide_failure_status(self):
         for mode in ("document", "slide"):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as tmp:
-                d = self.simple_spec(1500)
+                d = self.simple_spec(K.DOCUMENT_COLUMN_PX + 740)
                 d["mode"] = mode
                 src, out = Path(tmp) / "summary.json", Path(tmp) / "summary.svg"
                 src.write_text(json.dumps(d), encoding="utf-8")
@@ -2336,7 +2337,7 @@ class CLI(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertIn("canvas: ", text)
         self.assertRegex(text, r"smallest text \d+px → ")
-        self.assertIn("in a 760px column (target 11)", text)
+        self.assertIn(f"in a {K.DOCUMENT_COLUMN_PX}px column (target 11)", text)
         self.assertRegex(text, r"note: (pane|panel), 3 steps")
         self.assertIn("icons (8 nodes): ", text)
         self.assertIn("x col ", text)
