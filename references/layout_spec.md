@@ -518,7 +518,9 @@ in a document panel and on a slide (the templates do this). An abbreviation you 
 a `rows` note is lost when you switch it to `steps`: spell it out in the step text, or
 use the short form only where a node label already shows it. Leave `place` on auto: a document with steps gets a left pane
 when the drawing is taller than 0.7 × its width or something left of the Cloud leaves
-room above it, else the bottom panel; a slide gets a pane when it fits the slide's width
+room above it, and the pane does not take the canvas past the width at which the text
+meets the target (a pane that moves the Cloud right widens the canvas, and width alone
+sets a document's text size), else the bottom panel; a slide gets a pane when it fits the slide's width
 and height, else ≤ 3 plain lines, never a panel. Either pane is dropped (with a warning)
 when it would push what sits under it more than 40px down. That is the first choice:
 while R-fit remains the engine also draws the other place and keeps it when it scores

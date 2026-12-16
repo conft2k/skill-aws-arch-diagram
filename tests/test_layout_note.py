@@ -244,6 +244,29 @@ class AutoPlaceTest(legacy_type.TestCase):
                     self.assertGreater(K.PANE_X + K.PANE_W + K.PANE_GAP + dr.w + spec.const.canvas_margin,
                                        K.SLIDE_MAX_W)
 
+    def test_a_document_pane_that_takes_the_canvas_past_the_target_width_gives_way_to_the_panel(self):
+        """A document is read in a 1200px column: a pane that moves the Cloud right and takes
+        the canvas past the width where 10px text is still 10px costs text size (a DNS drawing
+        with a 318px pane came to 1596px and 7.5px; in the bottom panel 1542px and 10.1px)."""
+        def place(w, h, mode="document"):
+            box = M.Box(16, 16, 16 + w, 16 + h)
+            spec = M.Spec("t", mode=mode, groups={"cloud": M.Group("cloud", "cloud", "AWS Cloud")}, nodes={},
+                          note=M.NoteSpec(steps=[("A → B:", "what happens")] * 3))
+            geom = M.Geometry(mode, K.S_DEFAULT, w + 32, h + 32, {}, {},
+                              groups={"cloud": M.GroupGeom("cloud", box)}, nodes={}, drawing=box)
+            return N.block(spec, geom).place
+        widen = K.PANE_X + K.PANE_W + K.PANE_GAP - 16          # how far the pane moves the Cloud
+        meets = K.DOCUMENT_COLUMN_PX * N.SIZE / K.DOCUMENT_TARGET_PX   # the note's text at the target
+        fits = meets - 32 - widen                              # the widest drawing that keeps it there
+        self.assertEqual(place(500, 600), "pane")              # tall and narrow: as before
+        self.assertEqual(place(fits, 800), "pane")
+        self.assertEqual(place(fits + 1, 800), "panel")
+        self.assertEqual(place(fits + 200, 1100), "panel")     # tall, but the pane would cost text
+        self.assertEqual(place(fits, 500), "panel")            # flat: as before
+        with font_context(1.2):                                # larger text: the target width grows with it
+            self.assertEqual(place(fits + 200, 1100), "pane")
+        self.assertEqual(place(500, 400, "slide"), "pane")     # a slide keeps its own rule
+
     def test_slide_never_panel(self):
         spec, geom = SLIDES["nfw"].build()
         nb = N.block(spec, geom, place="panel")

@@ -766,7 +766,10 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   three places, decided in this order:
   1. **Left legend pane** — when the diagram has a step legend and (document) the
      drawing without its note is taller than 0.7 × its width, or something already
-     sits left of the AWS Cloud with free room above it for the pane; or (slide) the
+     sits left of the AWS Cloud with free room above it for the pane, and in both cases
+     the pane does not cost text size: a document is read in a 1200px column, so a pane
+     that moves the Cloud right must leave the canvas within the width at which the
+     smallest text meets the target (1200px for 10px text); or (slide) the
      pane plus the drawing fit the slide's width and the pane its height (924 × 450
      titled, 924 × 504 untitled, for 10px text). In both, the pane may push what sits under
      it down by at most 40px (widen it to 320 first). The pane makes the figure

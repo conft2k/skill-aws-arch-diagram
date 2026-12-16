@@ -18,7 +18,9 @@ Places (DESIGN 4.7):
   none   no note.
 Auto rule: a document with steps gets a pane when its drawing is taller than 0.7 × its
 width, or when top-level items sit left of the AWS Cloud and the pane fits above them
-without pushing them (the space is free: bedrock-dx, nlb-mtls), otherwise a panel; a slide with steps gets a pane when pane + drawing fit the
+without pushing them (the space is free: bedrock-dx, nlb-mtls) — and, where the pane moves
+the Cloud right, only while the canvas stays within the width at which the text meets the
+document target (width alone sets a document's text size) — otherwise a panel; a slide with steps gets a pane when pane + drawing fit the
 slide width, otherwise lines; a slide never gets a panel. A pane whose coupling would push
 what sits under it down by more than 40 px is widened to 320 first, then given up for the
 panel / lines (with a warning).
@@ -116,6 +118,8 @@ def _auto(spec: Spec, geom: Geometry, cloud: Optional[Box], fixed_w: Optional[fl
             return other, None, None
     elif not d.h > K.PANE_RATIO * d.w and not _pane_free(spec, geom, cloud, w):
         return other, None, None
+    elif _pane_costs_text(spec, geom, cloud, w):
+        return other, None, None
     # pane coupling: widen before giving up when it pushes what sits under the pane too far
     tries = [w] + ([K.PANE_W_WIDE] if fixed_w is None and w < K.PANE_W_WIDE else [])
     push = None
@@ -125,6 +129,18 @@ def _auto(spec: Spec, geom: Geometry, cloud: Optional[Box], fixed_w: Optional[fl
             return "pane", tw, None
     return other, None, (f"{note.src}: the legend pane would push what sits under it {push:.0f}px down "
                          f"(> {PANE_MAX_PUSH}); using the {'plain lines' if slide else 'bottom panel'}")
+
+
+def _pane_costs_text(spec: Spec, geom: Geometry, cloud: Box, w: float) -> bool:
+    """A document is read in a DOCUMENT_COLUMN_PX column, so width alone sets its text size:
+    a pane that moves the AWS Cloud right and takes the canvas past the width where the note's
+    text still meets the target makes the text smaller than the bottom panel would. A pane in
+    room that is there already (the Cloud stays) costs nothing."""
+    widen = K.PANE_X + w + K.PANE_GAP - cloud.x0
+    if widen <= 0:
+        return False
+    meets = K.DOCUMENT_COLUMN_PX * SIZE / K.DOCUMENT_TARGET_PX      # SIZE: the note's text as drawn now
+    return geom.drawing.x1 + spec.const.canvas_margin + widen > meets
 
 
 def _pane_free(spec: Spec, geom: Geometry, cloud: Box, w: float) -> bool:
