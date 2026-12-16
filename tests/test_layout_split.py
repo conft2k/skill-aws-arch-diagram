@@ -155,3 +155,131 @@ def test_shared_is_a_column_key_only():
     with pytest.raises(layout_spec.SpecError) as e:
         layout_spec.load(rows(cols=[{"id": "c1", "shared": "yes"}, "c2"]))
     assert "shared: expected true or false" in str(e.value)
+
+
+# ---- the split spec solved and routed (aliases read as their column wherever order decides)
+
+import layout  # noqa: E402
+import layout_route  # noqa: E402
+import layout_solve as LS  # noqa: E402
+import layout_text  # noqa: E402
+from layout_model import Geometry  # noqa: E402
+
+LONG = "a caption far wider than the icon above it"
+
+
+def wide_low():
+    """rows(), the subnet's captions wide: its row sets the c1 → c2 gap for the VPC too."""
+    spec = rows(cols=["c1", "c2", "c3"])
+    for n in spec["nodes"][2:]:
+        n["sub"] = LONG
+    spec["nodes"].append(node("e", "sn", "c3", "r2"))       # a third column: the two boxes are not aligned
+    spec["edges"] = [{"e": "a -> b"}, {"e": "c -> d"}]
+    return spec
+
+
+def x_solve(spec):
+    """The minimal x of every variable (before hug), with the route plan's requirements."""
+    with layout_text.font_context(spec.font_factor, spec.font_steps):
+        m = LS._Model(spec)
+        return m, LS._solve_x(m, layout_route.plan(spec))[0]
+
+
+def test_an_alias_has_its_columns_index_for_the_solver_and_the_router():
+    out, _ = layout_split.split_tracks(layout_spec.load(rows()))
+    assert out.col_index() == {"c1": 0, "c2": 1, "c1~1": 0, "c2~1": 1}
+    assert LS._Model(out).ci == out.col_index() and layout_route._indices(out)[0] == out.col_index()
+    m = LS._Model(out)
+    assert m.item_node("c").xr == m.item_node("a").xr == (0, 0)
+    assert m.item_group("sn").xr == m.item_group("vpc").xr == (0, 1)
+
+
+def test_splitting_never_moves_a_variable_right_on_the_same_requirements():
+    for make in (rows, wide_low):
+        spec = layout_spec.load(make())
+        out, aliases = layout_split.split_tracks(spec)
+        _, before = x_solve(spec)
+        _, after = x_solve(out)
+        for v, x in after.items():
+            kind, _, ref = v.partition(":")
+            old = before[f"col:{aliases[ref]}"] if kind == "col" and ref in aliases else before[v]
+            assert x <= old + 1e-6, (v, x, old)
+    assert after["col:c2"] - after["col:c1"] < before["col:c2"] - before["col:c1"] - 50   # the VPC's own gap
+
+
+def test_the_cloud_wan_example_solves_no_wider_split_and_its_inspection_vpc_narrower():
+    spec = layout_spec.load(EXAMPLES / "cloudwan-service-insertion.layout.yaml")
+    out, aliases = layout_split.split_tracks(spec)
+    _, before = x_solve(spec)
+    _, after = x_solve(out)
+    for v, x in after.items():
+        kind, _, ref = v.partition(":")
+        old = before[f"col:{aliases[ref]}"] if kind == "col" and ref in aliases else before[v]
+        assert x <= old + 1e-6, (v, x, old)
+    assert after["group:iu.R"] < before["group:iu.R"] - 100
+
+
+def test_an_alias_is_held_only_by_the_columns_its_own_boxes_use():
+    spec = wide_low()
+    spec["cols"] = ["c0", "c1", "c2", "c3"]
+    spec["nodes"].append(node("z", "vpc", "c0", "r1"))
+    out, _ = layout_split.split_tracks(layout_spec.load(spec))
+    assert {i: n.col for i, n in out.nodes.items() if "~" in n.col} == {"c": "c1~1", "d": "c2~1"}
+    m = LS._Model(out)
+    m.build("x")
+    order = sorted((c.a, c.b) for c in m.cons["x"] if c.owner.startswith("track:"))
+    assert order == [("col:c0", "col:c1"), ("col:c1", "col:c2"), ("col:c1~1", "col:c2~1"), ("col:c2", "col:c3"),
+                     ("col:c2~1", "col:c3")]      # the subnet's c1~1 → c2~1 → c3; nothing ties them to c0, c1, c2
+
+
+def test_twins_on_alias_columns_are_measured_on_their_own_columns():
+    spec = rows()
+    spec["groups"][2]["type"] = "vpc"                     # vpc and sn: twins on c1, c2
+    spec["groups"].append({"id": "other", "type": "private", "label": "Other", "in": "cloud"})
+    spec["rows"].append("r3")
+    spec["nodes"] += [node("e", "other", "c1", "r3", sub=LONG), node("f", "other", "c2", "r3", sub=LONG)]
+    out, aliases = layout_split.split_tracks(layout_spec.load(spec))
+    assert out.nodes["a"].col == out.nodes["c"].col == "c1" and out.nodes["e"].col == "c1~1"
+    m = LS._Model(out)
+    (cls,) = m.twin_sets()
+    assert [mem[1][1] for mem in cls] == [["c1", "c2"], ["c1", "c2"]]
+    spec["nodes"].insert(0, node("y", "other", "c1", "r3", sub=LONG))     # first on c1: the twins come second there
+    out, _ = layout_split.split_tracks(layout_spec.load(spec))
+    assert out.nodes["a"].col == out.nodes["c"].col == "c1~1" and out.nodes["b"].col == "c2"
+    (cls,) = LS._Model(out).twin_sets()
+    assert [mem[1][1] for mem in cls] == [["c1~1", "c2"], ["c1~1", "c2"]]
+
+
+def test_a_line_into_a_box_keeps_its_end_on_the_boxs_column():
+    spec = rows(edges=[{"e": "a -> sn"}])
+    assert classes(spec) == {"c2": [["b"], ["d"]]}       # a stays above the subnet's c
+
+
+def test_the_feedback_bracket_never_asks_for_a_gap_against_the_column_order():
+    geom = Geometry("document", 64, 0, 0, {"c1": 100.0, "c2": 400.0, "c3": 600.0, "c2~1": 250.0, "c1~1": 300.0}, {})
+    geom.col_alias = {"c2~1": "c2", "c1~1": "c1"}
+    assert layout.bracket(geom, "x", 150) == ("col:c1", "col:c2~1", 150.0)
+    assert layout.bracket(geom, "x", 270) == ("col:c2~1", "col:c3", 350.0)     # not c1~1 (before it), not c2 (itself)
+    assert layout.bracket(geom, "x", 350) == ("col:c1~1", "col:c2", 100.0)
+    assert layout.bracket(geom, "x", 50) is None and layout.bracket(geom, "x", 700) is None
+    plain = Geometry("document", 64, 0, 0, {"c1": 100.0, "c2": 400.0, "c3": 600.0}, {})
+    assert layout.bracket(plain, "x", 450) == ("col:c2", "col:c3", 200.0)
+
+
+def test_an_alias_is_named_by_its_column_and_its_boxes():
+    out, _ = layout_split.split_tracks(layout_spec.load(rows()))
+    assert layout.track_name(out, "c1~1") == "c1 (Subnet)" and layout.track_name(out, "c1") == "c1"
+    assert layout.var_name(out, "col:c2~1") == "col:c2 (Subnet)"
+
+
+def test_a_split_spec_draws_and_checks_like_any_other(tmp_path):
+    out, aliases = layout_split.split_tracks(layout_spec.load(wide_low()))
+    assert aliases
+    whole = layout.render_readable(layout_spec.load(wide_low()), "t.yaml", tmp_path / "a.svg")
+    split = layout.render_readable(out, "t.yaml", tmp_path / "b.svg")
+    assert split[0].geom.groups["vpc"].rect.w < whole[0].geom.groups["vpc"].rect.w - 50
+    assert split[0].geom.canvas_w <= whole[0].geom.canvas_w
+    assert layout.problem_count(split[3]) == 0
+    with layout_text.font_context(out.font_factor, out.font_steps):
+        got = {i.gid: i for i in LS.imposed_widths(split[0].spec, layout_route.plan(split[0].spec), split[0].geom)}
+    assert got["vpc"].imposed == 0

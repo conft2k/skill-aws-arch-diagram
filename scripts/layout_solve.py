@@ -205,7 +205,8 @@ class _Model:
         self.relaxed = set(relaxed)       # grid centers promoted to movable pins, per axis
         self.mc = spec.const
         self.S = spec.S
-        self.ci = {t.id: i for i, t in enumerate(spec.cols)}
+        self.ci = spec.col_index()       # an alias column: the index of the column it stands for
+        self.base_cols = [t for t in spec.cols if t.alias_of is None]
         self.ri = {t.id: i for i, t in enumerate(spec.rows)}
         self.foot = {nid: _footprint(spec, n) for nid, n in spec.nodes.items()}
         self.flow = {nid for nid, n in spec.nodes.items() if n.xy is None and n.col is None}
@@ -387,7 +388,7 @@ class _Model:
 
     def build(self, axis):
         spec, mc = self.spec, self.mc
-        tracks = spec.cols if axis == "x" else spec.rows
+        tracks = self.base_cols if axis == "x" else spec.rows
         pre = "col" if axis == "x" else "row"
         L, R = ("L", "R") if axis == "x" else ("T", "B")
         # track order and min_gap_before
@@ -395,6 +396,8 @@ class _Model:
             self.add(axis, (f"{pre}:{prev.id}", 0), (f"{pre}:{t.id}", 0), max(0.0, t.min_gap_before),
                      f"min_gap_before {fmt_num(t.min_gap_before)}" if t.min_gap_before else "track order",
                      f"track:{t.id}")
+        if axis == "x":
+            self._alias_order()
         for g in self.tree:
             self._group(axis, g, L, R)
         for g in self.overlays:
@@ -443,6 +446,34 @@ class _Model:
                                              if spec.groups[v].parent is None for b in bs]:
             self.add(axis, ("origin", 0), self.lo(self.item_node(nid), axis), m, f"canvas margin {fmt_num(m)}",
                      f"node:{nid}")
+
+    def _alias_order(self):
+        """An alias column keeps its column's place among the columns its own boxes use, and
+        nothing else: not before the nearest column before it that a node in the boxes of
+        its nodes (or in a box inside them) sits on, not after the nearest one after it.
+        The other rows on its column no longer hold it (layout_split)."""
+        spec = self.spec
+        done: set = set()
+        for t in spec.cols:
+            if t.alias_of is None:
+                continue
+            boxes = {n.on or n.parent for n in spec.nodes.values() if n.col == t.id}
+            near = set()
+            for n in spec.nodes.values():
+                if n.xy is not None or n.col is None:
+                    continue
+                box = n.on or n.parent
+                if box in boxes or any(a in boxes for a in spec.ancestors(box)):
+                    near.update(c for c in (n.col, n.col2) if c and c != t.id)
+            i = self.ci[t.id]
+            before = [c for c in near if self.ci[c] < i]
+            after = [c for c in near if self.ci[c] > i]
+            pairs = [(c, t.id) for c in sorted(before) if self.ci[c] == max(self.ci[x] for x in before)] \
+                + [(t.id, c) for c in sorted(after) if self.ci[c] == min(self.ci[x] for x in after)]
+            for a, b in pairs:
+                if (a, b) not in done:
+                    done.add((a, b))
+                    self.add("x", (f"col:{a}", 0), (f"col:{b}", 0), 0.0, "track order", f"track:{b}")
 
     def xy_ref(self, c, axis) -> Tuple[Ref, str]:
         """An `xy` component as a (variable, offset) the node's center equals: a number
@@ -1094,8 +1125,16 @@ class _Model:
             sig, order, norder = self._shape(g.id, rank, root=True)
             over, oedges = self._overlay_shape(norder, (rows, cols))
             key = (repr((sig, over)), g.instance if g.template else None)
-            classes[key].append((g.id, ([self.spec.rows[i].id for i in rows], [self.spec.cols[i].id for i in cols]),
-                                 order, oedges))
+            # a covered column by the id the twin's own nodes are on (an alias column or the
+            # column itself): the first of its nodes there in corresponding order
+            ids = {}
+            for nid in norder:
+                r = self.node_rng(nid, "x")
+                n = self.spec.nodes[nid]
+                for i, c in zip(r or (), (n.col, n.col2 or n.col)):
+                    ids.setdefault(i, c)
+            classes[key].append((g.id, ([self.spec.rows[i].id for i in rows],
+                                        [ids.get(i, self.base_cols[i].id) for i in cols]), order, oedges))
         self._twins = [v for v in classes.values() if len(v) > 1]
         return self._twins
 
@@ -1747,7 +1786,7 @@ def _loc(spec: Spec, owner: str) -> str:
         for name, ts in (("cols", spec.cols), ("rows", spec.rows)):
             for t in ts:
                 if t.id == ident:
-                    return f"{name}[{t.index}] {ident}"
+                    return f"{name}[{t.index}] {t.alias_of or ident}"
     if kind == "note":
         return spec.note.src if spec.note else "note"
     return owner
@@ -2834,7 +2873,8 @@ def _geometry(m: _Model, xv, yv, note_block) -> Geometry:
     spec, S, mc = m.spec, m.S, m.mc
     geom = Geometry(mode=spec.mode, S=S, canvas_w=0, canvas_h=0,
                     cols={t.id: _r(xv.get(f"col:{t.id}", 0.0)) for t in spec.cols},
-                    rows={t.id: _r(yv.get(f"row:{t.id}", 0.0)) for t in spec.rows})
+                    rows={t.id: _r(yv.get(f"row:{t.id}", 0.0)) for t in spec.rows},
+                    col_alias={t.id: t.alias_of for t in spec.cols if t.alias_of is not None})
     for gid, g in spec.groups.items():
         st = K.style(g.type)
         rect = Box(_r(xv[f"group:{gid}.L"]), _r(yv[f"group:{gid}.T"]), _r(xv[f"group:{gid}.R"]), _r(yv[f"group:{gid}.B"]))
@@ -3045,13 +3085,16 @@ def sub_spec(spec: Spec, gid: str) -> Optional[Spec]:
     for g in keep:
         for rng in (spec.groups[g].cols, spec.groups[g].span_cols):
             used.update(rng or ())
-    cols, before = [], None
-    for t in spec.cols:
-        if t.id in used:
-            cols.append(replace(t, index=len(cols), min_gap_before=t.min_gap_before if before in used else 0.0))
-        if t.alias_of is None:
-            before = t.id
-    ci = {t.id: i for i, t in enumerate(spec.cols)}
+    place = spec.col_index()
+    plain = [t for t in spec.cols if t.id in used and (t.alias_of is None or t.alias_of not in used)]
+    plain.sort(key=lambda t: place[t.id])          # stable: an alias standing alone takes its column's place
+    cols = []
+    for t in plain:
+        gap = t.min_gap_before if cols and place[cols[-1].id] == place[t.id] - 1 and t.alias_of is None else 0.0
+        cols.append(replace(t, index=len(cols), min_gap_before=gap, alias_of=None))
+    index = {t.id: t.index for t in cols}
+    cols += [replace(t, index=index[t.alias_of]) for t in spec.cols if t.id in used and t.alias_of in used]
+    ci = place
     ri = {t.id: i for i, t in enumerate(spec.rows)}
 
     def cover(ids, idx):

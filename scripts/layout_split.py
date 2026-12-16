@@ -17,7 +17,8 @@ keep their places in `cols`; aliases follow them, so `cols[i]` is still column i
 
 Nodes of one column stay in one class when
   1. they are in the same box (or both in none), or on the border of the same box;
-  2. a line joins them (it runs straight down the column);
+  2. a line joins them, or joins the boxes they are in (it runs straight down the column,
+     or into a box from a node on a column of the box);
   3. their boxes are drawn alike: twins, or instances of one template (and the instances
      of one template node);
   4. their boxes sit in parallel: below the box that holds both, the two chains of boxes
@@ -105,6 +106,14 @@ def _alike(spec: Spec) -> Dict[str, str]:
     return out
 
 
+def _at(spec: Spec, nid: str, end: str) -> bool:
+    """A node is a line's end, or in (on the border of) the box that is."""
+    if end == nid:
+        return True
+    n = spec.nodes[nid]
+    return end in spec.groups and (end in spec.ancestors(n.parent) or end in spec.ancestors(n.on))
+
+
 def column_classes(spec: Spec) -> Dict[str, List[List[str]]]:
     """Per column that splits: its nodes in classes of two rules' making or more (the
     module docstring), classes and their nodes in spec order. A column all of whose nodes
@@ -153,8 +162,9 @@ def column_classes(spec: Spec) -> Dict[str, List[List[str]]]:
                         or (na.template is not None and na.template == nb.template):
                     join(a, b)
         for e in spec.edges:
-            if e.a in cls and e.b in cls:
-                join(e.a, e.b)
+            ends = [i for i in ids if any(_at(spec, i, end) for end in (e.a, e.b))]
+            for i in ends[1:]:
+                join(ends[0], i)
         groups: Dict[str, List[str]] = {}
         for i in ids:
             groups.setdefault(find(i), []).append(i)

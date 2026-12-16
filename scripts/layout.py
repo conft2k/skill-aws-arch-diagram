@@ -863,11 +863,29 @@ def where_to_widen(p: Problem, spec: Optional[Spec] = None,
 
 
 def bracket(geom: Geometry, axis: str, v: float) -> Optional[Tuple[str, str, float]]:
-    """The neighbouring tracks (a, b) on an axis with a ≤ v < b, and their distance."""
+    """The neighbouring tracks (a, b) on an axis with a ≤ v < b, and their distance. With
+    split columns (Geometry.col_alias) the next track by x may be another row's that column
+    order puts at or before a: b is then the nearest one past v that comes after a in
+    column order, so the gap asked for never runs against the order."""
     tr = geom.cols if axis == "x" else geom.rows
     pre = "col" if axis == "x" else "row"
     pos = sorted(((p, t) for t, p in tr.items()), key=lambda it: it[0])
     moved = geom.centered.get(axis, {})
+    if axis == "x" and geom.col_alias:
+        place: Dict[str, int] = {}
+        for t in tr:
+            if t not in geom.col_alias:
+                place[t] = len(place)
+        left = [(p, t) for p, t in pos if p <= v]
+        if not left:
+            return None
+        pa, ta = left[-1]
+        at = place[geom.col_alias.get(ta, ta)]
+        for pb, tb in pos:
+            if pb > v and pb - pa > 0.5 and place[geom.col_alias.get(tb, tb)] > at:
+                a, b = f"{pre}:{ta}", f"{pre}:{tb}"
+                return a, b, pb - pa - moved.get(b, 0.0) + moved.get(a, 0.0)
+        return None
     for (pa, ta), (pb, tb) in zip(pos, pos[1:]):
         if pa <= v < pb and pb - pa > 0.5:
             a, b = f"{pre}:{ta}", f"{pre}:{tb}"
@@ -1568,10 +1586,24 @@ def detour_tip(spec: Spec, geom: Geometry, p: Problem) -> str:
 SIDE_WORDS = {"L": "left", "R": "right", "T": "top", "B": "bottom"}
 
 
+def track_name(spec: Spec, tid: str) -> str:
+    """A column id as the summary names it: an alias column (layout_split) by the spec
+    column it stands for and the boxes whose nodes it carries ("sD (Inspection VPC)"), so
+    the author finds it in the spec."""
+    t = next((t for t in spec.cols if t.id == tid), None)
+    if t is None or t.alias_of is None:
+        return tid
+    boxes = list(dict.fromkeys(n.on or n.parent for n in spec.nodes.values() if n.col == tid))
+    names = [M.group_name(spec, g) for g in boxes if g is not None]
+    return f"{t.alias_of} ({', '.join(names)})" if names else f"{t.alias_of} (outside every box)"
+
+
 def var_name(spec: Spec, v: str) -> str:
     """A solve variable as the summary names it: tracks by their spec id ("row:az2"), a
     node by its label, a box side by the box's title ("Availability Zone 1 bottom")."""
     kind, _, ref = v.partition(":")
+    if kind == "col":
+        return f"col:{track_name(spec, ref)}"
     if kind == "node" and ref in spec.nodes:
         return M.node_name(spec, ref)
     if kind == "group":

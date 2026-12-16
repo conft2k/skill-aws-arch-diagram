@@ -741,6 +741,19 @@ class Spec:
                 return t
         raise KeyError(tid)
 
+    def col_index(self) -> Dict[str, int]:
+        """Column id → its place in the column order. An alias column (Track.alias_of,
+        layout_split) has the place of the column it stands for: everything decided by
+        column order reads an alias as that column."""
+        out: Dict[str, int] = {}
+        for t in self.cols:
+            if t.alias_of is None:
+                out[t.id] = len(out)
+        for t in self.cols:
+            if t.alias_of is not None:
+                out[t.id] = out[t.alias_of]
+        return out
+
     def cloud_id(self) -> Optional[str]:
         return next((g.id for g in self.groups.values() if g.type == "cloud"), None)
 
@@ -979,6 +992,7 @@ class Geometry:
     centered: Dict[str, Dict[str, float]] = field(default_factory=dict)
     center_moves: List[Tuple[str, Tuple[str, ...], float]] = field(default_factory=list)  # (axis, boxes, px)
     center_possible: bool = False    # a solve without Decisions.center found something to center
+    col_alias: Dict[str, str] = field(default_factory=dict)   # alias column id → the spec column it stands for (layout_split)
 
     def track(self, tid: str) -> float:
         return self.cols[tid] if tid in self.cols else self.rows[tid]

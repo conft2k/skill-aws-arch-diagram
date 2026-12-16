@@ -189,7 +189,7 @@ class _Topo:
 
 
 def _indices(spec: Spec):
-    return {t.id: i for i, t in enumerate(spec.cols)}, {t.id: i for i, t in enumerate(spec.rows)}
+    return spec.col_index(), {t.id: i for i, t in enumerate(spec.rows)}
 
 
 def _end(spec: Spec, eid: str, kind: str, ci, ri) -> _End:
