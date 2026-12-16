@@ -124,8 +124,13 @@ def _breaks(spec) -> List[Tuple[int, int]]:
         if _flow_boundary(spec, a, b):
             continue
         adj: Dict[str, Set[str]] = {}
+        # the flow that holds both steps (request:), else every number: a line with a badge
+        # of this flow up to a is already walked, whatever later number another flow put on it
+        req = getattr(spec, "request", None)
+        lo = max([f.steps[0] for f in (req.flows if req is not None else [])
+                  if f.steps[0] <= a and b <= f.steps[1]], default=1)
         for e in spec.edges:
-            if e.step is None or max(e.step_nums) > a:
+            if not any(lo <= k <= a for k in e.step_nums):
                 adj.setdefault(e.a, set()).add(e.b)
                 adj.setdefault(e.b, set()).add(e.a)
         # Walk from line end to line end. Where a line arrives (y) the walk goes on over any
@@ -257,6 +262,9 @@ def _flow(spec, g: _Graph, f) -> List[str]:
             continue
         pos = max(later)                         # the next number starts after the last line of this one
     for hop in on:
+        # every line of the hop holds only other flows' badges. One line with a badge of this
+        # flow is enough: the others are then those flows' own lines between the same two
+        # (a line per flow, as tests/fixtures/story/cwan-si-after draws them)
         if hop and all(e.step is not None and not any(lo <= k <= hi for k in e.step_nums) for e in hop):
             fails.append(f"{M.edge_name(spec, hop[0].n)}: " + OTHER_FLOW.format(k=hop[0].step)
                          + " — give the line a badge of each flow (step: [a, b]), or draw this flow its own line")

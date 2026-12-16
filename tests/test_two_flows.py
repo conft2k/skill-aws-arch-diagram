@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_layout as checker  # noqa: E402
 import layout  # noqa: E402
 import layout_const as K  # noqa: E402
+import layout_model as M  # noqa: E402
 import layout_note  # noqa: E402
 import layout_spec  # noqa: E402
 import layout_story as S  # noqa: E402
@@ -197,16 +198,135 @@ def test_summary_and_flow_headings_are_drawn_in_every_note_place(tmp_path, mode,
     assert 0 < first < hop["hop 1:"] < hop["hop 2:"] < second < hop["hop 3:"]
 
 
+def plain(place):
+    """Scalar badges and plain step rows only: a spec of before the step lists."""
+    return {"name": "t", "mode": "slide" if place == "lines" else "document", "cols": ["c0", "c1", "c2"], "rows": ["r"],
+            "groups": [{"id": "cloud", "type": "cloud"}],
+            "nodes": [{"id": n, "icon": EC2, "label": n.upper(), "in": "cloud", "at": [f"c{i}", "r"]}
+                      for i, n in enumerate("abc")],
+            "edges": [{"e": "a -> b", "step": 1, "label": "HTTPS :443"}, {"e": "b <-> c", "step": 2}],
+            "note": {"place": place, "steps": [["hop 1:", "text 1"],
+                                               ["hop 2:", "a longer description of the second hop"]]}}
+
+
 @pytest.mark.parametrize("place", ["panel", "pane", "lines"])
-def test_a_note_without_the_new_keys_is_laid_out_as_before(place):
-    """The legend of plain step rows does not move when the summary / heading code runs."""
-    mode = "slide" if place == "lines" else "document"
-    plain = layout_spec.load(chain(EDGES, {"steps": hops(3), "place": place}, mode=mode))
-    b = layout.build(plain, [], {}, None, "t.yaml")
-    nb = layout_note.block(plain, b.geom, place)
-    assert nb.place == place
-    ys = sorted({round(float(e.attrs["y"]), 2) for e in nb.elements if e.kind == "text" and not e.attrs.get("text-anchor")})
-    with_heads = layout_spec.load(chain(EDGES, dict(LEGEND, place=place), mode=mode))
-    nb2 = layout_note.block(with_heads, b.geom, place)
-    assert nb2.h >= nb.h and len(nb2.elements) == len(nb.elements) + 3      # the summary and two headings
-    assert ys == sorted(ys)
+def test_a_spec_without_the_new_keys_draws_the_same_bytes(tmp_path, place):
+    """The draft of a spec with scalar badges and plain step rows, byte for byte as the
+    engine wrote it before step lists and flow headings (fixtures written at 0c19076)."""
+    result = layout.render_readable(layout_spec.load(plain(place)), "t.yaml", tmp_path / "round.svg")
+    assert result[1] == (ROOT / f"tests/fixtures/two_flows/plain-{place}.svg").read_bytes()
+
+
+# ---- review of a9f30ea: each scenario as the review wrote it
+
+def two(**edge):
+    """Two EC2s at the default gap and one line between them."""
+    n = len(edge["step"])
+    return chain([dict({"e": "a -> b"}, **edge)], hops(n), nodes="ab")
+
+
+@pytest.mark.parametrize("n", [4, 8])
+def test_a_short_line_gets_the_room_its_badge_row_needs(tmp_path, n):
+    """The row's width is in the gap the plan asks for: no badge over the target icon or
+    off the canvas (review: 3 and 4 of [1, 2, 3, 4] over the icon, 8 badges off the canvas)."""
+    _, problems, violations, root = drawn(tmp_path, two(step=list(range(1, n + 1))))
+    assert problems == [] and violations == []
+    on = badges(root, "edge:0")
+    xs = [on[str(k)][0] for k in range(1, n + 1)]
+    icons = sorted(float(i.get("x")) for i in root.iter(f"{SVG}image"))
+    assert xs == sorted(xs) and len({y for _, y in on.values()}) == 1
+    assert icons[0] + 48 < xs[0] - K.BADGE_R and xs[-1] + K.BADGE_R < icons[-1]      # between the two icons
+
+
+def test_a_badge_row_that_fits_no_piece_is_reported_not_drawn_blindly(tmp_path):
+    """No room and none to make (the gap is the spec's own xy): the row stays centered on
+    the line and the engine says so."""
+    spec = two(step=[1, 2, 3, 4])
+    spec["nodes"][1] = dict(spec["nodes"][1], xy=["a.cx+96", "a.cy"])
+    del spec["nodes"][1]["at"]
+    spec["edges"][0]["shape"] = "H"
+    sp = layout_spec.load(spec)
+    b = layout.build(sp, [], {}, None, "t.yaml")
+    assert any("no piece of the line holds its 4 badges in a row" in w for w in b.warnings)
+    on = badges(ET.fromstring(b.svg), "edge:0")
+    mid = (b.geom.nodes["a"].cx + b.geom.nodes["b"].cx) / 2
+    assert sum(x for x, _ in on.values()) / 4 == pytest.approx(mid, abs=1)             # centered, not from the middle on
+
+
+def test_a_step_at_point_lays_the_row_along_its_line(tmp_path):
+    spec = {"name": "t", "cols": ["c"], "rows": ["r1", {"id": "r2", "min_gap_before": 220}],
+            "groups": [{"id": "cloud", "type": "cloud", "pad": 60}],
+            "nodes": [{"id": "a", "icon": EC2, "label": "A", "in": "cloud", "at": ["c", "r1"]},
+                      {"id": "b", "icon": EC2, "label": "B", "in": "cloud", "at": ["c", "r2"]}],
+            "edges": [{"e": "a -> b", "step": [1, 2], "step_at": ["a.cx-21", "a.cy+90"]}], "note": {"steps": hops(2)}}
+    _, problems, violations, root = drawn(tmp_path, spec)
+    assert problems == [] and violations == []
+    on = badges(root, "edge:0")
+    assert on["1"][0] == on["2"][0] and on["2"][1] - on["1"][1] == 2 * K.BADGE_R + 4     # down the vertical line
+
+
+def test_a_badge_row_and_its_label_stay_one_group_at_any_step_at(tmp_path):
+    """[badges][label] above the line with step_at: end too (review: the label above, the
+    badges under the line)."""
+    _, problems, violations, root = drawn(tmp_path, two(step=[1, 2], step_at="end", label="HTTPS"))
+    assert problems == [] and violations == []
+    on = badges(root, "edge:0")
+    label = next(t for t in root.iter(f"{SVG}text") if t.text == "HTTPS")
+    line_y = float(next(iter(root.iter(f"{SVG}line"))).get("y1"))
+    assert on["1"][1] == on["2"][1] < line_y and float(label.get("y")) < line_y
+    assert on["1"][0] < on["2"][0] < float(label.get("x"))
+
+
+def test_a_line_already_walked_does_not_join_later_steps_through_another_flows_number():
+    """a-b [1, 4], b-c 2, a-d 3: steps 2 and 3 only meet back over the line of step 1."""
+    sp = layout_spec.load(chain([{"e": "a -> b", "step": [1, 4]}, {"e": "b -> c", "step": 2},
+                                 {"e": "a -> d", "step": 3}], hops(4), nodes="abcd"))
+    assert [ln.split(" do not meet")[0] for ln in S.step_breaks(sp)] == ["story: steps 2 → 3"]
+
+
+def test_a_flow_heading_needs_a_step_row_after_it():
+    for rows in ([{"flow": "one"}, {"flow": "two"}] + hops(3), hops(3) + [{"flow": "last"}]):
+        with pytest.raises(layout_spec.SpecError) as err:
+            layout_spec.load(chain(EDGES, {"steps": rows}))
+        assert "a {flow:} row needs a step row after it" in str(err.value)
+
+
+def note_block(place, legend_spec, mode=None, canvas=None):
+    mode = mode or ("slide" if place == "lines" else "document")
+    sp = layout_spec.load(chain(EDGES, dict(legend_spec, place=place), mode=mode))
+    b = layout.build(sp, [], {}, None, "t.yaml")
+    return sp, b, layout_note.block(sp, b.geom, place)
+
+
+def test_a_slide_flow_heading_takes_a_row_of_its_own():
+    """The heading is a text row above its badge row, wrapped to the width and counted in
+    the height (review: it shared the first badge row)."""
+    sp, b, nb = note_block("lines", LEGEND)
+    texts = [e for e in nb.elements if e.kind == "text" and not e.text.isdigit()]
+    circles = [e for e in nb.elements if e.kind == "circle"]
+    for name in ("Flow 1 — in", "Flow 2 — out"):
+        head = next(t for t in texts if t.text == name)
+        assert not any(abs(float(c.attrs["cy"]) + K.BADGE_TEXT_DY - float(head.attrs["y"])) < 1 for c in circles)
+        below = min(float(c.attrs["cy"]) for c in circles if float(c.attrs["cy"]) > float(head.attrs["y"]))
+        assert below + K.BADGE_TEXT_DY - float(head.attrs["y"]) == K.LINES_ROW_PITCH
+    lowest = max(float(e.attrs["cy"]) + K.BADGE_R for e in circles)
+    assert nb.rect.y1 >= lowest
+    long = dict(LEGEND, steps=[{"flow": "Flow one, " + "a long heading " * 12}] + LEGEND["steps"][1:])
+    _, b2, nb2 = note_block("lines", long)
+    heads = [e for e in nb2.elements if e.kind == "text" and e.attrs.get("font-weight") == K.TEXT_HOP.weight
+             and not e.text.isdigit() and "heading" in e.text]
+    assert len(heads) >= 2 and nb2.h > nb.h
+    limit = b2.geom.canvas_w - sp.const.canvas_margin
+    assert all(float(e.attrs["x"]) + M.text_width(e.text, K.TEXT_NOTE.size) <= limit for e in heads)
+
+
+@pytest.mark.parametrize("place", ["panel", "pane"])
+def test_long_headings_and_unbreakable_summaries_stay_inside_the_note(place):
+    plain_h = note_block(place, LEGEND)[2].h
+    long = dict(LEGEND, summary="x" * 150, steps=[{"flow": "Flow one, " + "a long heading " * 12}] + LEGEND["steps"][1:])
+    _, _, nb = note_block(place, long)
+    assert nb.h > plain_h and not [w for w in nb.warnings if "past" in w or "does not fit" in w]
+    inner = nb.rect.x1 - (K.PANEL_ROW_X - K.PANEL_X if place == "panel" else K.PANE_BADGE_CX - K.BADGE_R - K.PANE_X)
+    for e in nb.elements:
+        if e.kind == "text" and not e.attrs.get("text-anchor"):
+            assert float(e.attrs["x"]) + M.text_width(e.text, K.TEXT_NOTE.size) <= inner + 1e-6

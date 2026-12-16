@@ -170,6 +170,19 @@ def wrap(text: str, width: float, size: float = SIZE) -> List[str]:
     return [s for s in out if s] or [""]
 
 
+def _wrap_hard(text: str, width: float) -> List[str]:
+    """wrap(), and a word wider than `width` split over lines too (a summary or a flow
+    heading never runs past its box)."""
+    out: List[str] = []
+    for line in wrap(text, width):
+        while M.text_width(line, SIZE) > width and len(line) > 1:
+            k = next((k for k in range(1, len(line)) if M.text_width(line[:k + 1], SIZE) > width), len(line) - 1)
+            out.append(line[:k])
+            line = line[k:]
+        out.append(line)
+    return out
+
+
 def _wrap_if_needed(text: str, width: float) -> List[str]:
     """Keep fitting text byte-for-byte; wrap only overflow or explicit line breaks."""
     return [text] if "\n" not in text and M.text_width(text, SIZE) <= width else wrap(text, width)
@@ -223,13 +236,16 @@ def _panel(spec: Spec, geom: Geometry, *, wrap_text: bool = True) -> NoteBlock:
                 for hop, desc in note.steps]
         if note.summary or note.flows:
             rows, steps = [], rows
+            def head_lines(text):
+                return _wrap_hard(text, right - K.PANEL_ROW_X) if wrap_text else [text]
+
             if note.summary:
                 heads[0] = "summary"
-                rows.append(("", text_lines(note.summary, right - K.PANEL_ROW_X)))
+                rows.append(("", head_lines(note.summary)))
             for i, r in enumerate(steps):
                 for _, name in (f for f in note.flows if f[0] == i):
                     heads[len(rows)] = "flow"
-                    rows.append((name, []))
+                    rows.append(("", head_lines(name)))
                 rows.append(r)
     elif kind == "rows":
         col = K.PANEL_ROW_X + max(M.text_width(lab, SIZE) for lab, _ in note.rows) + K.PANEL_DESC_GAP
@@ -248,11 +264,10 @@ def _panel(spec: Spec, geom: Geometry, *, wrap_text: bool = True) -> NoteBlock:
         b = y0 + K.PANEL_FIRST + K.PANEL_PITCH * row
         if i in heads:
             # the summary line (note text) or a flow heading (bold), from the panel's row edge
-            if label:
-                els.append(_t(label, K.PANEL_ROW_X, b, K.TEXT_HOP))
             for k, text in enumerate(lines):
-                els.append(_t(text, K.PANEL_ROW_X, b + K.PANEL_PITCH * k, K.TEXT_NOTE))
-            for text in [label] + lines:
+                els.append(_t(text, K.PANEL_ROW_X, b + K.PANEL_PITCH * k,
+                              K.TEXT_HOP if heads[i] == "flow" else K.TEXT_NOTE))
+            for text in lines:
                 end = K.PANEL_ROW_X + M.text_width(text, SIZE)
                 if end > right:
                     warns.append(f"{note.src}: {heads[i]} {text[:24]!r}… runs {end - right:.0f}px "
@@ -351,7 +366,7 @@ def _pane_layout(steps, w: float, y0: float):
         if i:
             hop_b = last + K.PANE_NEXT_HOP
         for text, bold in heads.get(i, ()):
-            for k, s in enumerate(wrap(text, w - 2 * head_x)):
+            for k, s in enumerate(_wrap_hard(text, w - 2 * head_x)):
                 drawn.append((s, hop_b + K.PANE_DESC_PITCH * k, bold))
             hop_b = drawn[-1][1] + K.PANE_NEXT_HOP
         lines = wrap(desc, room) if desc else []
@@ -509,19 +524,25 @@ def _lines(spec: Spec, geom: Geometry, cloud: Optional[Box], *, wrap_text: bool 
             cy = b + K.LINES_ROW_PITCH - K.BADGE_TEXT_DY
         cx = x0 + K.LINES_BADGE_DX
         n_lines = 1 + len(lead)
-        fresh = True                            # nothing on this row yet
+        fresh = True                            # no item on this row yet
         for i, s in enumerate(items):
-            if i in heads:                      # a flow heading starts a row, bold, its items after it
+            if i in heads:
+                # a flow heading: bold text lines of its own (wrapped to the width), then
+                # its items from the left edge on the row below
+                hl = _wrap_hard(heads[i], limit - x0)
                 if not fresh:
                     cy, n_lines = cy + K.LINES_ROW_PITCH, n_lines + 1
-                els.append(_t(heads[i], x0, cy + K.BADGE_TEXT_DY, K.TEXT_HOP))
-                hend = x0 + M.text_width(heads[i], SIZE)
-                right = max(right, hend)
-                cx = hend + K.LINES_ITEM_GAP + K.BADGE_R
-            fresh = False
+                hb = cy + K.BADGE_TEXT_DY
+                for k, text in enumerate(hl):
+                    els.append(_t(text, x0, hb + K.LINES_TEXT_PITCH * k, K.TEXT_HOP))
+                    right = max(right, x0 + M.text_width(text, SIZE))
+                n_lines += len(hl)
+                cy = hb + K.LINES_TEXT_PITCH * (len(hl) - 1) + K.LINES_ROW_PITCH - K.BADGE_TEXT_DY
+                cx = x0 + K.LINES_BADGE_DX
+                fresh = True
             tx = cx + (K.LINES_TEXT_DX - K.LINES_BADGE_DX)
             end = tx + M.text_width(s, SIZE)
-            if i and end > limit:                       # continue on a second row, same left edge
+            if not fresh and end > limit:               # continue on a second row, same left edge
                 cx, cy, n_lines = x0 + K.LINES_BADGE_DX, cy + K.LINES_ROW_PITCH, n_lines + 1
                 tx = cx + (K.LINES_TEXT_DX - K.LINES_BADGE_DX)
                 end = tx + M.text_width(s, SIZE)
@@ -531,6 +552,7 @@ def _lines(spec: Spec, geom: Geometry, cloud: Optional[Box], *, wrap_text: bool 
             els.append(_t(s, tx, cy + K.BADGE_TEXT_DY, K.TEXT_NOTE))
             right = max(right, end)
             cx = end + K.LINES_ITEM_GAP + K.BADGE_R
+            fresh = False
         last_b = cy + K.BADGE_TEXT_DY
     after_items = bool(items)
     for s in plain:
@@ -593,7 +615,8 @@ def _wrapped_lines(spec: Spec, geom: Geometry, items: List[str], plain: List[str
     if items and lead:              # the summary: text lines above the items
         lb = bottom + K.LINES_TEXT_ONLY_DY - K.LINES_TEXT_PITCH
         for text in lead:
-            for line in _wrap_if_needed(text, limit - x0):
+            for line in (_wrap_hard(text, limit - x0) if M.text_width(text, SIZE) > limit - x0 or "\n" in text
+                         else [text]):
                 lb += K.LINES_TEXT_PITCH
                 els.append(_t(line, x0, lb, K.TEXT_NOTE))
                 right = max(right, x0 + M.text_width(line, SIZE))
@@ -601,15 +624,19 @@ def _wrapped_lines(spec: Spec, geom: Geometry, items: List[str], plain: List[str
         b = lb + K.LINES_ROW_PITCH
     for i, text in enumerate(items):
         first = text.split()[0] if text.split() else ""
-        if i in heads:              # a flow heading starts a row, bold, its items after it
+        if i in heads:
+            # a flow heading: bold text lines of its own, then its items on the row below
             if i:
                 next_line(badge=True)
-            els.append(_t(heads[i], x0, b, K.TEXT_HOP))
-            hend = x0 + M.text_width(heads[i], SIZE)
-            right = max(right, hend)
-            tx = hend + K.LINES_ITEM_GAP + K.LINES_TEXT_DX
-            if tx + M.text_width(first, SIZE) > limit:
-                next_line(badge=True)
+            for k, line in enumerate(_wrap_hard(heads[i], limit - x0)):
+                if k:
+                    b += K.LINES_TEXT_PITCH
+                    n_lines += 1
+                els.append(_t(line, x0, b, K.TEXT_HOP))
+                right = max(right, x0 + M.text_width(line, SIZE))
+            b += K.LINES_ROW_PITCH
+            n_lines += 1
+            tx = x0 + K.LINES_TEXT_DX
         elif i:
             tx += K.LINES_ITEM_GAP + K.LINES_TEXT_DX
             if tx + M.text_width(first, SIZE) > limit:

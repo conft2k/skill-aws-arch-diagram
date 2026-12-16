@@ -1867,6 +1867,9 @@ class _Loader:
                     name = _text(it.get("flow")) if set(it) == {"flow"} else None
                     if not name:
                         self.err(f"note.{key}[{i}]", f"expected [hop, text] or a flow heading {{flow: \"name\"}}, got {it!r}")
+                    elif ns.flows and ns.flows[-1][0] == len(out):
+                        self.err(f"note.{key}[{i}]", "a {flow:} row needs a step row after it "
+                                                     f"(the heading before it, {ns.flows[-1][1]!r}, has none)")
                     else:
                         ns.flows.append((len(out), name))
                     continue
@@ -1875,6 +1878,9 @@ class _Loader:
                                                  f"(two strings), got {it!r}")
                     continue
                 out.append((_text(it[0]), _text(it[1])))
+            if key == "steps" and ns.flows and ns.flows[-1][0] == len(out):
+                self.err(f"note.{key}", f"a {{flow:}} row needs a step row after it ({ns.flows[-1][1]!r} is the last row)")
+                ns.flows.pop()
             setattr(ns, key, out)
         if d.get("summary") is not None:
             t = _text(d["summary"])

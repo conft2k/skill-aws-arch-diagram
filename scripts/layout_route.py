@@ -787,6 +787,16 @@ def plan(spec: Spec) -> List[Requirement]:
                     if soft and need == oa + ob + max(seg(hs, False), seg(he, False)):
                         continue
                     req(va, vb, need, f"arrow {need - oa - ob:g} + ends {e.a}→{e.b}", soft)
+                if e.step_more and isinstance(e.step_at, str):
+                    # a row of badges (`step: [4, 7]`) fits between the ends, clear of both,
+                    # with the label beside it where the label goes above the line too
+                    row = len(e.step_nums) * 2 * K.BADGE_R + len(e.step_more) * BADGE_ROW_GAP
+                    texts = [s for s in (e.label, e.verb) if s] if hor and e.label_at in (None, "above") else []
+                    if texts:
+                        row += COMBO_GAP + max(M.layout_text_width(s, K.TEXT_PROTO.size) for s in texts)
+                    ends = [spec.S / 2 + K.ICON_CLEAR if k == "node" else o + K.LABEL_CLEAR
+                            for k, o in ((e.a_kind, oa), (e.b_kind, ob))]
+                    req(va, vb, sum(ends) + row, f"badges {e.step}–{e.step_nums[-1]} in a row", False)
                 if hor:
                     _label_req(spec, e, d, na, nb, ae, be, outer, req, va, vb, oa, ob)
                 else:
@@ -2522,18 +2532,19 @@ def _badge_spots(piece: _Piece):
 BADGE_ROW_GAP = 4     # between the badges of one line (`step: [4, 7]`), along it
 
 
-def _badge_row(piece: _Piece, cx: float, cy: float, n: int) -> Optional[List[Pt]]:
-    """The centers of n badges in a row along `piece`, the row centered on (cx, cy), in
-    reading order (left to right, top to bottom); None when the row runs past the piece.
-    One badge: the spot itself."""
+def _badge_row(piece: _Piece, cx: float, cy: float, n: int, clip: bool = True,
+               first: bool = False) -> Optional[List[Pt]]:
+    """The centers of n badges in a row along `piece`, the row centered on (cx, cy) (first:
+    starting there), in reading order (left to right, top to bottom); None when the row
+    runs past the piece (clip). One badge: the spot itself."""
     if n == 1:
         return [(cx, cy)]
     pitch = 2 * K.BADGE_R + BADGE_ROW_GAP
-    offs = [(k - (n - 1) / 2) * pitch for k in range(n)]
+    offs = [k * pitch if first else (k - (n - 1) / 2) * pitch for k in range(n)]
     i = 0 if piece.horiz else 1
     lo, hi = sorted((piece.p[i], piece.q[i]))
     at = cx if piece.horiz else cy
-    if at + offs[0] < lo - 1e-6 or at + offs[-1] > hi + 1e-6:
+    if clip and (at + offs[0] < lo - 1e-6 or at + offs[-1] > hi + 1e-6):
         return None
     return [(cx + o, cy) if piece.horiz else (cx, cy + o) for o in offs]
 
@@ -2683,13 +2694,29 @@ def _place(ctx: _Ctx, x: _Edge, route: _Route, pl: _Placer, draw_texts: bool
                     cx -= K.VBADGE_DX
                 spot, badge_piece, perfect = (cx, cy), pc, False
                 warns.append(f"{_where(e)}: no clear spot for badge {e.step}; placed at ({cx:g},{cy:g})")
+                if e.step_more:
+                    warns[-1] = (f"{_where(e)}: no piece of the line holds its {len(e.step_nums)} badges in a row "
+                                 f"clear of everything; placed round ({cx:g},{cy:g}): widen the gap between the "
+                                 f"line's ends (min_gap_before) or move the row (step_at)")
         if spot:
-            row = (_badge_row(badge_piece, spot[0], spot[1], len(e.step_nums)) if badge_piece is not None else None)
-            if row is None:         # a step_at point, or no room on the piece: a row from the spot on
-                d = 2 * K.BADGE_R + BADGE_ROW_GAP
-                down = badge_piece is not None and not badge_piece.horiz
-                row = [(spot[0], spot[1] + k * d) if down else (spot[0] + k * d, spot[1])
-                       for k in range(len(e.step_nums))]
+            nums = e.step_nums
+            if badge_piece is not None:
+                # a spot found (the row fits the piece and is clear), or none: the row centered
+                # on the piece all the same, with the warning above
+                row = _badge_row(badge_piece, spot[0], spot[1], len(nums), clip=False)
+            elif len(nums) == 1 or not pieces:
+                row = [spot]
+            else:
+                # a step_at point: the first badge there, the others along the piece nearest to it
+                def away(pc: _Piece) -> float:      # from the point to the piece (axis-parallel)
+                    (x0, x1), (y0, y1) = sorted((pc.p[0], pc.q[0])), sorted((pc.p[1], pc.q[1]))
+                    return math.hypot(spot[0] - min(max(spot[0], x0), x1), spot[1] - min(max(spot[1], y0), y1))
+                near = min(pieces, key=away)
+                row = _badge_row(near, spot[0], spot[1], len(nums), clip=False, first=True)
+                if not _row_ok(pl, row, nums):
+                    warns.append(f"{_where(e)}: step_at puts badges {nums[0]}–{nums[-1]} in a row from "
+                                 f"({spot[0]:g},{spot[1]:g}) along the line, where one is not clear of a line, "
+                                 f"an icon, a text or the canvas edge; move the point")
             for (cx, cy), n in zip(row, e.step_nums):
                 pl.take_badge(cx, cy, n)
                 els += M.el_badge(cx, cy, n, z=K.Z_BADGE, owner=owner)
