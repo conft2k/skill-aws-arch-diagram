@@ -572,6 +572,7 @@ class Group:
     dash: Optional[str] = None      # resolved stroke-dasharray (style default or spec `dash`), None = solid
     template: Optional[str] = None  # template base id for `per` instances and their descendants ("az")
     instance: Optional[int] = None  # 1-based AZ number n of that instance
+    part_of: Optional[str] = None   # a split overlay's further box ("og.2"): the id the spec gave ("og")
     depth: int = 0                  # 0 = top level
     src: str = ""                   # spec location, "groups[4]"
 

@@ -1798,10 +1798,15 @@ NEXT = {
     "N8": "next: resolve the rule checker error before anything else",
     "N9": "next: the engine has nothing left — export, then check the request list, the steps and the PNG "
           "(SKILL.md step 7)",
-    "N10": "next: {k} request {items} not drawn (REQUEST {lines} above) — add {them}; do not deliver without "
-           "{them}",
+    "N10": "next: {k} REQUEST {problems} above — {actions}; do not edit request: to pass",
     "N11": "next: step {k} does not continue step {prev} — check that its badge is on a line of the path its "
            "legend row names (steps: above)",
+}
+# N10's action for each kind of REQUEST line, in this order when several kinds remain.
+NEXT_REQUEST = {
+    "MISSING": "draw the missing items",
+    "FLOW": "put each badge on its own flow's line; when two flows share a line, split the diagram by flow",
+    "MEDIUM": "draw it in the requested medium",
 }
 NEXT_SPLIT = {"document": "split the diagram (by Region or by flow) as a document", "slide": "split over slides"}
 NEXT_AUTO = " (auto already enlarged twice)"
@@ -1821,17 +1826,17 @@ def requested_medium(spec: Spec) -> str:
 
 
 def next_action(spec: Spec, problems: int, slide: Optional[str], verdict: Sequence[str], text,
-                request: int = 0, story: Sequence[str] = (), document_on_slide: bool = False) -> str:
+                request: Sequence[str] = (), story: Sequence[str] = (), document_on_slide: bool = False) -> str:
     """The one `next:` line for the written draft, from values main() already has.
 
     `problems` counts the check's problems, `slide` is slide_problem()'s line, `verdict` the
     rule lines as printed, `text` is drawn_text()'s (effective size, unit, target, floor) and
-    smallest text, `request` counts the REQUEST lines and `story` holds the `story:` lines.
+    smallest text, `request` holds the REQUEST lines and `story` the `story:` lines.
     """
     if request:
-        one = request == 1
-        return NEXT["N10"].format(k=request, items="item is" if one else "items are",
-                                  lines="line" if one else "lines", them="it" if one else "them")
+        kinds = {line.split()[1] for line in request}
+        return NEXT["N10"].format(k=len(request), problems="problem" if len(request) == 1 else "problems",
+                                  actions="; ".join(a for kind, a in NEXT_REQUEST.items() if kind in kinds))
     for line in story:
         m = STORY_BREAK.match(line)
         if m:
@@ -1860,8 +1865,8 @@ def next_action(spec: Spec, problems: int, slide: Optional[str], verdict: Sequen
     return NEXT["N5"].format(need=f"{math.ceil(need * 100 - 1e-9) / 100:.2f}", medium=medium, auto=auto)
 
 
-def story_lines(spec: Spec) -> Tuple[List[str], int, List[str]]:
-    """(lines to print after the rule verdict, REQUEST problem count, `story:` lines), read
+def story_lines(spec: Spec) -> Tuple[List[str], List[str], List[str]]:
+    """(lines to print after the rule verdict, the REQUEST problem lines, `story:` lines), read
     from the spec alone (layout_story): REQUEST problems and the `request:` line, the
     `steps:` block, `story:` breaks, `no line:`."""
     request, summary_line = layout_story.request_check(spec)
@@ -1869,7 +1874,7 @@ def story_lines(spec: Spec) -> Tuple[List[str], int, List[str]]:
     lonely = layout_story.lonely_nodes(spec)
     lines = (request + ([summary_line] if summary_line else []) + layout_story.step_echo(spec) + story
              + ([lonely] if lonely else []))
-    return lines, len(request), story
+    return lines, request, story
 
 
 # =======================================================================================
@@ -3107,7 +3112,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print(line)
     print(next_action(spec, len(probs), sp, verdict, rule_guard.text(spec, data)[:2], missing, story,
                       document_on_slide))
-    n += missing                       # a request item not drawn is a problem: never `Layout OK`
+    n += len(missing)                  # a request item not drawn is a problem: never `Layout OK`
     print(result_line(n, verdict, document_on_slide and not document_request(spec)))
     if n:
         return 1

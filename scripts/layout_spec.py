@@ -85,7 +85,7 @@ REQUEST_FLOW_KEYS = ("what", "path", "steps")
 REQUEST_MEDIA = ("document", "slide", "both")
 REQUEST_REF = r"[A-Za-z0-9_.*-]+"            # an id, or a `*` pattern over ids
 REQUEST_HAS_RE = re.compile(rf"^\s*{REQUEST_REF}(?:\s+(?:<\.\.>|<->|\.\.>|->|--|\.\.)\s+{REQUEST_REF})?\s*$")
-REQUEST_REF_RE = re.compile(rf"^{REQUEST_REF}$")
+REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_.-]+$")   # a flow's path: ids only, each hop one place
 PLACE_KEYS = ("x", "y", "anchor")
 SPAN_KEYS = ("cols", "rows")
 # Fields a template item may give per instance ({1: …, 2: …}).
@@ -1362,7 +1362,7 @@ class _Loader:
             boxes[gid] = ids
             warns.append(_split_warning(sp, g, ids, parts))
             for bid, part in zip(ids, parts):
-                b = g if bid == gid else dataclasses.replace(g, id=bid, children=[], nodes=[])
+                b = g if bid == gid else dataclasses.replace(g, id=bid, children=[], nodes=[], part_of=gid)
                 b.over = part
                 b.cols, b.rows = _box_range(sp, idx, part, g.span_cols, g.span_rows)
                 if bid != gid:
@@ -1910,8 +1910,9 @@ class _Loader:
                 continue
             path, steps, ok = it.get("path"), it.get("steps"), True
             if not isinstance(path, list) or len(path) < 2 or \
-                    not all(isinstance(x, str) and REQUEST_REF_RE.match(x) for x in path):
-                self.err(floc, f"path: expected a list of two or more spec ids the flow passes, in order, got {path!r}")
+                    not all(isinstance(x, str) and REQUEST_ID_RE.match(x) for x in path):
+                self.err(floc, "path: expected a list of two or more spec ids the flow passes, in order "
+                               f"(ids only: a `*` pattern goes in items[].has), got {path!r}")
                 ok = False
             steps = [steps, steps] if isinstance(steps, int) and not isinstance(steps, bool) else steps
             if not (isinstance(steps, list) and len(steps) == 2
@@ -1922,7 +1923,7 @@ class _Loader:
                 ok = False
             if ok:
                 rs.flows.append(RequestFlow(what=what, path=list(path), steps=(steps[0], steps[1]), src=floc))
-        if medium is None and not d.get("items") and not d.get("flows") and "medium" not in d:
+        if d.get("medium") is None and not d.get("items") and not d.get("flows"):
             self.err(loc, "give medium, items or flows (or drop the request)")
         self.spec.request = rs
 

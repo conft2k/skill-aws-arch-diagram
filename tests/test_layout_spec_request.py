@@ -70,12 +70,17 @@ def test_an_id_the_spec_does_not_have_is_not_a_spec_error():
     assert found == [
         "REQUEST MISSING request.items[0] \"a firewall\": 'fw' is not in the spec; 'nat.*' is not in the spec",
         "REQUEST FLOW request.flows[0] \"to the firewall\": 'fw' is not in the spec"]
-    assert line == "request: 0/1 items drawn; flows 0/1 follow their paths"
+    assert line == "request: 0/1 items drawn; flows 0/1 follow their paths; flow 1: a → fw, step 1"
 
 
 @pytest.mark.parametrize("request_, want", [
     ("document", ["request: expected a mapping {medium, items, flows}, got 'document'"]),
     ({}, ["request: give medium, items or flows (or drop the request)"]),
+    ({"medium": None}, ["request: give medium, items or flows (or drop the request)"]),
+    ({"medium": None, "items": [], "flows": []}, ["request: give medium, items or flows (or drop the request)"]),
+    ({"flows": [{"what": "f", "path": ["a", "*", "c"], "steps": 1}]},
+     ["request.flows[0]: path: expected a list of two or more spec ids the flow passes, in order "
+      "(ids only: a `*` pattern goes in items[].has), got ['a', '*', 'c']"]),
     ({"medium": "pptx"}, ["request: medium: expected document | slide | both, got 'pptx'"]),
     ({"medium": "slide", "item": []},
      ["request: unknown key 'item' (did you mean 'items'?) (known: medium, items, flows)"]),
@@ -92,13 +97,15 @@ def test_an_id_the_spec_does_not_have_is_not_a_spec_error():
       'request.items[0]: has: expected a spec id (nat, nat.*) or a line "a OP b" with OP one of '
       "<..> <-> ..> -> -- .., got 3"]),
     ({"flows": [{"what": "f", "path": ["a"], "steps": [1, 2]}]},
-     ["request.flows[0]: path: expected a list of two or more spec ids the flow passes, in order, got ['a']"]),
+     ["request.flows[0]: path: expected a list of two or more spec ids the flow passes, in order "
+      "(ids only: a `*` pattern goes in items[].has), got ['a']"]),
     ({"flows": [{"what": "f", "path": ["a", "b"], "steps": [2, 1]}]},
      ["request.flows[0]: steps: expected [first, last] badge numbers of the flow (1 ≤ first ≤ last), "
       "got [2, 1]"]),
     ({"flows": [{"what": "f", "path": "a b", "step": 1}]},
      ["request.flows[0]: unknown key 'step' (did you mean 'steps'?) (known: what, path, steps)",
-      "request.flows[0]: path: expected a list of two or more spec ids the flow passes, in order, got 'a b'",
+      "request.flows[0]: path: expected a list of two or more spec ids the flow passes, in order "
+      "(ids only: a `*` pattern goes in items[].has), got 'a b'",
       "request.flows[0]: steps: expected [first, last] badge numbers of the flow (1 ≤ first ≤ last), got None"]),
 ])
 def test_a_wrong_form_is_a_spec_problem(request_, want):

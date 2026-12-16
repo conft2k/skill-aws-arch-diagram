@@ -47,6 +47,7 @@ class _Graph:
         self.spec = spec
         self.ends: Set[str] = {x for e in spec.edges for x in (e.a, e.b)}
         self._box: Dict[str, Set[str]] = {}
+        self._same: Dict[str, Set[str]] = {}
 
     def boxes(self, x: str) -> Set[str]:
         if x not in self._box:
@@ -59,7 +60,9 @@ class _Graph:
 
     def same(self, x: str) -> Set[str]:
         """x and the edge ends that are the same place."""
-        return {x} | {y for y in self.ends if self.at(y, x)}
+        if x not in self._same:
+            self._same[x] = {x} | {y for y in self.ends if self.at(y, x)}
+        return self._same[x]
 
     def between(self, a: Sequence[str], b: Sequence[str]) -> List:
         """The edges with one end at an id of `a` and the other at an id of `b`, either way."""
@@ -98,11 +101,14 @@ def step_echo(spec) -> List[str]:
     return lines
 
 
-def _flow_bounds(spec) -> Tuple[Set[int], Set[int]]:
-    """(first steps, last steps) of the request's flows: a break there is the flow boundary."""
+def _flow_boundary(spec, a: int, b: int) -> bool:
+    """Steps a and b lie on a boundary between the request's flows: one flow ends at a or
+    one starts at b, and no flow holds both (inside a flow a break is a break)."""
     req = getattr(spec, "request", None)
     flows = req.flows if req is not None else []
-    return {f.steps[0] for f in flows}, {f.steps[1] for f in flows}
+    if any(f.steps[0] <= a and b <= f.steps[1] for f in flows):
+        return False
+    return any(f.steps[1] == a or f.steps[0] == b for f in flows)
 
 
 def _breaks(spec) -> List[Tuple[int, int]]:
@@ -113,10 +119,9 @@ def _breaks(spec) -> List[Tuple[int, int]]:
     if len(ks) < 2:
         return []
     g = _Graph(spec)
-    firsts, lasts = _flow_bounds(spec)
     out = []
     for a, b in zip(ks, ks[1:]):
-        if a in lasts or b in firsts:
+        if _flow_boundary(spec, a, b):
             continue
         adj: Dict[str, Set[str]] = {}
         for e in spec.edges:
@@ -128,9 +133,10 @@ def _breaks(spec) -> List[Tuple[int, int]]:
         seen, todo = set(start), list(start)
         while todo and not seen & goal:
             for y in adj.get(todo.pop(), ()):
-                if y not in seen:
-                    seen.add(y)
-                    todo.append(y)
+                for z in g.same(y):              # a line to a box reaches the ends in it, on every hop
+                    if z not in seen:
+                        seen.add(z)
+                        todo.append(z)
         if not seen & goal:
             out.append((a, b))
     return out
@@ -162,9 +168,9 @@ def lonely_nodes(spec) -> Optional[str]:
 def _ids(spec, pat: str) -> List[str]:
     """The spec ids a `has` / `path` entry names: the id itself, or every id a `*` matches."""
     every = list(spec.nodes) + list(spec.groups)
-    if "*" in pat:
-        return [i for i in every if fnmatchcase(i, pat)]
-    return [pat] if pat in spec.nodes or pat in spec.groups else []
+    ids = [i for i in every if fnmatchcase(i, pat)] if "*" in pat else [i for i in every if i == pat]
+    # an overlay the loader drew as several boxes: the id the author wrote names them all
+    return ids + [g.id for g in spec.groups.values() if g.part_of in ids and g.id not in ids]
 
 
 def _unknown(spec, pat: str) -> str:
@@ -203,27 +209,34 @@ def _flow(spec, g: _Graph, f) -> List[str]:
     on: List[List] = []                          # the lines of each hop
     for a, b in hops:
         ia, ib = _ids(spec, a), _ids(spec, b)
-        edges = g.between(ia, ib) if ia and ib else []
+        if any(x in g.boxes(y) or y in g.boxes(x) for x in ia for y in ib):
+            on.append([])                        # one holds the other (an EC2 and its VPC): no line needed
+            continue
+        edges = g.between(ia, ib)
         on.append(edges)
-        if ia and ib and not edges:
+        if not edges:
             fails.append(f"no line {a} – {b} ({_names(spec, ia)} – {_names(spec, ib)})")
     lo, hi = f.steps
     by = _by_step(spec)
+    have = [k for k in by if lo <= k <= hi]      # the badges drawn, never the whole range
+    for x, y in zip([lo - 1] + have, have + [hi + 1]):
+        if y - x == 2:
+            fails.append(f"no badge {x + 1}")
+        elif y - x > 2:
+            fails.append(f"steps {x + 1}–{y - 1} have no badge")
     pos = 0
-    for k in range(lo, hi + 1):
-        edges = by.get(k)
-        if not edges:
-            fails.append(f"no badge {k}")
+    for k in have:
+        at = {e.n: [i for i, hop in enumerate(on) if e in hop] for e in by[k]}
+        off = [e for e in by[k] if not at[e.n]]
+        if off:                                  # every line that carries the number, not just one
+            fails.append(f"badge {k} is on {_edges_name(spec, off)}, not on a line of this path")
             continue
-        idx = [i for i, hop in enumerate(on) if any(e in hop for e in edges)]
-        if not idx:
-            fails.append(f"badge {k} is on {_edges_name(spec, edges)}, not on a line of this path")
+        later = [min(i for i in idx if i >= pos) for idx in at.values() if any(i >= pos for i in idx)]
+        if len(later) < len(at):
+            fails.append(f"badge {k} on {_edges_name(spec, by[k])} comes before badge {have[have.index(k) - 1]} "
+                         "on the path")
             continue
-        later = [i for i in idx if i >= pos]
-        if not later:
-            fails.append(f"badge {k} on {_edges_name(spec, edges)} comes before badge {k - 1} on the path")
-            continue
-        pos = later[0]
+        pos = min(later)
     for hop in on:
         if hop and all(e.step is not None and not lo <= e.step <= hi for e in hop):
             fails.append(f"{M.edge_name(spec, hop[0].n)}: " + OTHER_FLOW.format(k=hop[0].step)
@@ -261,4 +274,7 @@ def request_check(spec) -> Tuple[List[str], Optional[str]]:
             problems.append(f"REQUEST MEDIUM {req.src}.medium: the request is a {req.medium}, this run draws a "
                             f"{spec.mode} (mode / --mode) — draw it as a {req.medium}"
                             + ("; a document request stays a document" if req.medium == "document" else ""))
+    for i, f in enumerate(req.flows, 1):         # as written: a path cut short shows here
+        line += (f"; flow {i}: {f.path[0]} → {f.path[-1]}, "
+                 + (f"step {f.steps[0]}" if f.steps[0] == f.steps[1] else f"steps {f.steps[0]}–{f.steps[1]}"))
     return problems, line
