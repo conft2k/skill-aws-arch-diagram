@@ -866,7 +866,8 @@ def bracket(geom: Geometry, axis: str, v: float) -> Optional[Tuple[str, str, flo
     """The neighbouring tracks (a, b) on an axis with a ≤ v < b, and their distance. With
     split columns (Geometry.col_alias) the next track by x may be another row's that column
     order puts at or before a: b is then the nearest one past v that comes after a in
-    column order, so the gap asked for never runs against the order."""
+    column order, so the gap asked for never runs against the order; a is the nearest track
+    left of v that has such a b."""
     tr = geom.cols if axis == "x" else geom.rows
     pre = "col" if axis == "x" else "row"
     pos = sorted(((p, t) for t, p in tr.items()), key=lambda it: it[0])
@@ -876,15 +877,12 @@ def bracket(geom: Geometry, axis: str, v: float) -> Optional[Tuple[str, str, flo
         for t in tr:
             if t not in geom.col_alias:
                 place[t] = len(place)
-        left = [(p, t) for p, t in pos if p <= v]
-        if not left:
-            return None
-        pa, ta = left[-1]
-        at = place[geom.col_alias.get(ta, ta)]
-        for pb, tb in pos:
-            if pb > v and pb - pa > 0.5 and place[geom.col_alias.get(tb, tb)] > at:
-                a, b = f"{pre}:{ta}", f"{pre}:{tb}"
-                return a, b, pb - pa - moved.get(b, 0.0) + moved.get(a, 0.0)
+        for pa, ta in reversed([(p, t) for p, t in pos if p <= v]):     # the nearest left of v first
+            at = place[geom.col_alias.get(ta, ta)]
+            for pb, tb in pos:
+                if pb > v and pb - pa > 0.5 and place[geom.col_alias.get(tb, tb)] > at:
+                    a, b = f"{pre}:{ta}", f"{pre}:{tb}"
+                    return a, b, pb - pa - moved.get(b, 0.0) + moved.get(a, 0.0)
         return None
     for (pa, ta), (pb, tb) in zip(pos, pos[1:]):
         if pa <= v < pb and pb - pa > 0.5:

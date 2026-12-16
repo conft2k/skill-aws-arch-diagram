@@ -178,11 +178,16 @@ def wide_low():
     return spec
 
 
-def x_solve(spec):
-    """The minimal x of every variable (before hug), with the route plan's requirements."""
+def plan(spec):
+    with layout_text.font_context(spec.font_factor, spec.font_steps):
+        return layout_route.plan(spec)
+
+
+def x_solve(spec, reqs):
+    """The minimal x of every variable (before hug) under the given route requirements."""
     with layout_text.font_context(spec.font_factor, spec.font_steps):
         m = LS._Model(spec)
-        return m, LS._solve_x(m, layout_route.plan(spec))[0]
+        return m, LS._solve_x(m, reqs)[0]
 
 
 def test_an_alias_has_its_columns_index_for_the_solver_and_the_router():
@@ -198,8 +203,9 @@ def test_splitting_never_moves_a_variable_right_on_the_same_requirements():
     for make in (rows, wide_low):
         spec = layout_spec.load(make())
         out, aliases = layout_split.split_tracks(spec)
-        _, before = x_solve(spec)
-        _, after = x_solve(out)
+        reqs = plan(spec)                       # one plan for both solves: the solver alone is compared
+        _, before = x_solve(spec, reqs)
+        _, after = x_solve(out, reqs)
         for v, x in after.items():
             kind, _, ref = v.partition(":")
             old = before[f"col:{aliases[ref]}"] if kind == "col" and ref in aliases else before[v]
@@ -210,8 +216,10 @@ def test_splitting_never_moves_a_variable_right_on_the_same_requirements():
 def test_the_cloud_wan_example_solves_no_wider_split_and_its_inspection_vpc_narrower():
     spec = layout_spec.load(EXAMPLES / "cloudwan-service-insertion.layout.yaml")
     out, aliases = layout_split.split_tracks(spec)
-    _, before = x_solve(spec)
-    _, after = x_solve(out)
+    reqs = plan(spec)
+    assert sorted(map(repr, plan(out))) == sorted(map(repr, reqs))      # and the router asks the same of both
+    _, before = x_solve(spec, reqs)
+    _, after = x_solve(out, reqs)
     for v, x in after.items():
         kind, _, ref = v.partition(":")
         old = before[f"col:{aliases[ref]}"] if kind == "col" and ref in aliases else before[v]
@@ -252,7 +260,7 @@ def test_twins_on_alias_columns_are_measured_on_their_own_columns():
 
 def test_a_line_into_a_box_keeps_its_end_on_the_boxs_column():
     spec = rows(edges=[{"e": "a -> sn"}])
-    assert classes(spec) == {"c2": [["b"], ["d"]]}       # a stays above the subnet's c
+    assert classes(spec) == {}       # a stays above the subnet, and the subnet's columns stay whole
 
 
 def test_the_feedback_bracket_never_asks_for_a_gap_against_the_column_order():
@@ -283,3 +291,53 @@ def test_a_split_spec_draws_and_checks_like_any_other(tmp_path):
     with layout_text.font_context(out.font_factor, out.font_steps):
         got = {i.gid: i for i in LS.imposed_widths(split[0].spec, layout_route.plan(split[0].spec), split[0].geom)}
     assert got["vpc"].imposed == 0
+
+
+# ---- review of d55f1c4..ab9839a ---------------------------------------------------------
+
+def test_a_line_onto_an_overlay_keeps_its_end_above_the_overlays_member():
+    spec = rows(edges=[{"e": "a -> ov"}])
+    spec["groups"].append({"id": "ov", "type": "generic", "label": "Overlay", "over": ["c"]})
+    assert "c1" not in classes(spec)
+
+
+def test_a_line_into_a_box_from_a_column_between_its_own_keeps_the_boxs_columns_whole():
+    spec = {"name": "t", "mode": "document", "cols": ["c1", "c2", "c3"], "rows": ["r1", "r2", "r3"],
+            "groups": [{"id": "cloud", "type": "cloud"},
+                       {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                       {"id": "sn", "type": "private", "label": "Subnet", "in": "cloud"}],
+            "nodes": [node("a", "vpc", "c1", "r1"), node("b", "vpc", "c3", "r1"),
+                      node("c", "sn", "c1", "r2"), node("d", "sn", "c2", "r2"), node("e", "sn", "c3", "r2"),
+                      node("x", "cloud", "c2", "r3")],
+            "edges": []}
+    assert set(classes(spec)) == {"c1", "c2", "c3"}
+    spec["edges"] = [{"e": "x -> vpc"}]                      # straight up column c2 into the VPC on c1 and c3
+    assert classes(spec) == {}
+
+
+def test_a_line_ties_only_columns_both_of_its_ends_are_on():
+    spec = rows(cols=["c1", "c2", "c3"], edges=[{"e": "cloud -> x"}])
+    spec["nodes"].append(node("x", None, "c3", "r1"))
+    del spec["nodes"][-1]["in"]
+    assert classes(spec) == {"c1": [["a"], ["c"]], "c2": [["b"], ["d"]]}
+
+
+def test_two_template_nodes_are_not_each_others_instances():
+    spec = {"name": "t", "mode": "document", "cols": ["c1"], "rows": ["az1", "az2"],
+            "groups": [{"id": "cloud", "type": "cloud"},
+                       {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                       {"id": "az", "type": "az", "in": "vpc", "per": ["az1", "az2"]},
+                       {"id": "pub", "type": "public", "label": "Public", "in": "az", "only": [1]},
+                       {"id": "prv", "type": "private", "label": "Private", "in": "az", "only": [2]}],
+            "nodes": [{"id": "s", "icon": EC2, "label": "S", "in": "pub", "col": "c1"},
+                      {"id": "w", "icon": EC2, "label": "W", "in": "prv", "col": "c1"}],
+            "edges": []}
+    loaded = layout_spec.load(spec)
+    assert sorted(loaded.nodes) == ["s.1", "w.2"]
+    assert layout_split.column_classes(loaded) == {"c1": [["s.1"], ["w.2"]]}
+
+
+def test_the_bracket_tries_an_earlier_left_track_when_the_nearest_has_none_after_it():
+    geom = Geometry("document", 64, 0, 0, {"c1": 100.0, "c2": 400.0, "c2~1": 200.0}, {})
+    geom.col_alias = {"c2~1": "c2"}
+    assert layout.bracket(geom, "x", 250) == ("col:c1", "col:c2", 300.0)

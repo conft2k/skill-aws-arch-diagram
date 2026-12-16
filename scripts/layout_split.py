@@ -17,8 +17,8 @@ keep their places in `cols`; aliases follow them, so `cols[i]` is still column i
 
 Nodes of one column stay in one class when
   1. they are in the same box (or both in none), or on the border of the same box;
-  2. a line joins them, or joins the boxes they are in (it runs straight down the column,
-     or into a box from a node on a column of the box);
+  2. a line joins them, or joins the boxes (overlays) they are in, each end having a node on
+     the column (it runs straight down the column);
   3. their boxes are drawn alike: twins, or instances of one template (and the instances
      of one template node);
   4. their boxes sit in parallel: below the box that holds both, the two chains of boxes
@@ -26,8 +26,9 @@ Nodes of one column stay in one class when
      same place in two Regions).
 A column does not split when a colspan node starts or ends on it, a box's `span` names it,
 an `xy`, a raw fragment or a line's own geometry (`bend_x`, `points`, `label_at`,
-`step_at`) names it, a route table (`for:`) sits on it, it is a flow column, or the spec
-says `shared: true` on it.
+`step_at`) names it, a route table (`for:`) sits on it, it is a flow column, a line enters
+a box over it (_entered: every column of that box and of the line's other end), or the
+spec says `shared: true` on it.
 
 Splitting only relaxes the x solve: every constraint of the split model is one of the
 unsplit model's, so on the same requirements no coordinate grows. Routes and feedback then
@@ -88,7 +89,7 @@ def _kept_whole(spec: Spec) -> set:
             out.add(n.col)
     for g in spec.groups.values():
         out.update(g.span_cols or ())
-    return out
+    return out | _entered(spec)
 
 
 def _alike(spec: Spec) -> Dict[str, str]:
@@ -107,11 +108,43 @@ def _alike(spec: Spec) -> Dict[str, str]:
 
 
 def _at(spec: Spec, nid: str, end: str) -> bool:
-    """A node is a line's end, or in (on the border of) the box that is."""
+    """A node is a line's end, in (on the border of) the box that is, or a member of the
+    overlay that is."""
     if end == nid:
         return True
+    if end not in spec.groups:
+        return False
     n = spec.nodes[nid]
-    return end in spec.groups and (end in spec.ancestors(n.parent) or end in spec.ancestors(n.on))
+    return nid in spec.groups[end].over or end in spec.ancestors(n.parent) or end in spec.ancestors(n.on)
+
+
+def _range(spec: Spec, end: str, place: Dict[str, int]) -> Optional[Tuple[int, int]]:
+    """The column places a line's end covers: a node's column(s), a box's range."""
+    if end in spec.groups:
+        c = spec.groups[end].cols
+        return (place[c[0]], place[c[1]]) if c else None
+    n = spec.nodes[end]
+    if n.xy is not None or n.col is None:
+        return None
+    return tuple(sorted((place[n.col], place[n.col2 or n.col])))
+
+
+def _entered(spec: Spec) -> set:
+    """The columns of a box (or overlay) a line enters from outside over its own columns,
+    and of what it comes from: the line runs straight down a column into the box, on the
+    strength of the column order alone (the box may have no node on that column), so every
+    column of the two ends stays one x."""
+    place = spec.col_index()
+    out = set()
+    for e in spec.edges:
+        if e.a not in spec.groups and e.b not in spec.groups:
+            continue
+        ra, rb = _range(spec, e.a, place), _range(spec, e.b, place)
+        if ra is None or rb is None or ra[1] < rb[0] or rb[1] < ra[0]:
+            continue
+        lo, hi = min(ra[0], rb[0]), max(ra[1], rb[1])
+        out |= {t.id for t in spec.cols if lo <= place[t.id] <= hi}
+    return out
 
 
 def column_classes(spec: Spec) -> Dict[str, List[List[str]]]:
@@ -159,12 +192,15 @@ def column_classes(spec: Spec) -> Dict[str, List[List[str]]]:
                 pa, pb = box[a], box[b]
                 na, nb = spec.nodes[a], spec.nodes[b]
                 if pa == pb or alike.get(pa, pa) == alike.get(pb, pb) or parallel(pa, pb) \
-                        or (na.template is not None and na.template == nb.template):
+                        or (na.template is not None and na.template == nb.template
+                            and na.instance != nb.instance and a.rsplit(".", 1)[0] == b.rsplit(".", 1)[0]):
                     join(a, b)
         for e in spec.edges:
-            ends = [i for i in ids if any(_at(spec, i, end) for end in (e.a, e.b))]
-            for i in ends[1:]:
-                join(ends[0], i)
+            # only a column both ends are on: the nodes of one end alone are not tied by it
+            at_a, at_b = [i for i in ids if _at(spec, i, e.a)], [i for i in ids if _at(spec, i, e.b)]
+            if at_a and at_b:
+                for i in at_a[1:] + at_b:
+                    join(at_a[0], i)
         groups: Dict[str, List[str]] = {}
         for i in ids:
             groups.setdefault(find(i), []).append(i)

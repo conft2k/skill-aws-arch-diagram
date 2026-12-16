@@ -1132,7 +1132,8 @@ class _Model:
                 r = self.node_rng(nid, "x")
                 n = self.spec.nodes[nid]
                 for i, c in zip(r or (), (n.col, n.col2 or n.col)):
-                    ids.setdefault(i, c)
+                    if c is not None:            # an xy node on a bare column has a range and no column
+                        ids.setdefault(i, c)
             classes[key].append((g.id, ([self.spec.rows[i].id for i in rows],
                                         [ids.get(i, self.base_cols[i].id) for i in cols]), order, oedges))
         self._twins = [v for v in classes.values() if len(v) > 1]
@@ -3077,40 +3078,46 @@ def sub_spec(spec: Spec, gid: str) -> Optional[Spec]:
             if not isinstance(c, Expr) or not ((c.kind == "node" and c.ref in inside)
                                                or (c.kind == "group" and c.ref in keep | overlays)):
                 return None
-    used = set()
-    for nid in nodes:
-        n = spec.nodes[nid]
-        if n.xy is None:
-            used.update(t for t in (n.col, n.col2) if t)
-    for g in keep:
-        for rng in (spec.groups[g].cols, spec.groups[g].span_cols):
-            used.update(rng or ())
     place = spec.col_index()
-    plain = [t for t in spec.cols if t.id in used and (t.alias_of is None or t.alias_of not in used)]
-    plain.sort(key=lambda t: place[t.id])          # stable: an alias standing alone takes its column's place
-    cols = []
-    for t in plain:
-        gap = t.min_gap_before if cols and place[cols[-1].id] == place[t.id] - 1 and t.alias_of is None else 0.0
-        cols.append(replace(t, index=len(cols), min_gap_before=gap, alias_of=None))
-    index = {t.id: t.index for t in cols}
-    cols += [replace(t, index=index[t.alias_of]) for t in spec.cols if t.id in used and t.alias_of in used]
-    ci = place
     ri = {t.id: i for i, t in enumerate(spec.rows)}
 
     def cover(ids, idx):
         ids = sorted((i for i in ids if i in idx), key=idx.get)
         return (ids[0], ids[-1]) if ids else None
 
+    def tracks(ids):
+        return [t for n in (spec.nodes[x] for x in ids) if n.xy is None for t in (n.col, n.col2) if t]
+
+    # each box's columns by the columns its own nodes are on (an alias column or the column
+    # itself) and its span; a box with neither keeps the range the spec gave it
     groups = {}
     for g in spec.groups.values():
         if g.id in keep:
-            groups[g.id] = replace(g, parent=None if g.id == gid else g.parent,
+            mine = [nid for nid in nodes
+                    if g.id in spec.ancestors(spec.nodes[nid].parent) or g.id in spec.ancestors(spec.nodes[nid].on)]
+            cols = cover(tracks(mine) + list(g.span_cols or ()), place)
+            groups[g.id] = replace(g, parent=None if g.id == gid else g.parent, cols=cols or g.cols,
                                    children=[c for c in g.children if c in keep], nodes=list(g.nodes))
         elif g.id in overlays:
             over = [x for x in g.over if x in inside]
-            mem = [spec.nodes[x] for x in over if spec.nodes[x].xy is None]
-            groups[g.id] = replace(g, over=over, cols=cover([t for n in mem for t in (n.col, n.col2)], ci),
-                                   rows=cover([n.row for n in mem], ri))
+            groups[g.id] = replace(g, over=over, cols=cover(tracks(over), place),
+                                   rows=cover([spec.nodes[x].row for x in over if spec.nodes[x].xy is None], ri))
+    used = set(tracks(nodes))
+    for g in groups.values():
+        used.update(g.cols or ())
+    plain = [t for t in spec.cols if t.id in used and (t.alias_of is None or t.alias_of not in used)]
+    plain.sort(key=lambda t: place[t.id])          # stable: an alias standing alone takes its column's place
+    cols = []
+    for t in plain:
+        # min_gap_before is the distance from the spec column before this one: it stays
+        # only between those two columns themselves
+        prev = cols[-1] if cols else None
+        both = (prev is not None and t.alias_of is None and prev.alias_of is None
+                and place[prev.id] == place[t.id] - 1)
+        cols.append(replace(t, index=len(cols), min_gap_before=t.min_gap_before if both else 0.0))
+    index = {t.id: t.index for t in cols}
+    cols = [replace(t, alias_of=None) for t in cols] \
+        + [replace(t, index=index[t.alias_of]) for t in spec.cols if t.id in used and t.alias_of in used]
     ends = inside | keep | overlays
     edges = [e for e in spec.edges if e.a in ends and e.b in ends]
     return replace(spec, cols=cols, groups=groups,
@@ -3122,9 +3129,10 @@ def sub_spec(spec: Spec, gid: str) -> Optional[Spec]:
 
 
 def _alone(spec: Spec, gid: str, reqs: Sequence[Requirement], decisions: Optional[Decisions]):
-    """gid's width with its subtree solved alone on x (sub_spec, with the route
-    requirements between its own nodes and box sides), and each of its columns' x there;
-    None when it cannot be measured (sub_spec, or the solve fails)."""
+    """gid's width with its subtree solved alone (sub_spec, with the route requirements of
+    its own lines between its own nodes and box sides), and the x there of each of its
+    columns that the solve placed; None when it cannot be measured (sub_spec, or the solve
+    fails)."""
     sub = sub_spec(spec, gid)
     if sub is None:
         return None
@@ -3134,12 +3142,23 @@ def _alone(spec: Spec, gid: str, reqs: Sequence[Requirement], decisions: Optiona
             return v[5:] in sub.nodes
         return v.startswith("group:") and v[6:].rpartition(".")[0] in sub.groups
 
+    ends = set(sub.nodes) | set(sub.groups)
+    kept = {e.n for e in spec.edges if e.a in ends and e.b in ends}
+
+    def mine(r):
+        """A route requirement of a line the subtree keeps, between two of its variables (a
+        line that leaves the subtree can ask for room between two nodes inside it)."""
+        kind, ref, _ = split_eid(r.owner)
+        return own(r.a) and own(r.b) and (kind != "edge" or (ref.isdigit() and int(ref) in kept))
+
     try:
-        m = _Model(sub, decisions=decisions)
-        xv = _x_twins(m, [r for r in reqs if r.axis == "x" and own(r.a) and own(r.b)])[3]
+        # the whole solve, as the drawing's: which diagonal pairs go apart on x is decided
+        # with y, and a pair inside the subtree is its own need
+        xv = _solve_once(sub, [r for r in reqs if mine(r)], None, decisions, [])[2]
     except (SolveError, KeyError):
         return None
-    return xv[f"group:{gid}.R"] - xv[f"group:{gid}.L"], {t.id: xv[f"col:{t.id}"] for t in sub.cols}
+    return (xv[f"group:{gid}.R"] - xv[f"group:{gid}.L"],
+            {t.id: xv[f"col:{t.id}"] for t in sub.cols if f"col:{t.id}" in xv})
 
 
 def imposed_widths(spec: Spec, reqs: Sequence[Requirement], geom: Geometry,
@@ -3152,16 +3171,17 @@ def imposed_widths(spec: Spec, reqs: Sequence[Requirement], geom: Geometry,
     columns, without the other rows, the feedback widenings and the note. `reqs` are the
     route requirements of the whole spec (layout_route.plan): those between the subtree's
     own nodes and box sides count as its content (a label's run, the room right of a title
-    for a vertical line); a line that only crosses the box counts for nothing. Twins, the
-    instances of one template and sibling boxes over the same columns are drawn alike, so
-    each takes the largest need of its class. Boxes that cannot be measured are left out."""
+    for a vertical line) when the line itself is inside; a line that leaves or only crosses
+    the box counts for nothing. Twins, and boxes the solver holds to the same left and right
+    (instances of one template over the same columns, sibling boxes over the same columns),
+    are drawn alike, so each takes the largest need of its class. Boxes that cannot be measured are left out."""
     m = _Model(spec, decisions=decisions)
     got = {}
     for g in m.tree:
         r = _alone(spec, g.id, reqs, decisions)
         if r is not None and g.id in geom.groups:
             got[g.id] = r
-    m.build("x")                     # for the sibling boxes it aligns (m.aligned)
+    m.build("x")                     # for the boxes it ties side to side (m.ties)
     cls = {gid: gid for gid in got}
 
     def find(g):
@@ -3169,8 +3189,10 @@ def imposed_widths(spec: Spec, reqs: Sequence[Requirement], geom: Geometry,
             g = cls[g]
         return g
 
-    alike = [[mem[0] for mem in c] for c in m.twin_sets()] + m.template_sets() \
-        + [list(k[1:]) for k in sorted(m.aligned) if k[0] == "x"]
+    # drawn alike: twins, and the boxes the solver holds to the same two sides (template
+    # instances and siblings over the same columns: m.ties)
+    alike = [[mem[0] for mem in c] for c in m.twin_sets()] \
+        + [[v[6:].rpartition(".")[0] for v in pair] for pair in m.ties["x"]]
     for ids in alike:
         ids = [i for i in ids if i in got]
         for i in ids[1:]:
@@ -3188,7 +3210,7 @@ def imposed_widths(spec: Spec, reqs: Sequence[Requirement], geom: Geometry,
     out = []
     for gid, (_, xs) in got.items():
         _, nodes = _own_cols(spec, gid)
-        mine = [t for t in xs if col_nodes[t] & set(nodes)]
+        mine = sorted((t for t in xs if col_nodes[t] & set(nodes)), key=lambda t: (m.ci[t], xs[t]))
         gaps = []
         for a, b in zip(mine, mine[1:]):
             drawn, alone = geom.cols[b] - geom.cols[a], xs[b] - xs[a]

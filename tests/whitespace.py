@@ -10,7 +10,8 @@ a 1200px column (documents), then two measures over its containers.
             a child box or node (each with 8px around it), an overlay across it, a line's
             corridor (8px each side), a line's label or badge. Measured on a 4px raster. The
             row gives the mean over the boxes and the boxes with an empty rectangle a node
-            would fit in (≥ 100 × 80). An L-shaped content in a rectangular box counts too,
+            would fit in (≥ 100 × 80, whether or not it is the box's largest). A box's own
+            `pad` (and per-side pads) is its pad ring. An L-shaped content in a rectangular box counts too,
             so this compares two drawings of one spec; it is no verdict by itself.
   imposed   per box, its drawn width minus the width its content needs when its subtree is
             solved alone (layout_solve.imposed_widths): what other rows on its columns and
@@ -38,9 +39,11 @@ CLEAR = 8          # px a box, a node and a line keep around themselves
 HOLE = (100, 80)   # an empty rectangle a node would fit in
 
 
-def _largest_empty(occ, w, h):
-    """(area, x, y, w, h) in cells of the largest rectangle of free cells (histogram stack)."""
-    hist, best = [0] * w, (0, 0, 0, 0, 0)
+def _largest_empty(occ, w, h, fit=(0, 0)):
+    """((area, x, y, w, h) in cells of the largest rectangle of free cells, whether some
+    rectangle of free cells is at least fit = (w, h) cells): histogram stack, every maximal
+    rectangle is seen once."""
+    hist, best, fits = [0] * w, (0, 0, 0, 0, 0), False
     for y in range(h):
         for x in range(w):
             hist[x] = 0 if occ[y][x] else hist[x] + 1
@@ -50,15 +53,25 @@ def _largest_empty(occ, w, h):
             start = x
             while stack and stack[-1][1] >= hh:
                 s0, sh = stack.pop()
+                fits = fits or (x - s0 >= fit[0] and sh >= fit[1])
                 if sh * (x - s0) > best[0]:
                     best = (sh * (x - s0), s0, y - sh + 1, x - s0, sh)
                 start = s0
             stack.append((start, hh))
-    return best
+    return best, fits
+
+
+def _pads(spec, gid):
+    """A box's own pad per side (left, top, right, bottom): its `pad` and per-side keys,
+    else the mode's."""
+    g = spec.groups[gid]
+    base = g.pad if g.pad is not None else spec.const.pad
+    return tuple(base if v is None else v for v in (g.pad_left, None, g.pad_right, g.pad_bottom))
 
 
 def empty_space(spec, geom, svg):
-    """Per box id: (empty share, the largest empty rectangle (x, y, w, h) in px)."""
+    """Per box id: (empty share, the largest empty rectangle (x, y, w, h) in px, whether a
+    HOLE-sized empty rectangle exists)."""
     texts, segs, _, icons, _ = CL.collect(ET.fromstring(svg))
     lines = [s for s in segs if s["kind"] == "connector"]
     marks = [t["box"] for t in texts if str(t.get("own") or "").startswith("edge")]
@@ -89,11 +102,11 @@ def empty_space(spec, geom, svg):
                 for xx in range(cx0, cx1):
                     row[xx] = True
 
-        pad = spec.const.pad
-        mark(r.x0, r.y0, r.x1, r.y0 + pad)
-        mark(r.x0, r.y1 - pad, r.x1, r.y1)
-        mark(r.x0, r.y0, r.x0 + pad, r.y1)
-        mark(r.x1 - pad, r.y0, r.x1, r.y1)
+        left, top, right, bottom = _pads(spec, gid)
+        mark(r.x0, r.y0, r.x1, r.y0 + top)
+        mark(r.x0, r.y1 - bottom, r.x1, r.y1)
+        mark(r.x0, r.y0, r.x0 + left, r.y1)
+        mark(r.x1 - right, r.y0, r.x1, r.y1)
         head = gg.header()
         if head:
             mark(r.x0, r.y0, head.x1, head.y1, CLEAR)
@@ -109,8 +122,8 @@ def empty_space(spec, geom, svg):
         for bx in marks:
             mark(*bx, 4)
         free = sum(1 for row in occ for v in row if not v)
-        _, bx, by, bw, bh = _largest_empty(occ, w, h)
-        out[gid] = (free / (w * h), ((x0 + bx) * RES, (y0 + by) * RES, bw * RES, bh * RES))
+        (_, bx, by, bw, bh), fits = _largest_empty(occ, w, h, (math.ceil(HOLE[0] / RES), math.ceil(HOLE[1] / RES)))
+        out[gid] = (free / (w * h), ((x0 + bx) * RES, (y0 + by) * RES, bw * RES, bh * RES), fits)
     return out
 
 
@@ -136,15 +149,15 @@ def main(argv=None):
     print(f"{'canvas':>11s} {'text':>6s} {'empty':>6s} {'holes':>5s} {'imposed':>8s} {'max':>5s}  spec")
     for path in a.specs:
         b, empty, imposed, text = measure(path, a.mode)
-        holes = [g for g, (_, (_, _, w, h)) in empty.items() if w >= HOLE[0] and h >= HOLE[1]]
-        mean = 100 * sum(e for e, _ in empty.values()) / max(1, len(empty))
+        holes = [g for g, (_, _, fits) in empty.items() if fits]
+        mean = 100 * sum(e for e, _, _ in empty.values()) / max(1, len(empty))
         total = sum(i.imposed for i in imposed.values())
         top = max((i.imposed for i in imposed.values()), default=0.0)
         print(f"{b.geom.canvas_w:5.0f}×{b.geom.canvas_h:<5.0f} {'' if text is None else f'{text:.2f}':>6s} {mean:5.1f}% "
               f"{len(holes):5d} {total:8.0f} {top:5.0f}  {path}")
         if a.boxes:
             for gid, gg in b.geom.groups.items():
-                e, (hx, hy, hw, hh) = empty.get(gid, (0.0, (0, 0, 0, 0)))
+                e, (hx, hy, hw, hh), _ = empty.get(gid, (0.0, (0, 0, 0, 0), False))
                 i = imposed.get(gid)
                 need = "" if i is None else f"needs {i.alone:5.0f}, {i.imposed:4.0f} more"
                 print(f"    {gid:12s} {gg.rect.w:5.0f}×{gg.rect.h:<5.0f} empty {100 * e:5.1f}%  hole {hw:4.0f}×{hh:<4.0f} "

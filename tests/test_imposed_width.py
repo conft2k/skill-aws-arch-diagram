@@ -144,3 +144,105 @@ def test_nothing_is_printed_when_no_box_is_wider(tmp_path):
     spec["nodes"] = spec["nodes"][:2]
     b, _ = measure(spec, tmp_path)
     assert layout.imposed_lines(b) == []
+
+
+# ---- review of d55f1c4..ab9839a ---------------------------------------------------------
+
+import layout_split  # noqa: E402
+from layout_model import Requirement  # noqa: E402
+
+
+def node(i, box, col, row, **kw):
+    return {"id": i, "icon": EC2, "label": i.upper(), "in": box, "at": [col, row], **kw}
+
+
+def boxes(nodes, cols, rows, edges=(), groups=("vpc", "sn")):
+    kinds = {"vpc": ("vpc", "VPC"), "sn": ("private", "Subnet")}
+    return {"name": "t", "mode": "document", "cols": cols, "rows": rows,
+            "groups": [{"id": "cloud", "type": "cloud"}] + [{"id": g, "type": kinds[g][0], "label": kinds[g][1],
+                                                              "in": "cloud"} for g in groups],
+            "nodes": nodes, "edges": list(edges)}
+
+
+def widths(spec, extra=()):
+    b = layout.build(spec, list(extra), {}, None, "t.yaml")
+    with layout_text.font_context(spec.font_factor, spec.font_steps):
+        return b, {i.gid: i for i in LS.imposed_widths(spec, layout_route.plan(spec), b.geom, b.decisions)}
+
+
+def test_twins_of_xy_nodes_on_bare_columns_solve(tmp_path):
+    spec = {"name": "t", "mode": "document", "cols": ["c1", "c2"], "rows": ["r1", "r2"],
+            "groups": [{"id": "cloud", "type": "cloud"},
+                       {"id": "va", "type": "vpc", "label": "VPC", "in": "cloud"},
+                       {"id": "vb", "type": "vpc", "label": "VPC", "in": "cloud"}],
+            "nodes": [{"id": "a", "icon": EC2, "label": "A", "in": "va", "xy": ["col.c1", "row.r1"]},
+                      {"id": "b", "icon": EC2, "label": "B", "in": "vb", "xy": ["col.c2", "row.r2"]}],
+            "edges": []}
+    loaded = layout_spec.load(spec)
+    (cls,) = LS._Model(loaded).twin_sets()
+    assert [mem[1][1] for mem in cls] == [["c1"], ["c2"]]
+    b = layout.render_readable(loaded, "t.yaml", tmp_path / "round.svg")[0]
+    assert b.geom.groups["va"].rect.w == pytest.approx(b.geom.groups["vb"].rect.w)
+
+
+def test_a_box_whose_only_column_is_an_alias_is_measured(tmp_path):
+    spec = boxes([node("a", "vpc", "c1", "r1"), node("c", "sn", "c1", "r2", sub=LONG)], ["c1"], ["r1", "r2"])
+    out, aliases = layout_split.split_tracks(layout_spec.load(spec))
+    assert aliases == {"c1~1": "c1"}
+    b, got = widths(out)
+    assert got["sn"].imposed == 0 and got["sn"].alone == pytest.approx(b.geom.groups["sn"].rect.w)
+
+
+def test_a_diagonal_pair_inside_the_box_is_its_own_need():
+    spec = layout_spec.load(boxes([node("a", "vpc", "c1", "r1"), node("d", "sn", "c2", "r2")], ["c1", "c2"],
+                                  ["r1", "r2"]))
+    b, got = widths(spec)
+    assert got["cloud"].alone == pytest.approx(b.geom.groups["cloud"].rect.w) and got["cloud"].imposed == 0
+
+
+def test_the_room_a_line_leaving_the_box_asks_for_is_not_its_content():
+    long_label = "a label long enough to need a great deal of room beside its line"
+    spec = boxes([node("a", "vpc", "c1", "r1"), node("b", "vpc", "c2", "r2"), node("c", "cloud", "c1", "r3")],
+                 ["c1", "c2"], ["r1", "r2", "r3"], edges=[{"e": "a -> c", "label": long_label}], groups=("vpc",))
+    loaded = layout_spec.load(spec)
+    b, got = widths(loaded)
+    spec["edges"] = []
+    _, bare = widths(layout_spec.load(spec))
+    assert got["vpc"].alone == pytest.approx(bare["vpc"].alone)
+    assert got["vpc"].drawn > got["vpc"].alone + 100            # the line's room is what the rest imposes
+
+
+def test_a_columns_gap_counts_only_between_the_two_columns_the_spec_gives_it():
+    spec = two_rows(cols=["c1", "c2", {"id": "c3", "min_gap_before": 400}])
+    spec["groups"][2]["type"] = "private"
+    out, aliases = layout_split.split_tracks(layout_spec.load(spec))
+    assert out.nodes["c"].col == "c1~1" and out.nodes["d"].col == "c2~1" and out.nodes["e"].col == "c3"
+    sub = LS.sub_spec(out, "low")
+    assert [(t.id, t.min_gap_before) for t in sub.cols] == [("c1~1", 0.0), ("c2~1", 0.0), ("c3", 0.0)]
+    b, got = widths(out)
+    assert got["low"].alone <= got["low"].drawn + 0.5
+
+
+def test_template_instances_on_other_columns_keep_their_own_need():
+    spec = {"name": "t", "mode": "document", "cols": ["c1", "c2"], "rows": ["az1", "az2"],
+            "groups": [{"id": "cloud", "type": "cloud"},
+                       {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                       {"id": "az", "type": "az", "in": "vpc", "per": ["az1", "az2"]}],
+            "nodes": [{"id": "s", "icon": EC2, "label": "S", "in": "az", "col": "c1", "only": [1]},
+                      {"id": "w", "icon": EC2, "label": "W", "sub": LONG, "in": "az", "col": "c2", "only": [2]}],
+            "edges": []}
+    b, got = widths(layout_spec.load(spec))
+    one, two = b.geom.groups["az.1"].rect.w, b.geom.groups["az.2"].rect.w
+    assert one < two - 50
+    assert got["az.1"].alone == pytest.approx(one) and got["az.2"].alone == pytest.approx(two)
+
+
+def test_gaps_are_compared_in_the_boxs_column_order():
+    spec = two_rows()
+    spec["groups"][2]["type"] = "private"
+    out, _ = layout_split.split_tracks(layout_spec.load(spec))
+    assert [out.nodes[i].col for i in "cde"] == ["c1~1", "c2~1", "c3"]
+    wide = Requirement("x", "col:c1~1", "col:c2~1", 700.0, "feedback: test", "edge:0")
+    b, got = widths(out, [wide])
+    assert [(a, c) for a, c, *_ in got["low"].gaps] == [("c1~1", "c2~1")]
+    assert got["low"].imposed > 100
