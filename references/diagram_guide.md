@@ -1054,7 +1054,9 @@ check every hop and caption against how the services actually behave:
   network's `over:`. It holds:
   - one `resource/AWS-Cloud-WAN_Segment-Network` node per segment that the policy places
     in that Region (its edge locations), with the same label in every Region it spans
-    and its segment actions as the sub-caption ("send-via, send-to → inspection"). A
+    and its segment actions as sub-caption lines, one per action and the traffic it
+    applies to (production: `["↔ development: send-via, dual-hop", "→ Internet: send-to"]`),
+    so the reader sees which traffic each action takes before reading the legend. A
     segment absent from a Region has no node there, and "spans both Regions" is said
     only of segments that do;
   - in the middle, the network function group as its own node: the same icon, labeled
