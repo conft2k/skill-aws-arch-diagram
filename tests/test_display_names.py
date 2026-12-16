@@ -58,9 +58,9 @@ def test_guidance_names_no_owner_ids(tmp_path, capsys, case, args):
 def test_edges_by_spec_line_and_ends_nodes_by_label(tmp_path, capsys):
     out = draw("qa/t4-three-az-writer", tmp_path, capsys, "--mode", "slide")
     assert ("rule: R-flow F6 edges[0] (Order 2 → Aurora writer) runs over Endpoint 2's icon "
-            "(120,436)→(401,436): the flow reads as passing through Endpoint 2; try: edges[0] (Order 2 → "
+            "(120,428)→(337,428): the flow reads as passing through Endpoint 2; try: edges[0] (Order 2 → "
             "Aurora writer) shape / "
-            "from_side / to_side (the horizontal piece at y=436 leaves Order 2 on Endpoint 2's row), or "
+            "from_side / to_side (the horizontal piece at y=428 leaves Order 2 on Endpoint 2's row), or "
             "nodes[1] ep ep.2 (Endpoint 2): dy: 32 (moves Endpoint 2 off the piece)") in out
     # a box title shared by its AZ copies says which copy
     assert any(line.startswith("rule: R-border B2 edges[0] (Order 2 → Aurora writer) passes through "

@@ -3009,15 +3009,115 @@ def draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
     """The drawing main() writes for `spec`: the default build with its feedback rounds, a
     guarded repair when the check still has problems, then rule-checked selection
     (draw_selected); the same again with its columns split when that is narrower and no
-    worse (compact_tracks); then center-in-box.
+    worse (compact_tracks); the room of its feedback rounds it does not need taken back
+    (shrink_feedback); then center-in-box.
     Returns (result, selection lines, rule guard); result as render_readable's."""
     result, selection, rule_guard = draw_selected(spec, source, scratch, no_check)
     if not no_check:
         result, selection, rule_guard = compact_tracks(spec, (result, selection, rule_guard), source, scratch)
+        result, line = shrink_feedback(result, source, scratch, rule_guard)
+        if line:
+            selection.append(line)
     result, line = center_in_box(result, source, scratch, rule_guard, no_check)
     if line:
         selection.append(line)
     return result, selection, rule_guard
+
+
+SHRINK_BUILDS = 24     # redraws shrink_feedback may spend on one drawing
+
+
+def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
+    """The chosen drawing again without the room its feedback rounds added and it turned out
+    not to need: a round widens a gap for a problem, a later round or the selection may fix
+    the same problem another way (or the widening may never have got the line its shape),
+    and the gap stays wide. Each requirement in `used` is left out in turn, then each one
+    left is narrowed in WIDEN steps (bisection), with the same skips, note place and
+    decisions. A redraw replaces the drawing only when its canvas is smaller on one side and
+    no larger on the other, its text no smaller (sizes above the target count as the
+    target), and it has no more check problems, rule violations, refused or missed shapes
+    or labels on their line, no worse complete verdict and no new tier-0 violation identity.
+
+    Runs only for a drawing whose text is under its target or that is too small on its
+    slide: there a smaller canvas is larger text; elsewhere the redraws would buy only
+    area. At most SHRINK_BUILDS redraws, in the order of `used`: deterministic.
+    Returns (result, a line for the selection report or None)."""
+    b, data, fixed, probs, rnd, used, skipped = result
+    used = list(used)
+    if not used:
+        return result, None
+    (actual, _, target, _) = drawn_text(b.spec, data)[0]
+    if not (actual < target - 1e-9 or slide_problem(b.spec, data)):
+        return result, None
+    place = b.nb.place if b.nb.place != "none" else None
+    budget = SHRINK_BUILDS
+    start = (b.geom.canvas_w, b.geom.canvas_h)
+
+    def hard(vs):
+        return {(v.rule, v.code, frozenset(v.owners)) for v in vs if v.tier == 0}
+
+    def attempt(reqs):
+        """The result drawn from `reqs` when it may replace the current one, else None."""
+        nonlocal budget
+        budget -= 1
+        cur, cur_data, _, cur_probs, *_ = result
+        try:
+            with layout_text.font_context(cur.spec.font_factor, cur.spec.font_steps):
+                cb = build(cur.spec, reqs, dict(skipped), place, source, avoid_headers=cur.avoid_headers,
+                           decisions=cur.decisions)
+        except M.LayoutError:
+            return None
+        w0, h0, w1, h1 = cur.geom.canvas_w, cur.geom.canvas_h, cb.geom.canvas_w, cb.geom.canvas_h
+        if w1 > w0 + 1e-9 or h1 > h0 + 1e-9 or (w1 > w0 - 1 and h1 > h0 - 1):
+            return None
+        if shape_misses(cb) > shape_misses(cur) or sum(REFUSED in w for w in cb.warnings) > sum(
+                REFUSED in w for w in cur.warnings) or len(labels_on_line(cb)) > len(labels_on_line(cur)):
+            return None
+        with layout_text.font_context(cur.spec.font_factor, cur.spec.font_steps):
+            cd, cfixed = fixed_build(cb, scratch, rule_guard)
+            cprobs = rule_guard.problems(cd)
+            if problem_count(cprobs) > problem_count(cur_probs):
+                return None
+            new_size, old_size = drawn_text(cb.spec, cd)[0][0], drawn_text(cur.spec, cur_data)[0][0]
+            if min(new_size, target) < min(old_size, target) - 1e-9:
+                return None
+            before = rule_guard.verdict(cur, cur_data, cur_probs, enabled=False)
+            after = rule_guard.verdict(cb, cd, cprobs, enabled=False)
+            old = rule_guard.check(cur.spec, cur.geom, cur_data)
+            new = rule_guard.check(cb.spec, cb.geom, cd)
+        if before is None or after is None or old is None or new is None:
+            return None
+        if after > before or len(new) > len(old) or hard(new) - hard(old):
+            return None
+        return (cb, cd, cfixed, cprobs, rnd, list(reqs), skipped)
+
+    dropped = narrowed = 0
+    i = 0
+    while i < len(used) and budget > 0:
+        trial = attempt(used[:i] + used[i + 1:])
+        if trial is None:
+            i += 1
+        else:
+            result, used, dropped = trial, used[:i] + used[i + 1:], dropped + 1
+    for i in range(len(used)):
+        lo, hi = 0, math.ceil(used[i].d / WIDEN)       # WIDEN steps: lo fails (or is 0), hi holds
+        shrunk = False
+        while hi - lo > 1 and budget > 0:
+            mid = (lo + hi) // 2
+            reqs = used[:i] + [dataclasses.replace(used[i], d=float(mid * WIDEN))] + used[i + 1:]
+            trial = attempt(reqs)
+            if trial is None:
+                lo = mid
+            else:
+                result, used, hi, shrunk = trial, reqs, mid, True
+        narrowed += shrunk
+    if not (dropped or narrowed):
+        return result, None
+    g = result[0].geom
+    parts = ([f"{dropped} dropped"] if dropped else []) + ([f"{narrowed} narrowed"] if narrowed else [])
+    return result, (f"feedback: room added for check problems taken back where the drawing holds without it "
+                    f"({', '.join(parts)}; {M.fmt_num(start[0])}×{M.fmt_num(start[1])} → "
+                    f"{M.fmt_num(g.canvas_w)}×{M.fmt_num(g.canvas_h)})")
 
 
 ON_LINE = "sits on its line over a background"     # layout_route's warning: a label with no room beside its line
