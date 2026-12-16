@@ -1,7 +1,18 @@
-name: cwan-b3
+# Flow 2 of 2: the send-to egress flow. Flow 1 (dual-hop) is
+# cloudwan-service-insertion-1.
+name: cwan-si-2
 mode: document
 title: false
-cols: [pc, sP, cC, sD, dc]
+request:
+  items:
+    - {what: "core network with an edge in each Region, joined by the backbone", has: [core, ed_u, ed_e, "ed_u -- ed_e"]}
+    - {what: "segments production and development in both Regions", has: [sp_u, sd_u, sp_e, sd_e]}
+    - {what: "Production and Development VPC with EC2 in each Region, attached to their segments", has: [ec_pu, ec_du, ec_pe, ec_de, "pu -- ed_u", "du -- ed_u", "pe -- ed_e", "de -- ed_e"]}
+    - {what: "Inspection VPC in each Region with Network Firewall, NAT gateway, IGW, attached to NFG inspection", has: [iu, ie, fw_u, fw_e, nat_u, nat_e, igw_u, igw_e, "ed_u -- fw_u", "ed_e -- fw_e"]}
+    - {what: "Internet exit in each Region", has: ["igw_u -- inet_u", "igw_e -- inet_e"]}
+  flows:
+    - {what: "1: eu Development EC2 → Internet (send-to)", path: [ec_de, de, ed_e, fw_e, nat_e, igw_e, inet_e], steps: [1, 5]}
+cols: [pc, sP, {id: cC, min_gap_before: 80}, sD, dc]
 rows: [rI1, u0, uS, u1, e1, eS, e2, rI2]
 
 groups:
@@ -37,27 +48,24 @@ nodes:
   - {id: inet_e, icon: resource/Internet, label: Internet, at: [dc, rI2]}
 
 edges:
-  - {e: "pu -- ed_u", verb: production, step: 1}
-  - {e: "ed_u -- fw_u", verb: NFG inspection, step: 2}
-  - {e: "ed_u -- ed_e", verb: AWS 백본, step: 3}
-  - {e: "ed_e -- fw_e", verb: NFG inspection, step: 4}
-  - {e: "ed_e -- de", verb: development, step: 5}
+  - {e: "pu -- ed_u", verb: production}
+  - {e: "ed_u -- fw_u", verb: NFG inspection, shape: V}
+  - {e: "ed_u -- ed_e", verb: AWS 백본}
+  - {e: "ed_e -- fw_e", verb: NFG inspection, step: 2}
+  - {e: "ed_e -- de", verb: development, step: 1}
   - {e: "du -- ed_u", verb: development}
   - {e: "pe -- ed_e", verb: production}
   - {e: "fw_u ..> nat_u"}
   - {e: "nat_u ..> igw_u"}
   - {e: "igw_u ..> inet_u"}
-  - {e: "fw_e -> nat_e", step: 6}
-  - {e: "nat_e -> igw_e", step: 7}
-  - {e: "igw_e -> inet_e", step: 8}
+  - {e: "fw_e -> nat_e", step: 3}
+  - {e: "nat_e -> igw_e", step: 4}
+  - {e: "igw_e -> inet_e", step: 5}
 
 note:
   steps:
-    - ["us Production EC2 → edge:", "production attachment, send-via"]
-    - ["edge ⇄ us Inspection VPC:", "1st hop of dual-hop (same Region: single-hop)"]
-    - ["us edge → eu edge:", "AWS backbone; segments span both Regions"]
-    - ["edge ⇄ eu Inspection VPC:", "2nd hop of dual-hop"]
-    - ["eu edge → Development EC2:", "development attachment"]
-    - ["eu Development EC2 → NAT:", "send-to over lines 5 and 4, via Network Firewall"]
-    - ["NAT gateway → IGW:", "eu Inspection VPC egress"]
-    - ["IGW → Internet:", "Internet exit"]
+    - ["eu Development EC2 → edge:", "development attachment, send-to inspection"]
+    - ["edge ⇄ eu Inspection VPC:", "NFG inspection by Network Firewall (same Region)"]
+    - ["Network Firewall → NAT gateway:", "eu Inspection VPC egress"]
+    - ["NAT gateway → IGW:", "source NAT to a public address"]
+    - ["IGW → Internet:", "Internet exit; production egress takes the same path"]

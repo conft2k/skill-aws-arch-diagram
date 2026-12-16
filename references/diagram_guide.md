@@ -1054,8 +1054,9 @@ check every hop and caption against how the services actually behave:
   inter-Region flow and an egress flow from the same VPC cross the same attachment, edge
   and firewall lines, so each gets its own diagram (SKILL.md step 1). Keep the
   overlay title short and give it a top-left member with no line from above: the router
-  refuses a vertical line under an overlay title. Worked spec:
-  `docs/examples/specs/cloudwan-service-insertion.layout.yaml`.
+  refuses a vertical line under an overlay title. Worked specs, one per flow:
+  `docs/examples/specs/cloudwan-service-insertion-1.layout.yaml` (dual hop) and `-2`
+  (send-to).
   The engine draws no segment row across Regions and no junction dot
   (`layout_spec.md`, "What the engine cannot do yet, and the way out").
 

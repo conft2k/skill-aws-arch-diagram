@@ -257,7 +257,7 @@ def test_request_flow_passes_from_a_node_to_the_box_that_holds_it():
     """The v1.2 check run: the attachment line ends on the VPC box, and the path names the
     EC2 in it first — [ec_pu, pu, ed_u, …]. A neighbour pair where one holds the other is
     joined without a line, either way round."""
-    spec = layout_spec.load(ROOT / "docs/examples/specs/cloudwan-service-insertion.layout.yaml")
+    spec = layout_spec.load(ROOT / "docs/examples/specs/cloudwan-service-insertion-1.layout.yaml")
     request(spec, flows=[("1: us Production EC2 → eu Development EC2 (dual-hop)",
                           ["ec_pu", "pu", "ed_u", "fw_u", "ed_u", "ed_e", "fw_e", "ed_e", "de", "ec_de"], (1, 5))])
     assert S.request_check(spec) == ([], "request: 0/0 items drawn; flows 1/1 follow their paths; "

@@ -563,7 +563,9 @@ Each mismatch is a `REQUEST` line and counts as a problem, so the last line cann
 path pair with no line, a badge off its path (or a path line that carries the step of
 another flow, since one line holds one badge), a medium that differs. An id in `has` or
 `path` that the spec does not define is reported the same way, not as a spec error: the
-drawing is still written. Only a malformed `request:` is a spec error.
+drawing is still written. Badges missing from a range are reported as ranges (`steps
+7–11 have no badge`). Only a malformed `request:` is a spec error, and so is one with
+no medium, no items and no flows (`medium: null` included).
 
 The engine sees presence and connection only. Whether a line really is the attachment
 its `what` names, or a label says what the request meant, is still yours to check
@@ -705,7 +707,8 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
 - **Request and story lines**, after the `rule:` lines and before the last line, in this
   order. None of them changes the draft.
   - `REQUEST …` lines: one per mismatch between `request:` and the drawing; each counts
-    as a problem ("request" above). Then one `request:` line with the totals.
+    as a problem ("request" above). Then one `request:` line with the totals and each
+    flow's ends and steps.
   - `steps:` and one line per badge number: the line the badge sits on, by its two ends,
     next to the legend row for that number. Nothing is judged; compare the two yourself.
   - `story:` lines: two consecutive steps whose lines do not meet through a line without

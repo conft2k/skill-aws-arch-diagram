@@ -1270,6 +1270,15 @@ examples:
     bad: {R-fit: {document: canvas, slide: canvas, slide-no-title: canvas}}   # document 5.12px < 11px; slides 6.65 / 7.16pt < 8pt
     what: "Centralized egress through a Security VPC: App VPC A and App VPC B (EC2 → TGW ENI per AZ) → TGW (Spoke RT on the spoke side, Firewall RT on the Security VPC side) → Security VPC over two AZs (TGW subnet → firewall subnet → public subnet with NAT) → IGW → Internet"
     good: [R-flow, R-rt, R-label]   # golden: Spoke RT between the spoke attachments, Firewall RT between the Security VPC ones
+  # 문서용 예제 spec을 `--mode slide`로 그리면 8pt 하한 아래로 남는 것이 있습니다.
+  - path: ../../docs/examples/specs/cloudwan-service-insertion-1.layout.yaml
+    rules: [R-flow, R-label, R-fit]
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}
+    what: "Cloud WAN service insertion, flow 1 of 2: us Production EC2 → edge ⇄ us Inspection VPC → backbone → eu edge ⇄ eu Inspection VPC → eu Development EC2 (dual-hop send-via); Regions as rows, segments as one node per Region"
+  - path: ../../docs/examples/specs/cloudwan-service-insertion-2.layout.yaml
+    rules: [R-flow, R-label, R-fit]
+    bad: {R-fit: {slide: canvas, slide-no-title: canvas}}
+    what: "Cloud WAN service insertion, flow 2 of 2: eu Development EC2 → edge ⇄ eu Inspection VPC → NAT → IGW → Internet (send-to); the same topology as flow 1"
   - path: ../../docs/examples/specs/example.layout.yaml
     rules: [R-flow, R-label]
     what: "Skeleton (docs/example.svg): one VPC over two AZs, IGW → internet-facing ALB → an Auto Scaling group / target group of one EC2 per AZ"
