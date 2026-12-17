@@ -218,6 +218,15 @@ two workload accounts and a Network account this way.
   member is rejected (an ASG over EC2s at `[c1, r1]` and `[c2, r2]` would also hold ones
   at `[c1, r2]` / `[c2, r1]`; a colspan node counts when its span meets those columns):
   list it in `over:`, move it, or split the overlay.
+  Gap to what sits beside it: an overlay keeps the sibling gap (16 document, 12 slide) from
+  each box it neither lies in nor crosses, and from each other overlay whose members all
+  lie on columns left / right of its own, or on rows above / below (an inbound and an
+  outbound endpoint box in adjacent columns of one subnet; two boxes around the EC2s of
+  two consecutive rows). A pair diagonal to each other is kept apart on one axis only.
+  No `min_gap_before` is needed for either. Two overlays get no gap when their members
+  interleave on both axes (one runs along a row, the other along a column through it),
+  when they have the same members, or when a member's track is not known (`xy`, a flow
+  row): R-border B5 reports those.
   Members in nested containers (one member's group holds another's: an EC2 in a subnet
   of the VPC and CloudWatch in the Region outside it) stay one box when that box can be
   drawn, stretching across the borders between (an EC2 in a subnet, one beside the subnet
@@ -770,7 +779,7 @@ moving a label must keep it visibly attached to its own flow.
 | R-label L1: label is on the wrong side | Use `label_at: above` for a horizontal piece or `right` for a vertical one; make room with `min_gap_before` or container padding. |
 | R-label L2: badges and legend disagree | Match `step` / `steps` / `step_each` to `note.steps`, with one note row per step number. |
 | R-twin TWR: twins' rows in another order | Reorder `rows:` as the `try:` says, so each box lists the same subnets top to bottom; when the boxes share rows, change the `at` row of the nodes it names instead. |
-| R-border B5: two boxes' borders touch or run side by side | The two boxes are not nested, so a gap must show between them: add `min_gap_before` on the column or row between them (the `try:` names it and the amount), or lower the `pad` of the overlay that reaches the other box. An overlay may cross a box; its border must not run along that box's border. |
+| R-border B5: two boxes' borders touch or run side by side | The two boxes are not nested, so a gap must show between them: add `min_gap_before` on the column or row between them (the `try:` names it and the amount), or lower the `pad` of the overlay that reaches the other box. An overlay may cross a box; its border must not run along that box's border. The engine already parts an overlay from the boxes and the other overlays beside it (`over:` above), so this is left for overlays over the same members, ones whose members interleave, and members placed by `xy`. |
 | R-rt RT1–RT5: table association is unclear | Check `for:` / `via:`; move the table's `at` tracks or `dx` / `dy` beside its associated lines/subnets, within their bracket and clear of other flows. |
 
 ## Common patterns (all from `docs/examples/specs/`)

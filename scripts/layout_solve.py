@@ -1313,9 +1313,7 @@ class _Model:
                 while p is not None:
                     holds.add(p)
                     p = self.spec.groups[p].parent
-        rng = {"x": [self.node_rng(m, "x") for m in g.over], "y": [self.node_rng(m, "y") for m in g.over]}
-        span = {ax: (min(r[0] for r in rs), max(r[1] for r in rs)) if rs and None not in rs else None
-                for ax, rs in rng.items()}
+        span = self._overlay_span(g)
         out = []
         for o in self.tree:
             if o.id in holds or o.parent not in holds:
@@ -1327,6 +1325,37 @@ class _Model:
                 side[ax] = None if r is None or m is None else lo if r[1] < m[0] else hi if r[0] > m[1] else None
             if side["x"] or side["y"]:
                 out.append((it, side["x"], side["y"]))
+        return out + self._overlay_beside_overlays(g, span)
+
+    def _overlay_span(self, g):
+        """The tracks an overlay's members take, per axis: (first, last), None when one
+        member's track is not known on that axis (an `xy` member, a flow track)."""
+        rng = {"x": [self.node_rng(m, "x") for m in g.over], "y": [self.node_rng(m, "y") for m in g.over]}
+        return {ax: (min(r[0] for r in rs), max(r[1] for r in rs)) if rs and None not in rs else None
+                for ax, rs in rng.items()}
+
+    def _overlay_beside_overlays(self, g, span):
+        """The overlays declared before this one that sit beside it, as _overlay_beside_boxes
+        gives boxes: [(item, x side, y side)]. A side is set only when every member of the
+        one lies on tracks before every member of the other on that axis, so the gap follows
+        the order the tracks already have and adds no cycle. Overlays whose members
+        interleave on both axes (one around the other's, or the same members) have no side
+        and are left as drawn; R-border B5 reports them. Each pair is taken once, from the
+        later overlay."""
+        out = []
+        for o in self.overlays:
+            if o is g:
+                break
+            if not o.over or not g.over:
+                continue
+            os_ = self._overlay_span(o)
+            side = {}
+            for ax, (lo, hi) in (("x", "LR"), ("y", "TB")):
+                r, m = os_[ax], span[ax]
+                side[ax] = None if r is None or m is None else lo if r[1] < m[0] else hi if r[0] > m[1] else None
+            if side["x"] or side["y"]:
+                out.append((_Item(f"group:{o.id}", gid=o.id, xr=os_["x"], yr=os_["y"], gtype=o.type),
+                            side["x"], side["y"]))
         return out
 
     def _overlay_x(self, g):
