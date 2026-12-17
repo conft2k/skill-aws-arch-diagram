@@ -9,6 +9,17 @@ The contract (signatures, z layers, ids) is layout_model's docstring; numbers ar
 
 Shape choice (DESIGN 4.5) is a pure function of the Spec, recomputed by plan() and draw():
   0. `points` → "P"; `shape`; from_side / to_side imply one (both horizontal → H/HVH, …).
+     One side alone leaves the other end's side to the router: the shape is the two-bend
+     one through the same kind of side at both ends (VHV / HVH; plan() keeps its room),
+     and draw(), once every line is drawn, replaces it with the one-bend line (_one_bend:
+     VH out of a top / bottom or into a left / right side, HV the other way round) when
+     the given side faces the other end, no other line uses the free end's facing side
+     and that line is clean, runs along or is misread against no other line, crosses no
+     more of them and places its label / badge no worse; the other lines stay as drawn,
+     lines sharing a bend (one node side, one spec line) change together or not at all,
+     and there is no "drew X instead" warning for it. Not for a line
+     with shape, both sides, points, bend_*, an offset on the free end or a trunk, ends
+     sharing a row / column, or a fan of headless spokes to both sides (rule 5).
   1. row ranges overlap → H; column ranges overlap → V (a colspan node covers its whole
      span, a group its track range, a flow-row node its parent's columns; a flow-column
      node, or a box holding only such nodes, sits between rows at its stack's slot,
@@ -186,6 +197,7 @@ class _Topo:
     trunk_why: str = ""                        # a trunk onto (out of) one group that cannot form: why
     sym: Optional[Tuple[str, int]] = None      # (hub node, -1 up / 1 down): a hub's mirrored pair (rule 7)
     plain: Optional[Tuple[str, str]] = None    # (shape, note) rules 3-6 gave before rule 7
+    one: Optional[str] = None                  # VH | HV: the one-bend shape a single from_side / to_side allows (rule 0)
 
 
 def _indices(spec: Spec):
@@ -258,6 +270,36 @@ def _forced(e: Edge, dx, dy) -> Optional[str]:
     if not fh and not th:
         return V if dx == 0 else VHV
     return HV if fh else VH
+
+
+def _one_bend(e: Edge, t: "_Topo", occ: set, fan: Dict[Tuple[str, int], set]) -> Optional[str]:
+    """Rule 0's one-bend shape for a line with one of from_side / to_side and nothing else
+    that fixes its route: the given end keeps its side, facing the other end, and the free
+    end takes its own facing side (VH out of a top / bottom or into a left / right side, HV
+    the other way round). None when the spec says more (shape, both sides, points, bend_*,
+    an offset on the free end, a trunk), the ends share a row or column (or their place is
+    unknown), the given side faces away, a straight line already uses the free end's side,
+    or the line is one of a fan of headless spokes to both sides (they mirror as VHVs)."""
+    fs, ts = e.from_side, e.to_side
+    if (e.points or e.shape or bool(fs) == bool(ts) or e.bend_x is not None or e.bend_y is not None
+            or e.trunk or e.fork or t.trunk or t.note != "override" or t.shape not in (HVH, VHV)
+            or t.dx not in (1, -1) or t.dy not in (1, -1)):
+        return None
+    if fs:
+        if e.to_offset is not None or fs != (_vside(t.dy) if fs in VERT else _hside(t.dx)):
+            return None
+        shape, free, kind = (VH, _hside(-t.dx), e.b_kind) if fs in VERT else (HV, _vside(-t.dy), e.b_kind)
+        eid, hub, d = e.b, e.a, t.dy
+    else:
+        if e.from_offset is not None or ts != (_vside(-t.dy) if ts in VERT else _hside(-t.dx)):
+            return None
+        shape, free, kind = (HV, _hside(t.dx), e.a_kind) if ts in VERT else (VH, _vside(t.dy), e.a_kind)
+        eid, hub, d = e.a, e.b, -t.dy
+    if kind == "node" and (eid, free) in occ:
+        return None
+    if t.shape == VHV and not (e.head_end or e.head_start) and len(fan.get((hub, d), ())) == 2:
+        return None
+    return shape
 
 
 def _sides(e: Edge, shape: str, dx, dy) -> Tuple[Optional[str], Optional[str]]:
@@ -390,6 +432,8 @@ def _topology(spec: Spec) -> Dict[int, _Topo]:
     for es in lines.values():
         if es and es[0].line in why:
             out[min(es, key=lambda e: e.k).n].trunk_why = why[es[0].line]
+    for e in spec.edges:
+        out[e.n].one = _one_bend(e, out[e.n], occ, fan)
     return out
 
 
@@ -1611,6 +1655,7 @@ class _Route:
     bend: Optional[float] = None
     quality: int = 3                 # 0 clean + label/badge at their first spot, 1 clean + placed, 2 clean, 3 dirty
     joined: bool = False             # a trunk follower re-drawn onto its lead's line (the lead reports the shape)
+    one: bool = False                # rule 0's one-bend line, taken for the two-bend shape (no warning)
 
 
 class _Edge:
@@ -2134,6 +2179,13 @@ def _side_taken(ctx: _Ctx, x: "_Edge", end: str, side: str) -> List[float]:
     mine = bool(e.trunk or e.fork)
     use = ctx.side_use.get((eid, side), []) + ctx.drawn_use.get((eid, side), [])
     return [o for n, _, o, line, trunk in use if n != e.n and not (mine and trunk and line == e.line)]
+
+
+def _free_end(x: "_Edge") -> Tuple[str, str]:
+    """(end, side): the end a one-sided hint leaves free and the side its one-bend shape
+    (x.t.one) enters it through."""
+    end = "b" if x.e.from_side else "a"
+    return end, x.sides(x.t.one)[end == "b"]
 
 
 def _note_drawn(ctx: _Ctx, x: "_Edge", r: "_Route") -> None:
@@ -3566,6 +3618,51 @@ def draw(spec: Spec, geom: Geometry, skip: Optional[Dict[int, int]] = None,
         for key in ctx.drawn_use:           # the route it replaces leaves its ports free
             ctx.drawn_use[key] = [u for u in ctx.drawn_use[key] if u[0] != n]
         _note_drawn(ctx, x, routes[n])
+    # rule 0: a line with one side given, drawn as the rules above draw it, takes its
+    # one-bend shape (t.one) instead when that line is clean against everything drawn: no
+    # other line on the free end's side, none it runs along, is misread against or crosses
+    # more often than the line it replaces, and a label / badge spot no worse. The other
+    # lines stay as they are, so this pass can only take bends away. Lines that share a
+    # bend (_bend_groups: one spec line, or one node side) change together or not at all,
+    # so a pair out of one side keeps reading as a pair.
+    def one_bend(x: _Edge) -> bool:
+        n, old = x.e.n, routes[x.e.n]
+        if old.joined:
+            return False
+        rest = [(_flow(xs[m].e), o.pts, (xs[m].e.a, xs[m].e.b)) for m, o in sorted(routes.items()) if m != n]
+        others = others_of(x)
+        cross = lambda pts: sum(_crossings([pts, o.pts]) for m, o in routes.items() if m != n)
+        for key in ctx.drawn_use:
+            ctx.drawn_use[key] = [u for u in ctx.drawn_use[key] if u[0] != n]
+        done_lines[:] = [seg for m, o in sorted(routes.items()) if m != n for seg in zip(o.pts, o.pts[1:])]
+        if _side_taken(ctx, x, *_free_end(x)):
+            return False
+        # (a fallback that already drew this shape is judged the same way: it is the
+        # one-bend line, with no warning, only when it holds against every line drawn)
+        for r in ([old] if old.shape == x.t.one else
+                  (build(x, c) for c in _candidates(ctx, x, ports) if c[0] == x.t.one)):
+            if (r.quality < 3 and r.quality <= old.quality and not _beside_lines(r.pts, others)
+                    and not _conflicts(x, r.pts, rest) and cross(r.pts) <= cross(old.pts)):
+                r.one = True
+                routes[n] = r
+                done_lines.extend(zip(r.pts, r.pts[1:]))
+                _note_drawn(ctx, x, r)
+                return True
+        return False
+
+    for group in _bend_groups(xs):
+        members = [xs[n] for n in group]
+        if not all(x.t.one and x.e.n in routes for x in members):
+            continue
+        kept = (dict(routes), {key: list(use) for key, use in ctx.drawn_use.items()}, list(done_lines))
+        if not all(one_bend(x) for x in members):
+            routes.clear()
+            routes.update(kept[0])
+            ctx.drawn_use.clear()
+            ctx.drawn_use.update(kept[1])
+            done_lines[:] = kept[2]
+            for x in members:
+                routes[x.e.n].one = False
     # trunks whose followers could not share the first instance's bend: report
     for n, r in sorted(routes.items()):
         x = xs[n]
@@ -3589,7 +3686,8 @@ def draw(spec: Spec, geom: Geometry, skip: Optional[Dict[int, int]] = None,
                        if not _own_end_touch(ctx, x, k, len(segs), pr)]
                 named = "; ".join(dict.fromkeys(_name_prob(ctx, p) for p in hit))
                 warns.append(f"{_where(x.e)}: points: {named}; try {tip}")
-        if r.shape != x.t.shape and x.t.shape != P and not r.joined and r.shape not in STEPS:
+        if r.shape != x.t.shape and x.t.shape != P and not r.joined and r.shape not in STEPS \
+                and not r.one:
             if x.t.note == "override":
                 warns.append(refused(x, r))
             else:

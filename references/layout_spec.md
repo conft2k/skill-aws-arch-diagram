@@ -515,6 +515,18 @@ two workload accounts and a Network account this way.
   (`VHV`) whose two ports come out level has no leg: it is drawn straight and warned about
   (`refusing the requested shape: HVH, drawn H — its ends are level`); move
   one end with `from_offset` / `to_offset`, or drop `shape`.
+  One side alone (`from_side` or `to_side`, no `shape`) fixes that end and leaves the other
+  end's side to the router, which takes the fewest bends: when the given side faces the
+  other end, one bend into the other end's facing side (`from_side: bottom` toward a node
+  lower left: down, then across into its right side — VH; `from_side: left`: across, then
+  down into its top — HV; `to_side` alone the same from the far end), if that side holds no
+  other line and the line is clean, reads apart from every other line and crosses no more
+  of them. Lines leaving one node side with the same hint change together or not at all.
+  Otherwise the two-bend shape through the same kind of side at both ends (VHV for `top` /
+  `bottom`, HVH for `left` / `right`), the shape the engine keeps room for either way. To
+  hold the two-bend shape, give both sides, `shape`, or `bend_x` / `bend_y`; an offset on
+  the free end, `trunk: true` and headless spokes fanning from one node to both sides
+  keep it too.
   The same side at both ends of a `HVH` / `VHV` (`from_side: right, to_side: right`)
   draws an out-and-back on that side without `bend_x`: the leg sits at the nearest spot
   past both end segments that clears the labels along it, ≥ 12 from parallel borders and
