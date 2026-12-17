@@ -565,6 +565,96 @@ def _one_build(d, mode=None, no_pairs=False):
     return b, probs
 
 
+class OneBend(legacy_type.TestCase):
+    """Rule 0: one of from_side / to_side leaves the other end's side to the router, which
+    draws the one-bend line when it is clean and the two-bend shape otherwise."""
+
+    NODES = [("hub", "c2", "r1"), ("t", "c1", "r2")]         # t lower-left of hub
+
+    def drawn(self, edge, nodes=NODES):
+        d = _grid_spec([{"id": c, "min_gap_before": 120} for c in ("c1", "c2", "c3")], ["r1", "r2"], nodes, [edge])
+        b, probs = _one_build(d)
+        spec = layout_spec.load(d)
+        with font_context(spec.font_factor, spec.font_steps):
+            els, warns = R.draw(spec, b.geom)
+        return R._topology(spec)[0], points(lines_of(els, 0)[0]), b.geom, warns, probs
+
+    def test_vertical_side_alone_is_vh(self):
+        t, pts, geom, warns, probs = self.drawn({"e": "hub -- t", "from_side": "bottom"})
+        self.assertEqual((t.shape, t.one), ("VHV", "VH"))
+        self.assertEqual(len(pts), 3, pts)
+        self.assertAlmostEqual(pts[0][0], pts[1][0])                        # down out of the hub's bottom
+        self.assertGreater(pts[0][1], geom.nodes["hub"].icon.y1)
+        self.assertAlmostEqual(pts[1][1], pts[2][1])                        # across into t's right side
+        self.assertGreater(pts[2][0], geom.nodes["t"].icon.x1)
+        self.assertEqual((warns, probs), ([], []))
+
+    def test_falls_back_to_vhv_when_the_vh_is_not_clean(self):
+        """A node under the hub on t's row: the VH's vertical leg would end on it."""
+        t, pts, geom, warns, probs = self.drawn({"e": "hub -- t", "from_side": "bottom"},
+                                                self.NODES + [("block", "c2", "r2")])
+        self.assertEqual((t.shape, t.one), ("VHV", "VH"))
+        self.assertEqual(len(pts), 4, pts)
+        self.assertAlmostEqual(pts[0][0], pts[1][0])
+        self.assertAlmostEqual(pts[2][0], pts[3][0])                        # down into t's top
+        self.assertLess(pts[3][1], geom.nodes["t"].icon.y0)
+        self.assertEqual((warns, probs), ([], []))
+
+    def test_horizontal_side_alone_is_hv(self):
+        t, pts, geom, warns, probs = self.drawn({"e": "hub -- t", "from_side": "left"})
+        self.assertEqual((t.shape, t.one), ("HVH", "HV"))
+        self.assertEqual(len(pts), 3, pts)
+        self.assertAlmostEqual(pts[0][1], pts[1][1])                        # out of the hub's left side
+        self.assertLess(pts[0][0], geom.nodes["hub"].icon.x0)
+        self.assertAlmostEqual(pts[1][0], pts[2][0])                        # down into t's top
+        self.assertLess(pts[2][1], geom.nodes["t"].icon.y0)
+        self.assertEqual((warns, probs), ([], []))
+
+    def test_to_side_alone_mirrors(self):
+        for side, one, n in (("right", "VH", 0), ("top", "HV", 1)):
+            with self.subTest(to_side=side):
+                t, pts, geom, warns, probs = self.drawn({"e": "hub -> t", "to_side": side})
+                self.assertEqual(t.one, one)
+                self.assertEqual(len(pts), 3, pts)
+                self.assertAlmostEqual(pts[0][n], pts[1][n])
+                self.assertEqual((warns, probs), ([], []))
+
+    def test_spec_that_says_more_keeps_its_shape(self):
+        for hint, shape, npts in (({"from_side": "bottom", "to_side": "top"}, "VHV", 4),
+                                  ({"from_side": "left", "to_side": "right"}, "HVH", 4),
+                                  ({"from_side": "bottom", "shape": "VHV"}, "VHV", 4),
+                                  ({"from_side": "bottom", "bend_y": "gap"}, "VHV", 4),
+                                  ({"from_side": "bottom", "to_side": "right"}, "VH", 3)):
+            with self.subTest(hint=hint):
+                t, pts, _, _, _ = self.drawn(dict({"e": "hub -- t"}, **hint))
+                self.assertEqual((t.shape, t.one, len(pts)), (shape, None, npts))
+
+    def test_pair_out_of_one_side_changes_together_or_not(self):
+        """Two lines out of the hub's right side to the nodes above and below on one column:
+        their HVs would meet on one line, so both keep the HVH pair (one shared bend)."""
+        d = _grid_spec([{"id": c, "min_gap_before": 120} for c in ("c1", "c2")], ["r1", "r2", "r3"],
+                       [("hub", "c1", "r2"), ("up", "c2", "r1"), ("dn", "c2", "r3")],
+                       [{"e": "hub -- up", "from_side": "right"}, {"e": "hub -- dn", "from_side": "right"}])
+        b, probs = _one_build(d)
+        spec = layout_spec.load(d)
+        with font_context(spec.font_factor, spec.font_steps):
+            els, warns = R.draw(spec, b.geom)
+        topo = R._topology(spec)
+        self.assertEqual([topo[n].one for n in (0, 1)], ["HV", "HV"])
+        up, dn = points(lines_of(els, 0)[0]), points(lines_of(els, 1)[0])
+        self.assertEqual((len(up), len(dn)), (4, 4), (up, dn))
+        self.assertAlmostEqual(up[1][0], dn[1][0])                          # one bend for the pair
+        self.assertEqual((warns, probs), ([], []))
+
+    def test_side_facing_away_or_taken_is_no_one_bend(self):
+        t, _, _, _, _ = self.drawn({"e": "hub -- t", "from_side": "top"})   # t is below: an out-and-up
+        self.assertIsNone(t.one)
+        d = _grid_spec(["c1", "c2", "c3"], ["r1", "r2"], self.NODES + [("u", "c2", "r2")],
+                       [{"e": "hub -- t", "from_side": "bottom"}, {"e": "u -> t"}])
+        topo = R._topology(layout_spec.load(d))                             # u -> t straight into t's right
+        self.assertEqual((topo[0].shape, topo[0].one), ("VHV", None))
+
+
 class HubSymmetryReview(legacy_type.TestCase):
     """Codex review round 1 of hub-symmetry: each a drawing clean before rule 7."""
 
