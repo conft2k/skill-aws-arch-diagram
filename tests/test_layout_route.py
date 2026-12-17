@@ -565,19 +565,41 @@ def _one_build(d, mode=None, no_pairs=False):
     return b, probs
 
 
+def _one_bend_build(d):
+    """layout.build of a spec dict with every eligible one-sided line named in
+    Spec.one_bend (as layout.fewer_bends names them): (spec, build, check problems)."""
+    import layout
+    spec = layout_spec.load(d)
+    spec = replace(spec, one_bend=frozenset(n for g in R.one_bend_groups(spec) for n in g))
+    b = layout.build(spec, [], {}, None, "x.layout.yaml")
+    return spec, b, [(p.iss.kind, p.owners) for p in layout.RuleGuard().problems(b.feedback_svg)]
+
+
 class OneBend(legacy_type.TestCase):
     """Rule 0: one of from_side / to_side leaves the other end's side to the router, which
-    draws the one-bend line when it is clean and the two-bend shape otherwise."""
+    draws the one-bend line (for the lines Spec.one_bend names) when it is clean and the
+    two-bend shape otherwise."""
 
     NODES = [("hub", "c2", "r1"), ("t", "c1", "r2")]         # t lower-left of hub
 
     def drawn(self, edge, nodes=NODES):
         d = _grid_spec([{"id": c, "min_gap_before": 120} for c in ("c1", "c2", "c3")], ["r1", "r2"], nodes, [edge])
-        b, probs = _one_build(d)
-        spec = layout_spec.load(d)
+        spec, b, probs = _one_bend_build(d)
         with font_context(spec.font_factor, spec.font_steps):
             els, warns = R.draw(spec, b.geom)
         return R._topology(spec)[0], points(lines_of(els, 0)[0]), b.geom, warns, probs
+
+    def test_not_named_keeps_two_bends(self):
+        """Without Spec.one_bend the router draws the two-bend shape: the swap is
+        layout.fewer_bends' decision, on the whole drawing."""
+        d = _grid_spec([{"id": c, "min_gap_before": 120} for c in ("c1", "c2", "c3")], ["r1", "r2"], self.NODES,
+                       [{"e": "hub -- t", "from_side": "bottom"}])
+        b, probs = _one_build(d)
+        spec = layout_spec.load(d)
+        self.assertEqual(R.one_bend_groups(spec), [[0]])
+        with font_context(spec.font_factor, spec.font_steps):
+            els, warns = R.draw(spec, b.geom)
+        self.assertEqual((len(points(lines_of(els, 0)[0])), warns, probs), (4, [], []))
 
     def test_vertical_side_alone_is_vh(self):
         t, pts, geom, warns, probs = self.drawn({"e": "hub -- t", "from_side": "bottom"})
@@ -635,12 +657,12 @@ class OneBend(legacy_type.TestCase):
         d = _grid_spec([{"id": c, "min_gap_before": 120} for c in ("c1", "c2")], ["r1", "r2", "r3"],
                        [("hub", "c1", "r2"), ("up", "c2", "r1"), ("dn", "c2", "r3")],
                        [{"e": "hub -- up", "from_side": "right"}, {"e": "hub -- dn", "from_side": "right"}])
-        b, probs = _one_build(d)
-        spec = layout_spec.load(d)
+        spec, b, probs = _one_bend_build(d)
         with font_context(spec.font_factor, spec.font_steps):
             els, warns = R.draw(spec, b.geom)
         topo = R._topology(spec)
         self.assertEqual([topo[n].one for n in (0, 1)], ["HV", "HV"])
+        self.assertEqual(R.one_bend_groups(spec), [[0, 1]])
         up, dn = points(lines_of(els, 0)[0]), points(lines_of(els, 1)[0])
         self.assertEqual((len(up), len(dn)), (4, 4), (up, dn))
         self.assertAlmostEqual(up[1][0], dn[1][0])                          # one bend for the pair
