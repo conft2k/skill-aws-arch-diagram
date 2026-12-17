@@ -104,6 +104,10 @@ class Decisions:
     # (_center_content). The search draws without it; layout.draw_final redraws the chosen
     # drawing with it and keeps that unless it scores worse
     center: bool = False
+    # AZ gaps taken back: (AZ above, AZ below, px) for each open pair of stacked AZ boxes
+    # (_az_gaps) drawn with less than the mode's az_gap between them (≥ the sibling gap).
+    # layout.shrink_feedback sets these on the chosen drawing, one judged redraw at a time
+    az_gap: Tuple[Tuple[str, str, float], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -247,6 +251,7 @@ class _Model:
         self.diag_force_y: set = set()
         self.diag_pairs: List[DiagonalPair] = []
         self.diag_y: set = set()                 # the box pairs build("y") separated on y (keys)
+        self.az_pairs: Dict[Tuple[str, str], float] = {}   # open pairs (AZ above, AZ below) → their AZ gap
         self.diag_boxes: List[Tuple[_Item, _Item]] = []   # every diagonal node-box pair build("y") met
         self._past: Dict[Tuple[str, str, bool], bool] = {}   # lines_past() cache
         self._twins: Optional[List[list]] = None   # twin_sets() cache
@@ -957,24 +962,60 @@ class _Model:
     def _az_gaps(self):
         """The row between two AZ boxes (6): ≥ az_gap, its tracks centered at least half,
         only when a node of the AZs' parent (or one on its border) sits on a row between
-        them; otherwise the boxes keep the sibling gap."""
-        gap = self.mc.az_gap
+        them; otherwise the boxes keep the sibling gap.
+
+        A pair with no node standing in the gap itself (_in_az_gap) is open: its az_gap
+        is a starting value that layout.shrink_feedback may take back, one judged redraw
+        at a time. Such a pair named in decisions.az_gap gets that value instead (≥ the
+        sibling gap), and its rows between stay between the boxes, half the value from
+        each, in every mode."""
+        taken = {(a, b): d for a, b, d in self.decisions.az_gap}
         for parent, kids in self.child_groups.items():
             azs = [self.item_group(g) for g in kids if self.spec.groups[g].type == "az"]
             azs = sorted((a for a in azs if a.yr), key=lambda a: a.yr)
             for a, b in zip(azs, azs[1:]):
                 if not a.yr[1] < b.yr[0] or not self._between_az(parent, a.yr[1], b.yr[0]):
                     continue
+                gap, less = self.mc.az_gap, False
+                if not self._in_az_gap(parent, a, b):
+                    less = (a.gid, b.gid) in taken
+                    if less:
+                        gap = max(self.mc.sibling_gap, min(gap, taken[a.gid, b.gid]))
+                    self.az_pairs[a.gid, b.gid] = gap
                 own = f"group:{b.gid}"
                 self.add("y", (f"group:{a.gid}.B", 0), (f"group:{b.gid}.T", 0), gap,
-                         f"az gap {fmt_num(gap)} {a.gid} | {b.gid}", own)
-                if not self.mc.az_gap_center:
+                         f"az gap {fmt_num(gap)} {a.gid} | {b.gid}" + (" (taken back)" if less else ""), own)
+                if not (self.mc.az_gap_center or less):
                     continue
                 for t in self.spec.rows[a.yr[1] + 1:b.yr[0]]:
                     self.add("y", (f"group:{a.gid}.B", 0), (f"row:{t.id}", 0), gap / 2,
                              f"az gap half {fmt_num(gap / 2)} {a.gid} → row {t.id}", own)
                     self.add("y", (f"row:{t.id}", 0), (f"group:{b.gid}.T", 0), gap / 2,
                              f"az gap half {fmt_num(gap / 2)} row {t.id} → {b.gid}", own)
+
+    def _in_az_gap(self, parent, a, b) -> bool:
+        """A node of parent's subtree stands (or may stand) in the gap between stacked AZ
+        boxes a and b: on a row between them and a column they cover (a load balancer
+        between its targets: what az_gap is for), or placed by `xy` outside both boxes
+        (its tracks are not known here). Such a pair keeps the full az_gap."""
+        if a.xr is None or b.xr is None:
+            return True
+        cover = (min(a.xr[0], b.xr[0]), max(a.xr[1], b.xr[1]))
+        for nid, n in self.spec.nodes.items():
+            chain = self.spec.ancestors(n.on) if n.on else self.spec.node_chain(nid)
+            if not (parent is None or parent in chain):
+                continue
+            y = self.node_rng(nid, "y")
+            if y is None:
+                if n.xy is not None and a.gid not in chain and b.gid not in chain:
+                    return True
+                continue
+            if not (a.yr[1] < y[0] and y[1] < b.yr[0]):
+                continue
+            x = self.node_rng(nid, "x")
+            if x is None or not _disjoint(x, cover):
+                return True
+        return False
 
     def _between_az(self, parent, lo, hi) -> bool:
         """A node of parent's subtree outside its AZ boxes, or on the border of parent or a
@@ -2647,6 +2688,7 @@ def _solve_once(spec: Spec, reqs: Sequence[Requirement], note_block,
     geom.warnings = list(m.warnings)
     geom.diag_y = len(m.diag_y)
     geom.diag_pairs = pairs
+    geom.az_gaps = tuple(sorted(m.az_pairs.items()))
     return m, geom, xv, yv
 
 

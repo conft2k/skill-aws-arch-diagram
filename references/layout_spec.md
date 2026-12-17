@@ -58,8 +58,16 @@ across cols and rows (a node may share its track's name, `igw` above).
 and the engine spaces the tracks by what lies between them. Name columns after tiers
 (`users, igw, pub, app, db`) and, for two AZs, use rows `[az1, main, az2]`: `main` is the
 gap row between the AZs where Users, the IGW and the load balancer sit. Stacked AZ boxes
-get the full AZ gap only when a node of their VPC (or one on its border) sits on a row
-between them; with nothing between, they are just siblings (16px apart). A box and a node
+get the full AZ gap (110px in a document, 86px on a slide) only when a node of their VPC
+(or one on its border) sits on a row between them; with nothing between, they are just
+siblings (16px apart). The gap is room for a node standing in it: a load balancer between
+its targets, on a column the AZ boxes cover. There it stays. In a document, with the
+node beside the boxes (a Resolver on a column of its own), the full gap is only a
+starting value: once the drawing is chosen, the engine draws it again with the sibling
+gap, or the smallest gap in 16px steps that is no worse, and keeps that (see `az gap:`
+under "Running it and reading the output"). A line that runs between the AZs with its label or step
+badge keeps the room they need. A node placed by `xy` in that VPC outside the AZ boxes
+keeps the full gap. A box and a node
 (or two boxes) of one parent on different columns *and* different rows — diagonal, like a
 route table at `[tgw, a1]` above-left of a VPC that starts on `a2` — sit beside each other
 when the solved columns already keep them apart, when below each other the node would
@@ -663,11 +671,20 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   an LB inside a template, note text past the canvas, a phase-2 key drawn another way;
   `drew X instead of Y`: something blocks the planned shape — the engine re-solves with
   the gaps the edge spans widened (a feedback round, even when the check is clean) and
-  keeps the warning only when that didn't help. When the text is under the target (or a
-  slide too small), the engine then takes back the room those rounds added, one gap at a
-  time, wherever the drawing holds without it, and says so:
+  keeps the warning only when that didn't help. The engine then takes back room the
+  chosen drawing does not need, one gap at a time, and keeps a redraw only when it is no
+  worse: the canvas smaller on one side and no larger on the other, the text no smaller,
+  no more check problems, rule violations or solve warnings, no line shape, label or
+  badge worse off. Two kinds of room, each with its own line:
+  `az gap: room between stacked AZ boxes taken back … (az.1 | az.2 126 → 119, waz.1 | waz.2
+  110 → 16; 1315×1598 → 1315×1497)` — in a document, the AZ gap of a pair with no node
+  standing in it, each pair with the distance drawn before and after (at most 8 redraws);
   `feedback: room added for check problems taken back … (5 dropped, 3 narrowed; 1596×1630 →
-  1510×1534)`. Run `--explain` to see
+  1510×1534)` — the room the feedback rounds added (at most 24 redraws). When the text is
+  under the target (or a slide too small) that is room on both axes, since a smaller
+  canvas is larger text. In a document whose text meets the target it is room on y only:
+  the width sets the text size, so only height is left to gain. A slide at its target is
+  left as drawn. `--no-check` skips both. Run `--explain` to see
   which tracks coincide, then separate them with `min_gap_before`; when Y was your own
   `shape` / `from_side` / `to_side`, the line goes on with `refusing the requested …`, what
   blocked it (`bend_y tgwa.y0-60 = 148: LINE OVER TEXT '10.1.0.0/16' of svcs`) and what to
@@ -875,8 +892,9 @@ rows: [{id: svc, flow: 160}, az1, main, az2]
   node to another group's side**; `gap()` treats every icon footprint as an obstacle.
 - **`points`** reserve no space (widen with `min_gap_before` / `pad_top`) and cannot use
   `*`: write one edge per instance (bedrock-dx).
-- **Extra rows between the AZs** keep the full AZ gap, so such a layout comes out larger
-  than a hand-drawn one (bedrock-dx).
+- **Extra rows between the AZs** keep the full AZ gap when a node stands in it (on a
+  column the AZ boxes cover), so such a layout comes out larger than a hand-drawn one
+  (bedrock-dx). Slides keep it in every case.
 
 The way out, in order: (1) spec hints — `shape`, `bend_x`/`bend_y`, `from_side`/`to_side`,
 `step_at`, `label_at`, `min_gap_before`, `pad`/`pad_top`/`min_w`/`min_h`, `dx`/`dy`;

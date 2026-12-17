@@ -3070,70 +3070,99 @@ def draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
     """The drawing main() writes for `spec`: the default build with its feedback rounds, a
     guarded repair when the check still has problems, then rule-checked selection
     (draw_selected); the same again with its columns split when that is narrower and no
-    worse (compact_tracks); the room of its feedback rounds it does not need taken back
-    (shrink_feedback); then center-in-box.
+    worse (compact_tracks); the AZ gaps and the room of its feedback rounds it does not need
+    taken back (shrink_feedback); then center-in-box.
     Returns (result, selection lines, rule guard); result as render_readable's."""
     result, selection, rule_guard = draw_selected(spec, source, scratch, no_check)
     if not no_check:
         result, selection, rule_guard = compact_tracks(spec, (result, selection, rule_guard), source, scratch)
         result, line = shrink_feedback(result, source, scratch, rule_guard)
         if line:
-            selection.append(line)
+            selection.extend(line.split("\n"))
     result, line = center_in_box(result, source, scratch, rule_guard, no_check)
     if line:
         selection.append(line)
     return result, selection, rule_guard
 
 
-SHRINK_BUILDS = 24     # redraws shrink_feedback may spend on one drawing
+SHRINK_BUILDS = 24     # redraws shrink_feedback may spend on one drawing's feedback room
+AZ_BUILDS = 8          # … and on its AZ gaps
+NO_GAIN = object()     # shrink_feedback: a redraw refused because its canvas is no smaller
 
 
 def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
-    """The chosen drawing again without the room its feedback rounds added and it turned out
-    not to need: a round widens a gap for a problem, a later round or the selection may fix
-    the same problem another way (or the widening may never have got the line its shape),
-    and the gap stays wide. Each requirement in `used` is left out in turn, then each one
-    left is narrowed in WIDEN steps (bisection), with the same skips, note place and
-    decisions. A redraw replaces the drawing only when its canvas is smaller on one side and
-    no larger on the other, its text no smaller (sizes above the target count as the
-    target), and it has no more check problems, rule violations, refused or missed shapes
-    or labels on their line, no line end off what it was on and no badge newly unclear
-    (placement_lost), no worse complete verdict and no new tier-0 violation identity.
+    """The chosen drawing again without the room it turned out not to need, of two kinds.
 
-    Runs only for a drawing whose text is under its target or that is too small on its
-    slide: there a smaller canvas is larger text; elsewhere the redraws would buy only
-    area. At most SHRINK_BUILDS redraws, in the order of `used`: deterministic.
-    Returns (result, a line for the selection report or None)."""
+    AZ gaps (documents). Two stacked AZ boxes with a node of their VPC on a row between
+    them start az_gap apart. With a node standing in the gap (a load balancer between its
+    targets) that stays. A node beside the boxes, on a column they do not cover, may need
+    less: only a line, its label or its badge can want the room. Each such pair
+    (geom.az_gaps), top to bottom, is drawn with the sibling gap instead; when that
+    redraw is refused, values between are tried in WIDEN steps (bisection) and the
+    smallest accepted one stays. A pair whose sibling-gap redraw is no smaller does not
+    hold the canvas and is left.
+
+    Feedback room. A round widens a gap for a problem, a later round or the selection may
+    fix the same problem another way (or the widening may never have got the line its
+    shape), and the gap stays wide. Each requirement in `used` is left out in turn, then
+    each one left is narrowed in WIDEN steps (bisection).
+
+    Every redraw keeps the same skips, note place and decisions. It replaces the drawing
+    only when its canvas is smaller on one side and no larger on the other, its text no
+    smaller (sizes above the target count as the target), and it has no more check
+    problems, rule violations, solve warnings, refused or missed shapes or labels on their
+    line, no line end off what it was on and no badge newly unclear (placement_lost), no
+    worse complete verdict and no new tier-0 violation identity.
+
+    The AZ gaps are tried for every document. The feedback room is tried on both axes for
+    a drawing whose text is under its target or that is too small on its slide (there a
+    smaller canvas is larger text), and on y only for a document whose text meets its
+    target (its width sets its text, so only height is left to gain). A slide at its
+    target is left as drawn: there the redraws would buy only area. At most AZ_BUILDS
+    redraws for the AZ gaps and SHRINK_BUILDS for the feedback room, in the order of the
+    drawing's AZ pairs and of `used`: deterministic.
+    Returns (result, the lines for the selection report joined by a newline, or None)."""
     b, data, fixed, probs, rnd, used, skipped = result
     used = list(used)
-    if not used:
-        return result, None
+    mc = b.spec.const
+    document = mc.name == "document"
+    az = [pair for pair, d in b.geom.az_gaps if d > mc.sibling_gap + 1e-9] if document else []
     (actual, _, target, _) = drawn_text(b.spec, data)[0]
-    if not (actual < target - 1e-9 or slide_problem(b.spec, data)):
+    short = actual < target - 1e-9 or bool(slide_problem(b.spec, data))
+    if not short and not document:
+        return result, None
+
+    def tried(r):
+        return short or r.axis == "y"
+
+    if not az and not any(tried(r) for r in used):
         return result, None
     place = b.nb.place if b.nb.place != "none" else None
-    budget = SHRINK_BUILDS
-    start = (b.geom.canvas_w, b.geom.canvas_h)
+    budget = 0
 
     def hard(vs):
         return {(v.rule, v.code, frozenset(v.owners)) for v in vs if v.tier == 0}
 
-    def attempt(reqs):
-        """The result drawn from `reqs` when it may replace the current one, else None."""
+    def attempt(reqs, decisions=None):
+        """The result drawn from `reqs` (and `decisions`, else the current ones) when it may
+        replace the current one; NO_GAIN when its canvas is no smaller; else None."""
         nonlocal budget
         budget -= 1
         cur, cur_data, _, cur_probs, *_ = result
         try:
             with layout_text.font_context(cur.spec.font_factor, cur.spec.font_steps):
                 cb = build(cur.spec, reqs, dict(skipped), place, source, avoid_headers=cur.avoid_headers,
-                           decisions=cur.decisions)
+                           decisions=decisions or cur.decisions)
         except M.LayoutError:
             return None
         w0, h0, w1, h1 = cur.geom.canvas_w, cur.geom.canvas_h, cb.geom.canvas_w, cb.geom.canvas_h
-        if w1 > w0 + 1e-9 or h1 > h0 + 1e-9 or (w1 > w0 - 1 and h1 > h0 - 1):
+        if w1 > w0 + 1e-9 or h1 > h0 + 1e-9:
             return None
+        if w1 > w0 - 1 and h1 > h0 - 1:
+            return NO_GAIN
         if shape_misses(cb) > shape_misses(cur) or sum(REFUSED in w for w in cb.warnings) > sum(
-                REFUSED in w for w in cur.warnings) or len(labels_on_line(cb)) > len(labels_on_line(cur)):
+                REFUSED in w for w in cur.warnings) or len(labels_on_line(cb)) > len(labels_on_line(cur)) \
+                or len(cb.geom.warnings) > len(cur.geom.warnings):
             return None
         with layout_text.font_context(cur.spec.font_factor, cur.spec.font_steps):
             cd, cfixed = fixed_build(cb, scratch, rule_guard)
@@ -3153,33 +3182,69 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
             return None
         return (cb, cd, cfixed, cprobs, rnd, list(reqs), skipped)
 
+    def size():
+        g = result[0].geom
+        return f"{M.fmt_num(g.canvas_w)}×{M.fmt_num(g.canvas_h)}"
+
+    lines = []
+
+    # ---- AZ gaps ----------------------------------------------------------------------
+    budget, start, took = AZ_BUILDS, size(), []
+    steps = math.ceil((mc.az_gap - mc.sibling_gap) / WIDEN)     # step k: sibling gap + k × WIDEN
+    def drawn(pair):
+        groups = result[0].geom.groups
+        return M.fmt_num(groups[pair[1]].rect.y0 - groups[pair[0]].rect.y1)
+
+    for pair in az:
+        lo, hi = -1, steps                 # lo fails (or is untried), hi holds: the full gap
+        was = drawn(pair)
+        while hi - lo > 1 and budget > 0:
+            mid = 0 if lo < 0 else (lo + hi) // 2
+            cur = result[0].decisions
+            gaps = tuple(sorted([g for g in cur.az_gap if g[:2] != pair]
+                                + [(*pair, float(mc.sibling_gap + mid * WIDEN))]))
+            trial = attempt(used, dataclasses.replace(cur, az_gap=gaps))
+            if trial is NO_GAIN and mid == 0:
+                break                      # the pair does not hold the canvas
+            if trial is None or trial is NO_GAIN:
+                lo = mid
+            else:
+                result, hi = trial, mid
+        if hi < steps:
+            took.append(f"{pair[0]} | {pair[1]} {was} → {drawn(pair)}")
+    if took:
+        lines.append(f"az gap: room between stacked AZ boxes taken back where the drawing holds without it "
+                     f"({', '.join(took)}; {start} → {size()})")
+
+    # ---- feedback room ----------------------------------------------------------------
+    budget, start = SHRINK_BUILDS, size()
     dropped = narrowed = 0
     i = 0
     while i < len(used) and budget > 0:
-        trial = attempt(used[:i] + used[i + 1:])
-        if trial is None:
+        trial = attempt(used[:i] + used[i + 1:]) if tried(used[i]) else None
+        if trial is None or trial is NO_GAIN:
             i += 1
         else:
             result, used, dropped = trial, used[:i] + used[i + 1:], dropped + 1
     for i in range(len(used)):
+        if not tried(used[i]):
+            continue
         lo, hi = 0, math.ceil(used[i].d / WIDEN)       # WIDEN steps: lo fails (or is 0), hi holds
         shrunk = False
         while hi - lo > 1 and budget > 0:
             mid = (lo + hi) // 2
             reqs = used[:i] + [dataclasses.replace(used[i], d=float(mid * WIDEN))] + used[i + 1:]
             trial = attempt(reqs)
-            if trial is None:
+            if trial is None or trial is NO_GAIN:
                 lo = mid
             else:
                 result, used, hi, shrunk = trial, reqs, mid, True
         narrowed += shrunk
-    if not (dropped or narrowed):
-        return result, None
-    g = result[0].geom
-    parts = ([f"{dropped} dropped"] if dropped else []) + ([f"{narrowed} narrowed"] if narrowed else [])
-    return result, (f"feedback: room added for check problems taken back where the drawing holds without it "
-                    f"({', '.join(parts)}; {M.fmt_num(start[0])}×{M.fmt_num(start[1])} → "
-                    f"{M.fmt_num(g.canvas_w)}×{M.fmt_num(g.canvas_h)})")
+    if dropped or narrowed:
+        parts = ([f"{dropped} dropped"] if dropped else []) + ([f"{narrowed} narrowed"] if narrowed else [])
+        lines.append(f"feedback: room added for check problems taken back where the drawing holds without it "
+                     f"({', '.join(parts)}; {start} → {size()})")
+    return result, ("\n".join(lines) or None)
 
 
 ON_LINE = "sits on its line over a background"     # layout_route's warning: a label with no room beside its line

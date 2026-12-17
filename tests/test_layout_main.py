@@ -642,9 +642,14 @@ class ShapeMissResolve(unittest.TestCase):
 
     def test_clean_check_still_resolves(self):
         """Round 0 is clean but drew another shape: a feedback round widens the gap the edge
-        spans, and the round without the miss is written."""
+        spans, and the round without the miss is written. A third build is shrink_feedback's:
+        the round also widened a row gap, and the document (its text at the target) is drawn
+        again without it, shorter."""
         rc, text, builds = self.run_main(1)
-        self.assertEqual(len(builds), 2, text)
+        self.assertEqual(len(builds), 3, text)
+        self.assertIn("feedback: room added for check problems taken back", text)
+        self.assertLess(builds[2].geom.canvas_h, builds[1].geom.canvas_h)
+        self.assertLessEqual(builds[2].geom.canvas_w, builds[1].geom.canvas_w)
         self.assertEqual((rc, text.strip().splitlines()[-1]), (0, "Layout OK"), text)
         self.assertIn("check: 1 feedback round (drew another shape: col:", text)
         self.assertNotIn("instead of", text)

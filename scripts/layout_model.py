@@ -992,6 +992,7 @@ class Geometry:
     warnings: List[str] = field(default_factory=list)
     diag_y: int = 0                  # diagonal box pairs the final solve kept apart on y (W5's slide retry)
     diag_pairs: tuple = ()           # open DiagonalPairs: keys, default axis and x/y growth cost
+    az_gaps: tuple = ()              # ((AZ above, AZ below), px): the AZ gaps that may be taken back (layout_solve._az_gaps)
     # axis → {variable: px}: how far center-in-box moved a variable (a track, a box edge,
     # a node center) past the minimal solve; a requirement built from a distance measured
     # on the drawing subtracts it (layout.solved), so the next solve does not hold the move
