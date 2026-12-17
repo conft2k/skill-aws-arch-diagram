@@ -308,3 +308,138 @@ def test_a_taken_back_az_gap_keeps_its_rows_between_the_boxes():
             top, bottom = g.groups["az1"].rect.y1, g.groups["az2"].rect.y0
             assert bottom - top >= got - 1e-6 and g.az_gaps == ((AZ_PAIR, got),)
             assert top + got / 2 - 1e-6 <= g.rows["main"] <= bottom - got / 2 + 1e-6
+
+
+# review of d5f259a: what the check and the rules do not see in a redraw with a smaller AZ gap
+
+def final(spec, tmp_path):
+    """(the chosen drawing, the one draw_final writes, its selection lines)."""
+    chosen, _, _ = layout.draw_selected(layout_spec.load(spec), "t.yaml", tmp_path / "first.svg")
+    result, lines, _ = layout.draw_final(layout_spec.load(spec), "t.yaml", tmp_path / "final.svg")
+    return chosen, result, lines
+
+
+def crossing():
+    """Two nodes of the VPC left and right of the AZ boxes, joined by `points` over a piece
+    34px above their row: under the upper AZ at the full gap, through it at the sibling gap."""
+    spec = stacked(col="left", cols=("left", "app", "right"), edges=[
+        {"e": "mid -> far", "points": [["mid.cx", "mid.y0"], ["mid.cx", "row.main-34"],
+                                       ["far.cx", "row.main-34"], ["far.cx", "far.y0"]]}])
+    spec["cols"] = ["left", {"id": "app", "min_gap_before": 200}, {"id": "right", "min_gap_before": 200}]
+    spec["nodes"].append({"id": "far", "icon": EC2, "label": "End", "in": "vpc", "at": ["right", "main"]})
+    return spec
+
+
+def test_a_redraw_whose_line_newly_runs_through_a_box_keeps_the_az_gap(tmp_path):
+    chosen, (b, data, *_), _ = final(crossing(), tmp_path)
+    assert chosen[0].geom.az_gaps
+    assert b.geom.rows["main"] - 34 > b.geom.groups["az1"].rect.y1       # the piece is still under the AZ
+    assert (0, "az1") not in layout.boxes_crossed(chosen[1])
+    assert not layout.boxes_crossed(data) - layout.boxes_crossed(chosen[1])
+
+
+def placed_badge():
+    """A line in the lower AZ with its step badge placed by a point just above it."""
+    spec = stacked(cols=("app", "remote", "side"), edges=[{"e": "e2 -> end", "step": 1, "step_at": [198, 343]}])
+    spec["cols"][1] = {"id": "remote", "min_gap_before": 220}
+    spec["nodes"].append({"id": "end", "icon": EC2, "label": "Database", "in": "az2", "at": ["remote", "az2"]})
+    spec["note"] = {"summary": "One step.", "steps": [["Step:", "test"]], "place": "panel"}
+    return spec
+
+
+def test_a_redraw_that_moves_a_line_from_under_its_placed_badge_keeps_the_az_gap(tmp_path):
+    import rules
+    chosen, (b, data, *_), _ = final(placed_badge(), tmp_path)
+    assert chosen[0].geom.az_gaps
+
+    def off(draft):
+        d = rules.Drawn.parse(draft)
+        return d.points(d.edge_paths[0][0])[0][1] - d.badges[0][0][0][3]     # line y − badge bottom
+
+    assert 0 <= off(chosen[1]) <= 8 and off(data) == pytest.approx(off(chosen[1]))
+    assert layout.placed_by_line(chosen[0], chosen[1]) == {(0, "badge", 0)}
+    assert layout.placed_by_line(b, data) == {(0, "badge", 0)}
+
+
+def test_a_redraw_with_a_label_pushed_off_its_side_keeps_the_az_gap(tmp_path):
+    spec = beside()
+    for e in spec["edges"]:
+        e.update(label="TLS connection", label_at="left")
+    chosen, (b, *_), _ = final(spec, tmp_path)
+    assert chosen[0].geom.az_gaps and not any("went right of its line" in w for w in chosen[0].warnings)
+    assert not any("went right of its line" in w for w in b.warnings)
+    assert not layout.warning_kinds(b) - layout.warning_kinds(chosen[0])
+
+
+def test_warning_kinds_are_per_line_and_blind_to_coordinates():
+    class B:
+        warnings = ["edges[0] a -> b: no clear spot for badge 1; placed at (466,203)", "note: text past the canvas"]
+    class C:
+        warnings = ["edges[0] a -> b: no clear spot for badge 1; placed at (12.5,-3)",
+                    "edges[1] a -> c: no clear spot for badge 2; placed at (466,203)"]
+    assert layout.warning_kinds(C) - layout.warning_kinds(B) == {
+        ("edges[1] a -> c", "no clear spot for badge #; placed at (#,#)")}
+
+
+@pytest.mark.parametrize("rows, pin", [
+    (["az1", "main", "az2"], ["col.pincol", "row.main"]),               # a row a grid node uses
+    (["pinrow", "az1", "main", "az2"], ["col.pincol", "row.pinrow"]),   # a row of its own
+], ids=["used row", "unused row"])
+def test_an_xy_node_of_the_vpc_outside_the_az_boxes_keeps_the_full_gap(tmp_path, rows, pin):
+    spec = stacked(cols=("app", "side", "pincol"))
+    spec["rows"] = rows
+    spec["nodes"].append({"id": "pin", "icon": EC2, "label": "Pinned", "in": "vpc", "xy": pin})
+    chosen, (b, *_), lines = final(spec, tmp_path)
+    assert chosen[0].geom.az_gaps == () and b.decisions.az_gap == ()
+    assert az_gap(b) >= b.spec.const.az_gap and not any(l.startswith("az gap:") for l in lines)
+
+
+def test_a_node_drawn_between_the_az_boxes_on_another_column_keeps_the_full_gap(tmp_path, monkeypatch):
+    """No edges: `app` and `side` solve to one x, and the node on `side` stands between the
+    AZ boxes. The solve calls the pair open (other column); the drawing says otherwise."""
+    chosen, _, guard = layout.draw_selected(layout_spec.load(stacked()), "t.yaml", tmp_path / "first.svg")
+    b = chosen[0]
+    assert b.geom.cols["app"] == b.geom.cols["side"] and b.geom.az_gaps
+    other = layout.draw_selected(layout_spec.load(beside()), "t.yaml", tmp_path / "b.svg")[0][0]
+    with monkeypatch.context() as m:
+        m.setattr(layout, "build", lambda *a, **k: pytest.fail("no redraw"))
+        assert shrink(chosen, guard, tmp_path) == (chosen, None)
+    assert layout.az_candidates(b) == [] and layout.az_candidates(other) == [AZ_PAIR]
+
+
+def three_az(ids=("z", "a", "b")):
+    """Three stacked AZ boxes, top to bottom `ids`, a node of the VPC beside each gap, a
+    labelled line from each to the EC2 above it."""
+    rows = ["r1", "g1", "r2", "g2", "r3"]
+    spec = {"name": "t", "mode": "document", "cols": ["app", "side"], "rows": rows,
+            "groups": [{"id": "cloud", "type": "cloud"}, {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"}],
+            "nodes": [], "edges": []}
+    for i, gid in enumerate(ids):
+        spec["groups"].append({"id": gid, "type": "az", "label": f"Availability Zone {i + 1}", "in": "vpc"})
+        spec["nodes"].append({"id": f"e{i}", "icon": EC2, "label": "EC2", "in": gid, "at": ["app", rows[2 * i]]})
+    for i in (0, 1):
+        spec["nodes"].append({"id": f"s{i}", "icon": EC2, "label": "Resolver", "in": "vpc", "at": ["side", rows[2 * i + 1]]})
+        spec["edges"].append({"e": f"s{i} -> e{i}", "label": "HTTPS"})
+    return spec
+
+
+def test_az_pairs_go_top_to_bottom_whatever_their_ids(tmp_path):
+    chosen, _, guard = layout.draw_selected(layout_spec.load(three_az()), "t.yaml", tmp_path / "first.svg")
+    assert [p for p, _ in chosen[0].geom.az_gaps] == [("z", "a"), ("a", "b")]
+    assert layout.az_candidates(chosen[0]) == [("z", "a"), ("a", "b")]
+
+
+def test_the_az_budget_is_one_for_all_pairs_and_the_feedback_room_has_its_own(tmp_path, monkeypatch):
+    tall = Requirement("y", "row:r1", "row:g1", 400.0, "test: room a round added", "edge:0")
+    _, wide, guard = widened(three_az(), tmp_path, tall)
+    start = wide[0].decisions.az_gap
+    assert len(layout.az_candidates(wide[0])) == 2
+    monkeypatch.setattr(layout, "AZ_BUILDS", 3)
+    monkeypatch.setattr(layout, "SHRINK_BUILDS", 2)
+    monkeypatch.setattr(layout, "shape_misses", lambda b: 0 if b is wide[0] else 1)       # nothing passes
+    build, az, room_ = layout.build, [], []
+    monkeypatch.setattr(layout, "build", lambda spec, reqs, *a, **k: (
+        az if k["decisions"].az_gap != start else room_).append(list(reqs)) or build(spec, reqs, *a, **k))
+    assert shrink(wide, guard, tmp_path) == (wide, None)
+    assert len(az) == 3                 # one pair alone would end its bisection in 4: the budget stops both
+    assert len(room_) == 2 and all(tall not in r or r[r.index(tall)].d < 400 for r in room_)

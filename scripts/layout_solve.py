@@ -251,7 +251,7 @@ class _Model:
         self.diag_force_y: set = set()
         self.diag_pairs: List[DiagonalPair] = []
         self.diag_y: set = set()                 # the box pairs build("y") separated on y (keys)
-        self.az_pairs: Dict[Tuple[str, str], float] = {}   # open pairs (AZ above, AZ below) → their AZ gap
+        self.az_pairs: Dict[Tuple[str, str], tuple] = {}   # open pairs (AZ above, AZ below) → (their AZ gap, first row index)
         self.diag_boxes: List[Tuple[_Item, _Item]] = []   # every diagonal node-box pair build("y") met
         self._past: Dict[Tuple[str, str, bool], bool] = {}   # lines_past() cache
         self._twins: Optional[List[list]] = None   # twin_sets() cache
@@ -981,7 +981,7 @@ class _Model:
                     less = (a.gid, b.gid) in taken
                     if less:
                         gap = max(self.mc.sibling_gap, min(gap, taken[a.gid, b.gid]))
-                    self.az_pairs[a.gid, b.gid] = gap
+                    self.az_pairs[a.gid, b.gid] = (gap, a.yr[0])
                 own = f"group:{b.gid}"
                 self.add("y", (f"group:{a.gid}.B", 0), (f"group:{b.gid}.T", 0), gap,
                          f"az gap {fmt_num(gap)} {a.gid} | {b.gid}" + (" (taken back)" if less else ""), own)
@@ -1005,10 +1005,12 @@ class _Model:
             chain = self.spec.ancestors(n.on) if n.on else self.spec.node_chain(nid)
             if not (parent is None or parent in chain):
                 continue
+            if n.xy is not None:
+                if a.gid not in chain and b.gid not in chain:
+                    return True          # whether or not its xy names a track of its own
+                continue
             y = self.node_rng(nid, "y")
             if y is None:
-                if n.xy is not None and a.gid not in chain and b.gid not in chain:
-                    return True
                 continue
             if not (a.yr[1] < y[0] and y[1] < b.yr[0]):
                 continue
@@ -2688,7 +2690,9 @@ def _solve_once(spec: Spec, reqs: Sequence[Requirement], note_block,
     geom.warnings = list(m.warnings)
     geom.diag_y = len(m.diag_y)
     geom.diag_pairs = pairs
-    geom.az_gaps = tuple(sorted(m.az_pairs.items()))
+    # top to bottom by the upper AZ's first row, ids only to break ties
+    geom.az_gaps = tuple((pair, gap) for pair, (gap, row) in
+                         sorted(m.az_pairs.items(), key=lambda kv: (kv[1][1], kv[0])))
     return m, geom, xv, yv
 
 
