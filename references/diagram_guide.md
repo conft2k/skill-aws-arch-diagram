@@ -621,6 +621,20 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   the spoke of the step before) and the cases above.
 - **Align icons on a grid.** Same y for a horizontal tier, same x for a vertical tier.
   Even spacing. Misaligned icons look amateurish.
+- **Fewest bends the ends allow.** A reader follows a line by its turns, and every extra
+  turn is one more place to lose it. Draw each connector with the fewest bends its ends
+  allow:
+  - straight when the icons share a row or a column;
+  - one bend (an L) when they sit diagonally and the corner is clear;
+  - two bends only when something needs them: a corner that would land on a box title
+    or an icon, or a side entry that keeps a tier reading left to right (a HVH into the
+    side of the next tier's node).
+  Story comes before the bend count: do not turn a line into a node's top or bottom only
+  to save a bend when the flow reads by side entries. On the engine path, give
+  `from_side` / `to_side` only for the end whose side matters. The other end's side is
+  the router's to choose, and it takes the one-bend shape when that is clean
+  (layout_spec.md, "edges"). A side hint on both ends fixes the shape, so give both
+  only when you mean that shape.
 - **Label everything.** Every icon gets a product-name label. Every connector that
   isn't obvious gets a verb/protocol label ("HTTPS", "invoke", "read/write").
 - **No filler text.** Never write a caption into an empty container to make it look

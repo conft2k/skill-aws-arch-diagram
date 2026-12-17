@@ -248,11 +248,13 @@ Then confirm the details with the engine's lines:
    order (guide: "Traffic flows left to right", "Numbered steps read in reading
    order", "Step legend").
 3. **Looks.** The engine estimates text widths, so balance, whitespace and readability
-   still need eyes (guide, "Compact, not empty"). A box much larger than what it holds,
-   or an empty quadrant, is a plain defect: in a document it also costs text size,
-   since the width sets it. Clear it in the spec when a change can (move the node that
-   holds a track open, drop an empty row or column, put a box under the one it hangs
-   from, start side-by-side boxes on the same row), as one of the tuning runs. On the draft path also run
+   still need eyes (guide, "Compact, not empty", "Fewest bends the ends allow"). A box
+   much larger than what it holds, or an empty quadrant, is a plain defect: in a
+   document it also costs text size, since the width sets it. A line that bends more
+   often than its ends need is one too. Clear it in the spec when a change can (move
+   the node that holds a track open, drop an empty row or column, put a box under the
+   one it hangs from, start side-by-side boxes on the same row, drop a side hint the
+   line does not need), as one of the tuning runs. On the draft path also run
    `references/draft_path.md`, "Draft-path checks".
 
 After `Layout OK` with no `rule:` line, change the drawing only for what the cold read and
