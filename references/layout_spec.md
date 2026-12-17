@@ -687,7 +687,10 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   `cols: {id: rtvpc, min_gap_before: 171}`), as `try <change> (<value> now) — drawn again,
   the line clears '<text>'` (a refusal: `the requested VH is drawn`). With none it says
   `no value: <why>` (a trunk line, the text's owner is an end of the line, none of the four
-  nearest changes clears it) and keeps the general advice. `SLIDE TOO SMALL` names the note first
+  nearest changes clears it) and keeps the general advice. A change a single build already
+  turns down ends `in one build` (`… (2 checked in one build, none drawn again: …)`): it was
+  not drawn again in full, so feedback rounds might still clear it. When nothing else is
+  offered, apply it and run again before giving up on it. `SLIDE TOO SMALL` names the note first
   when it is what adds to the overflowing side (`note: {place: lines}` for a pane, shorter
   steps for note lines), and a gap hint (`min_gap_before`) on an auto-scaled drawing adds
   the `text_scale` it was measured at.

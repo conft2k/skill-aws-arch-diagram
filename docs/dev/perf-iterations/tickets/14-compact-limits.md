@@ -27,3 +27,12 @@ v1.4.0 makes containers compact. Each box's imposed width shows in `--explain`. 
 - Left: P2 `layout.py:3236` (middle values) and P3 `whitespace.py:69` (`pad_top`), both listed above.
 
 Each of the 6 fixes has a regression test that fails on `bfe34cb` and passes on `0452978`. The P1 test was run on both trees by the lead.
+
+**DNS band and runtime (2026-12-17, v1.5.0 work):**
+- **A row split does not help the DNS band.** The 158px between the DNS VPC's two AZs measured as:
+  - 110px of `az_gap`, there because the Resolver sits on a row between the AZs;
+  - 48px of feedback room kept for edges[9], whose shape it does not buy but which keeps badge 4 clear.
+  No unrelated groups share those rows, so a mirrored row split was not built.
+- **Narrowing `az_gap`** to a node inside the AZs' columns was tried on branch `az-band` (6d2b135). After review it was reverted: a line crossing the AZ columns between two side nodes, a box end and an `xy` node on a used row need the gap too. Left for later.
+- **The take-back's redraw budget** (branch `az-band`, 25c59dd) skips idle requirements and stops at the first value that no longer shrinks. On the corpus vs 0483bda it drew 9 better, 2 mixed and 3 worse (`rt/gw-ret` in both slide modes, the NFW example as an untitled slide: 2–14px taller). The cause is greedy: a requirement found idle early is not retried after later take-backs. Not released. A second pass over skipped requirements while redraws remain would likely recover the three.
+- **Runtime.** DNS b measured 81s on v1.3.0 and 122s on v1.4.0; the "16s" above is the ticket 12 spec (10s / 16s). About 79% of b's time went to the summary's LINE OVER TEXT hint trials. v1.5.0 judges each candidate with two single builds first: b now runs in about 30s, and drawings are byte-identical. Cloud WAN as a slide still takes 38s in the pipeline itself; profile it next.

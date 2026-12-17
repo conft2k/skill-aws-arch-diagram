@@ -1,0 +1,9 @@
+# 15: Label and arrowhead placement a cold reader misread (DNS, v1.5.0)
+
+**Status:** needs-triage (2026-12-17)
+
+One cold reader run on the hybrid DNS test drawing (spec `case-dns-r4` rearranged by the v1.4.0 guidance; the reader saw it drawn at 1289×1534, 9.3px, by the overlay-pair branch plus the unreleased `az-band`. v1.5.0 draws it at 1286×1534 with the same arrangement) found no critical or major finding. The reader followed both flows (1–6, 7–12), the three accounts' roles, and the two endpoints across two AZs. The checker reports none of the three minors below, so each needs a rule first:
+
+- **A line label far from its own line.** Line 4 (TGW → inbound endpoint, `verb: VPC attachment`) enters the inbound endpoint from below at x≈886. Its label sits at (945, 600), inside the outbound endpoint box and AZ2's subnet, about 60px from its own line and on top of line 10's vertical. The reader took the attachment for outbound only. Rule to consider: a label stays within N px of its own line and outside a box that its line does not enter. F5 measures only against other lines' distance, not against its own line's.
+- **An arrowhead that stops on the box outside its target.** Line 9 (rule → outbound endpoint) ends on the DNS subnet's top border, just above the outbound endpoint overlay. The overlay is the target, but the arrowhead reads as pointing at the subnet. The LOOSE END / F4 checks accept an end within reach of the target's border, even when another box's border lies closer.
+- **Unlabelled association lines next to a flow line.** The hosted zone's lines to the two VPCs carry no label, and line 6 ends beside them, so a reader can take them as the query's next hop. That is a spec fix (`verb: association`); the guidance could say that a relation line drawn next to a flow line needs a label.
