@@ -3119,8 +3119,27 @@ def fewer_bends(spec: Spec, chosen, source: str, scratch: Path):
     the other, each on top of those kept. At most ONE_BEND_BUILDS drawings, in the order
     of the spec's lines: deterministic. A spec with no such line costs one topology pass,
     one whose lines the router's own tests all refuse on the chosen geometry one routing pass.
+    Not tried at all for a spec that places something by coordinates (coordinate_placed:
+    `raw`, `points`, a `step_at` / `label_at` point, `xy`): such a thing stays where the
+    spec put it while the swap moves the line it was placed against (a branch joined to
+    it, a badge beside it, a junction dot on it), and neither the check nor the rules
+    relate the two; the `bends:` line says so. A set whose lines the router already drew
+    with one bend is left out (nothing to gain, nothing reported).
     Returns _draw_final's triple, a `bends:` line added to the selection."""
     groups = layout_route.one_bend_groups(spec)
+    if not groups:
+        return chosen
+    placed = coordinate_placed(spec)
+    if placed:
+        result, selection, rule_guard = chosen
+        return result, selection + [f"bends: not tried, the spec places {', '.join(placed)} by coordinates"], rule_guard
+    # a line the router already drew with one bend (its two-bend shape was not clean there,
+    # and its fallback is the one-bend line) has nothing to gain and is not reported
+    try:
+        base_bends = bend_counts(chosen[0][1])
+    except Exception:  # noqa: BLE001 — unreadable draft: keep the drawing as chosen
+        return chosen
+    groups = [g for g in groups if any(base_bends.get(n, 0) > 1 for n in g)]
     if not groups:
         return chosen
     target = drawn_text(chosen[0][0].spec, chosen[0][1])[0][2]

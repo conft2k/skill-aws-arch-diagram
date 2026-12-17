@@ -529,8 +529,12 @@ two workload accounts and a Network account this way.
   two-bend shape through the same kind of side at both ends (VHV for `top` / `bottom`, HVH
   for `left` / `right`), the shape the engine keeps room for either way. To hold the
   two-bend shape, give both sides, `shape`, or `bend_x` / `bend_y`; an offset on the free
-  end, `trunk: true`, a `points` line ending on the free end's node, and headless spokes
-  fanning between one node and nodes on both sides keep it too. A side that an earlier
+  end, `trunk: true`, a free end that is a box (a group), and headless spokes fanning
+  between one node and nodes on both sides keep it too. A spec that places anything by
+  coordinates (`raw`, an edge's `points`, a `step_at` / `label_at` point, a node's `xy`)
+  gets no one-bend line at all: what was placed against the two-bend line (a branch
+  joined to it, a badge beside it, a junction dot) would stay behind, and the report says
+  `bends: not tried, the spec places … by coordinates`. A side that an earlier
   line left for its one-bend shape still counts as taken for the lines after it (a
   conservative limit: such a line keeps its two bends).
   The same side at both ends of a `HVH` / `VHV` (`from_side: right, to_side: right`)
