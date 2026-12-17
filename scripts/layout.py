@@ -3097,10 +3097,12 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
     them start az_gap apart. With a node standing in the gap (a load balancer between its
     targets) that stays. A node beside the boxes, on a column they do not cover, may need
     less: only a line, its label or its badge can want the room. Each such pair
-    (geom.az_gaps), top to bottom, is drawn with the sibling gap instead; when that
-    redraw is refused, values between are tried in WIDEN steps (bisection) and the
-    smallest accepted one stays. A pair whose sibling-gap redraw is no smaller does not
-    hold the canvas and is left.
+    (geom.az_gaps, less those with a node icon drawn in the gap: az_candidates), top to
+    bottom, is drawn with the sibling gap instead; when that redraw is refused, values
+    between are tried in WIDEN steps (bisection) and the smallest value the bisection
+    finds no worse stays (the checks are not monotonic in the gap, so a smaller value it
+    never tried may pass too). A pair whose sibling-gap redraw is no smaller does not hold
+    the canvas and is left.
 
     Feedback room. A round widens a gap for a problem, a later round or the selection may
     fix the same problem another way (or the widening may never have got the line its
@@ -3112,7 +3114,12 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
     smaller (sizes above the target count as the target), and it has no more check
     problems, rule violations, solve warnings, refused or missed shapes or labels on their
     line, no line end off what it was on and no badge newly unclear (placement_lost), no
-    worse complete verdict and no new tier-0 violation identity.
+    worse complete verdict and no new tier-0 violation identity. A redraw for height alone
+    (an AZ gap, or the feedback room of a document whose text meets its target) must also
+    have no new warning of any kind on any line, no line newly through a box and no label
+    or badge placed by a point newly away from its line (redraw_lost); the feedback room
+    of a drawing with its text under the target is judged as before, where a line may
+    trade one warning for another to get larger text.
 
     The AZ gaps are tried for every document. The feedback room is tried on both axes for
     a drawing whose text is under its target or that is too small on its slide (there a
@@ -3126,7 +3133,7 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
     used = list(used)
     mc = b.spec.const
     document = mc.name == "document"
-    az = [pair for pair, d in b.geom.az_gaps if d > mc.sibling_gap + 1e-9] if document else []
+    az = az_candidates(b) if document else []
     (actual, _, target, _) = drawn_text(b.spec, data)[0]
     short = actual < target - 1e-9 or bool(slide_problem(b.spec, data))
     if not short and not document:
@@ -3169,6 +3176,8 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
             cprobs = rule_guard.problems(cd)
             if problem_count(cprobs) > problem_count(cur_probs) or placement_lost(cur, cur_data, cb, cd):
                 return None
+            if (decisions is not None or not short) and redraw_lost(cur, cur_data, cb, cd):
+                return None          # a redraw for height alone: nothing may get worse for it
             new_size, old_size = drawn_text(cb.spec, cd)[0][0], drawn_text(cur.spec, cur_data)[0][0]
             if min(new_size, target) < min(old_size, target) - 1e-9:
                 return None
@@ -3295,6 +3304,95 @@ def placement_lost(b: Build, data: bytes, cb: Build, cd: bytes) -> Optional[str]
         return "the line ends could not be compared"
     if badge_warnings(cb) - badge_warnings(b):
         return "a badge lands where it is not clear"
+    return None
+
+
+def az_candidates(b: Build) -> List[Tuple[str, str]]:
+    """The stacked AZ pairs of `b` whose gap shrink_feedback may take back, top to bottom:
+    the open pairs of the solve (geom.az_gaps) still above the sibling gap, less those
+    with a node icon drawn in the gap. Two columns may solve to one x, so a node on
+    another column than the AZ boxes can still stand between them: the drawing decides."""
+    g = b.geom
+    out = []
+    for (a, z), d in g.az_gaps:
+        if d <= b.spec.const.sibling_gap + 1e-9 or a not in g.groups or z not in g.groups:
+            continue
+        ra, rz = g.groups[a].rect, g.groups[z].rect
+        x0, x1 = min(ra.x0, rz.x0), max(ra.x1, rz.x1)
+        if not any(n.icon.x0 < x1 and n.icon.x1 > x0 and n.icon.y0 < rz.y0 and n.icon.y1 > ra.y1
+                   for n in g.nodes.values()):
+            out.append((a, z))
+    return out
+
+
+def warning_kinds(b: Build) -> set:
+    """(what it is about, kind) of each warning of the build: the text before the first
+    ": " (a line as the router names it, "note", …) and the rest with its numbers blanked,
+    so the same complaint at other coordinates is the same kind."""
+    out = set()
+    for w in b.warnings:
+        where, sep, rest = w.partition(": ")
+        if not sep:
+            where, rest = "", w
+        out.add((where, re.sub(r"-?\d+(?:\.\d+)?", "#", rest)))
+    return out
+
+
+CROSS_MIN = 1.0        # px of a line inside a box (1px in from its border) that count as through it
+
+
+def boxes_crossed(data: bytes) -> set:
+    """(edge, group) for each box a line of the edge runs through: more than CROSS_MIN px
+    of it inside the box, 1px in from the border. The boxes its ends lie in are there in
+    every drawing of the spec, so two drawings are compared as they are."""
+    import rules
+    d = rules.Drawn.parse(data)
+    out = set()
+    for n in d.edge_paths:
+        for s in d.edge_segs(n):
+            for gid, r in d.group_rect.items():
+                if rules._inside_len(s["p"], s["q"], (r[0] + 1, r[1] + 1, r[2] - 1, r[3] - 1)) > CROSS_MIN:
+                    out.add((n, gid))
+    return out
+
+
+def placed_by_line(b: Build, data: bytes) -> set:
+    """(edge, "label" | "badge", k) of each label / badge the spec places by a point
+    (label_at {x, y} / step_at [x, y]) that is drawn within the check's reach of its own
+    line. The router keeps the point and the rules exempt it (F5), so a redraw that moves
+    the line from under it shows in neither."""
+    import rules
+    d = rules.Drawn.parse(data)
+    out = set()
+    for e in b.spec.edges:
+        own, _ = rules.net_and_other(d, e.n)
+        if not own:
+            continue
+        items = []
+        if isinstance(e.label_at, M.Place):
+            items += [("label", 0, rules._label_box(ts)) for ts in (d.labels.get(e.n), d.on_line.get(e.n)) if ts]
+        if isinstance(e.step_at, M.Place):
+            items += [("badge", k, box) for k, (box, _) in enumerate(d.badges.get(e.n, ()))]
+        for what, k, box in items:
+            if min(rules._box_seg(box, s) for s in own) <= CL.LABEL_REACH:
+                out.add((e.n, what, k))
+    return out
+
+
+def redraw_lost(b: Build, data: bytes, cb: Build, cd: bytes) -> Optional[str]:
+    """Why a redraw `cb` of the same spec with less room may not replace `b` for what the
+    check, the rules and placement_lost do not see, or None: a warning of a kind `b` does
+    not have on that line (a label pushed off the side it was asked on, …), a line through
+    a box it did not run through, or a label / badge placed by a point no longer by its line."""
+    if warning_kinds(cb) - warning_kinds(b):
+        return "a new warning"
+    try:
+        if boxes_crossed(cd) - boxes_crossed(data):
+            return "a line runs through a box it did not"
+        if placed_by_line(b, data) - placed_by_line(cb, cd):
+            return "a label or badge placed by a point is no longer by its line"
+    except Exception:  # noqa: BLE001 — unreadable drafts: keep the drawing as chosen
+        return "the drafts could not be compared"
     return None
 
 

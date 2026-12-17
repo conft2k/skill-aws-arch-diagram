@@ -61,10 +61,10 @@ gap row between the AZs where Users, the IGW and the load balancer sit. Stacked 
 get the full AZ gap (110px in a document, 86px on a slide) only when a node of their VPC
 (or one on its border) sits on a row between them; with nothing between, they are just
 siblings (16px apart). The gap is room for a node standing in it: a load balancer between
-its targets, on a column the AZ boxes cover. There it stays. In a document, with the
+its targets, on a column the AZ boxes cover (or with its icon drawn between them). There it stays. In a document, with the
 node beside the boxes (a Resolver on a column of its own), the full gap is only a
 starting value: once the drawing is chosen, the engine draws it again with the sibling
-gap, or the smallest gap in 16px steps that is no worse, and keeps that (see `az gap:`
+gap, or the smallest value a 16px bisection finds no worse, and keeps that (see `az gap:`
 under "Running it and reading the output"). A line that runs between the AZs with its label or step
 badge keeps the room they need. A node placed by `xy` in that VPC outside the AZ boxes
 keeps the full gap. A box and a node
@@ -675,7 +675,10 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   chosen drawing does not need, one gap at a time, and keeps a redraw only when it is no
   worse: the canvas smaller on one side and no larger on the other, the text no smaller,
   no more check problems, rule violations or solve warnings, no line shape, label or
-  badge worse off. Two kinds of room, each with its own line:
+  badge worse off. A redraw that gains height alone (an AZ gap, or a document whose text
+  meets the target) must also bring no new warning on any line, no line newly through a
+  box, and no label or badge placed by a point (`label_at` / `step_at`) newly away from
+  its line. Two kinds of room, each with its own line:
   `az gap: room between stacked AZ boxes taken back … (az.1 | az.2 126 → 119, waz.1 | waz.2
   110 → 16; 1315×1598 → 1315×1497)` — in a document, the AZ gap of a pair with no node
   standing in it, each pair with the distance drawn before and after (at most 8 redraws);
