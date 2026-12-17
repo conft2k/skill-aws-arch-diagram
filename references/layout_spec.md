@@ -218,6 +218,23 @@ two workload accounts and a Network account this way.
   member is rejected (an ASG over EC2s at `[c1, r1]` and `[c2, r2]` would also hold ones
   at `[c1, r2]` / `[c2, r1]`; a colspan node counts when its span meets those columns):
   list it in `over:`, move it, or split the overlay.
+  Gap to what sits beside it: an overlay keeps the sibling gap (16 document, 12 slide) from
+  each box it neither lies in nor crosses, and from each other overlay beside it (an
+  inbound and an outbound endpoint box in adjacent columns of one subnet; two boxes around
+  the EC2s of two consecutive rows). No `min_gap_before` is needed for either. Between two
+  overlays the gap is decided per axis: on x when all members of one lie on columns left
+  of all the other's, on y when all lie on rows above; an axis where the members
+  interleave, or where a member is on a flow track, is left out. A pair with a side on
+  both axes (diagonal) is kept apart on one only, and gets nothing when the drawn boxes
+  are already apart on x. Two overlays get no gap from each other when a member of either
+  is placed by `xy`, moved by `dx` / `dy` or sits `on:` a border (its place on the page is
+  not its track's), or when no axis is left (a row overlay crossed by a column overlay,
+  the same members, one box around the other's members). When the gap contradicts the
+  rest of the drawing (two columns that gateways pin to one border), the engine draws the
+  spec without any overlay-pair gap and warns `overlays: the gap between overlays beside
+  each other … was dropped`. R-border B5 reports a pair without a gap only when it meets
+  B5's own condition: borders of two boxes that are not nested, closer than 8px along a
+  stretch. A cross whose parallel borders are 8px or more apart is not reported.
   Members in nested containers (one member's group holds another's: an EC2 in a subnet
   of the VPC and CloudWatch in the Region outside it) stay one box when that box can be
   drawn, stretching across the borders between (an EC2 in a subnet, one beside the subnet
@@ -770,7 +787,7 @@ moving a label must keep it visibly attached to its own flow.
 | R-label L1: label is on the wrong side | Use `label_at: above` for a horizontal piece or `right` for a vertical one; make room with `min_gap_before` or container padding. |
 | R-label L2: badges and legend disagree | Match `step` / `steps` / `step_each` to `note.steps`, with one note row per step number. |
 | R-twin TWR: twins' rows in another order | Reorder `rows:` as the `try:` says, so each box lists the same subnets top to bottom; when the boxes share rows, change the `at` row of the nodes it names instead. |
-| R-border B5: two boxes' borders touch or run side by side | The two boxes are not nested, so a gap must show between them: add `min_gap_before` on the column or row between them (the `try:` names it and the amount), or lower the `pad` of the overlay that reaches the other box. An overlay may cross a box; its border must not run along that box's border. |
+| R-border B5: two boxes' borders touch or run side by side | The two boxes are not nested, so a gap must show between them: add `min_gap_before` on the column or row between them (the `try:` names it and the amount), or lower the `pad` of the overlay that reaches the other box. An overlay may cross a box; its border must not run along that box's border. The engine already parts an overlay from the boxes and the other overlays beside it (`over:` above, per axis), so this is left for the pairs it leaves out there whose borders still come within 8px. |
 | R-rt RT1–RT5: table association is unclear | Check `for:` / `via:`; move the table's `at` tracks or `dx` / `dy` beside its associated lines/subnets, within their bracket and clear of other flows. |
 
 ## Common patterns (all from `docs/examples/specs/`)

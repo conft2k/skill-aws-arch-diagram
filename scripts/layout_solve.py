@@ -1313,9 +1313,7 @@ class _Model:
                 while p is not None:
                     holds.add(p)
                     p = self.spec.groups[p].parent
-        rng = {"x": [self.node_rng(m, "x") for m in g.over], "y": [self.node_rng(m, "y") for m in g.over]}
-        span = {ax: (min(r[0] for r in rs), max(r[1] for r in rs)) if rs and None not in rs else None
-                for ax, rs in rng.items()}
+        span = self._overlay_span(g)
         out = []
         for o in self.tree:
             if o.id in holds or o.parent not in holds:
@@ -1327,6 +1325,48 @@ class _Model:
                 side[ax] = None if r is None or m is None else lo if r[1] < m[0] else hi if r[0] > m[1] else None
             if side["x"] or side["y"]:
                 out.append((it, side["x"], side["y"]))
+        return out + self._overlay_beside_overlays(g)
+
+    def _overlay_span(self, g):
+        """The tracks an overlay's members take, per axis: (first, last), None when one
+        member's track is not known on that axis (an `xy` member, a flow track)."""
+        rng = {"x": [self.node_rng(m, "x") for m in g.over], "y": [self.node_rng(m, "y") for m in g.over]}
+        return {ax: (min(r[0] for r in rs), max(r[1] for r in rs)) if rs and None not in rs else None
+                for ax, rs in rng.items()}
+
+    def _on_track(self, g) -> bool:
+        """Every member of the overlay is a plain grid node: none placed by `xy`, moved by
+        `dx` / `dy` or `on:` a box border, whose place on the page is not its track's."""
+        ns = [self.spec.nodes[m] for m in g.over]
+        return bool(ns) and not any(n.xy is not None or n.dx or n.dy or n.on is not None for n in ns)
+
+    def _overlay_beside_overlays(self, g):
+        """The overlays declared before this one that sit beside it, as _overlay_beside_boxes
+        gives boxes: [(item, x side, y side)]. Only pairs of overlays whose members are all
+        plain grid nodes (_on_track). A side is set on an axis only when every member of the
+        one lies on tracks before every member of the other, so the gap follows the order
+        the tracks have. A pair with no side on either axis (one around the other's members,
+        a cross, the same members) is left as drawn. Each pair is taken once, from the later
+        overlay. Tracks can still share one place on the page (columns that gateways pin to
+        one border): a gap that contradicts the rest is dropped for the whole spec
+        (spec.overlay_pair_gap, set by solve())."""
+        if not self.spec.overlay_pair_gap or not self._on_track(g):
+            return []
+        span = self._overlay_span(g)
+        out = []
+        for o in self.overlays:
+            if o is g:
+                break
+            if not self._on_track(o):
+                continue
+            os_ = self._overlay_span(o)
+            side = {}
+            for ax, (lo, hi) in (("x", "LR"), ("y", "TB")):
+                r, m = os_[ax], span[ax]
+                side[ax] = None if r is None or m is None else lo if r[1] < m[0] else hi if r[0] > m[1] else None
+            if side["x"] or side["y"]:
+                out.append((_Item(f"group:{o.id}", gid=o.id, xr=os_["x"], yr=os_["y"], gtype=o.type),
+                            side["x"], side["y"]))
         return out
 
     def _overlay_x(self, g):
@@ -1656,10 +1696,10 @@ class _Model:
                     self.add("y", gr, self.lo(it, "y"), mc.box_node_gap, f"overlay {gid} above {it.nid}", own)
             for it, xside, side in self._overlay_beside_boxes(g):
                 if xside and side:
-                    # diagonal: apart on x already (the solved x) → nothing to add; else on y
+                    # diagonal: apart on x already (the solved x, either way round) → nothing
+                    # to add; else on y
                     ol, orr = xv[f"group:{it.gid}.L"], xv[f"group:{it.gid}.R"]
-                    if (orr + mc.sibling_gap <= L if xside == "L"
-                            else xv[f"group:{gid}.R"] + mc.sibling_gap <= ol):
+                    if orr + mc.sibling_gap <= L or xv[f"group:{gid}.R"] + mc.sibling_gap <= ol:
                         continue
                 if side == "T":
                     self.add("y", self.hi(it, "y"), gl, mc.sibling_gap, f"overlay {gid} below {it.key}", own)
@@ -2344,10 +2384,37 @@ def solve(spec: Spec, reqs: Sequence[Requirement], note_block=None, decisions: O
     (_avoid_variants), the first that solves kept; none: the pairs stay apart undone, with
     a warning."""
     decisions = decisions or Decisions()
-    avoid: List[Tuple[str, str, str, str]] = []
-    res = _solve_once(spec, reqs, note_block, decisions, avoid)
-    res, avoid = _repair_xy(spec, reqs, note_block, decisions, avoid, res)
-    return _separate_containers(spec, reqs, note_block, decisions, avoid, res)[1]
+
+    def once():
+        avoid: List[Tuple[str, str, str, str]] = []
+        res = _solve_once(spec, reqs, note_block, decisions, avoid)
+        res, avoid = _repair_xy(spec, reqs, note_block, decisions, avoid, res)
+        return _separate_containers(spec, reqs, note_block, decisions, avoid, res)[1]
+
+    # The gap between two overlays beside each other (_overlay_beside_overlays) is the one
+    # constraint drawn only when the rest allows it: a spec that solves without it always
+    # draws. When the solve fails with such pairs in it, the spec is solved again without
+    # them (and stays so: spec.overlay_pair_gap); an error of that solve is the spec's own.
+    try:
+        geom = once()
+    except SolveError:
+        if not spec.overlay_pair_gap or not overlay_pairs(spec):
+            raise
+        spec.overlay_pair_gap = False
+        geom = once()
+    if not spec.overlay_pair_gap:
+        geom.warnings = list(dict.fromkeys(geom.warnings + [OVERLAY_PAIR_DROPPED]))
+    return geom
+
+
+OVERLAY_PAIR_DROPPED = ("overlays: the gap between overlays beside each other contradicts the rest of the "
+                        "drawing and was dropped; R-border B5 reports a pair whose borders run close")
+
+
+def overlay_pairs(spec: Spec) -> List[Tuple[str, str]]:
+    """The overlay pairs the solve keeps a gap between (later overlay, earlier one)."""
+    m = _Model(spec)
+    return [(g.id, it.gid) for g in m.overlays for it, _, _ in m._overlay_beside_overlays(g)]
 
 
 def _repair_xy(spec, reqs, note_block, decisions, avoid, res, relaxed=()):

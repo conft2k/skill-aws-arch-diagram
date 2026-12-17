@@ -178,21 +178,25 @@ def test_b5_judges_nesting_exactly():
     assert CL.close_borders([outer, r(0, -1, 100, 100)], 8) != []
 
 
-def two_overlays(gap=None):
-    """Two overlays over one node each, one above the other (the engine does not part them)."""
+def two_overlays(gap=None, placed=False):
+    """Two overlays over one node each, one above the other. placed=True puts the lower
+    node by `xy` on a row another node uses, so its tracks are not known and the engine
+    does not part the pair (it did not part any pair before ticket 13's item 1)."""
     rows = ["r1", "r2" if gap is None else {"id": "r2", "min_gap_before": gap}]
+    y = node("y", xy=["col.a", "row.r2"]) if placed else node("y", ["a", "r2"])
     return doc([CLOUD, {"id": "up", "type": "generic", "over": ["x"]}, {"id": "down", "type": "generic", "over": ["y"]}],
-               [node("x", ["a", "r1"]), node("y", ["a", "r2"])], ["a"], rows)
+               [node("x", ["a", "r1"]), y] + ([node("w", ["b", "r2"])] if placed else []),
+               ["a", "b"] if placed else ["a"], rows)
 
 
 def test_the_b5_hint_names_a_value_that_clears_it(tmp_path):
     import re
-    b, svg = draw(two_overlays(), tmp_path)
+    b, svg = draw(two_overlays(placed=True), tmp_path)
     bad = b5(b, svg)
     assert len(bad) == 1
     m = re.match(r"`min_gap_before: (\d+)` on row r2", bad[0].hint[0])
     assert m, bad[0].hint
-    again, svg2 = draw(two_overlays(int(m[1])), tmp_path)
+    again, svg2 = draw(two_overlays(int(m[1]), placed=True), tmp_path)
     assert b5(again, svg2) == []
     assert int(m[1]) > b.geom.rows["r2"] - b.geom.rows["r1"]              # an absolute distance, past today's
 
@@ -222,3 +226,174 @@ def test_the_tool_searches_up_to_its_limit(tmp_path):
                  '<g id="group:a"><rect x="0" y="0" width="100" height="100" fill="none" stroke="#000"/></g>'
                  '<g id="group:b"><rect x="150" y="0" width="100" height="100" fill="none" stroke="#000"/></g></svg>')
     assert len(box_gap.measure(f, 60)[0]) == 1 and box_gap.measure(f, 40)[0] == []
+
+
+# ---- two overlays beside each other (ticket 13, item 1) ------------------------------------
+
+def gap_between(b, first, second, axis):
+    a, c = b.geom.groups[first].rect, b.geom.groups[second].rect
+    return c.y0 - a.y1 if axis == "y" else c.x0 - a.x1
+
+
+def test_two_overlays_in_consecutive_rows_keep_the_sibling_gap(tmp_path):
+    """The review's repro: two `generic` overlays around EC2s in two consecutive rows of one
+    column ended 1px apart along 80px."""
+    b, svg = draw(two_overlays(), tmp_path)
+    assert gap_between(b, "up", "down", "y") >= K.MODES["document"].sibling_gap
+    assert b5(b, svg) == []
+
+
+def test_two_overlays_in_adjacent_columns_keep_the_sibling_gap(tmp_path):
+    """Hybrid DNS: an inbound and an outbound endpoint box over the ENIs of two AZ rows, in
+    adjacent columns of one subnet per AZ, ran 7px apart along their whole height."""
+    groups = [CLOUD, {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+              {"id": "az", "type": "az", "in": "vpc", "per": ["r1", "r2"]},
+              {"id": "sn", "type": "private", "label": "Subnet", "in": "az", "span": {"cols": ["a", "b"]}},
+              {"id": "inx", "type": "generic", "label": "Inbound endpoint", "dash": "6,4", "over": ["i.*"]},
+              {"id": "outx", "type": "generic", "label": "Outbound endpoint", "dash": "6,4", "over": ["o.*"]}]
+    nodes = [node("i", parent="sn", col="a", label="Inbound ENI"), node("o", parent="sn", col="b", label="Outbound ENI")]
+    b, svg = draw(doc(groups, nodes, ["a", "b"], ["r1", "r2"]), tmp_path)
+    assert gap_between(b, "inx", "outx", "x") >= K.MODES["document"].sibling_gap
+    assert b5(b, svg) == []
+
+
+def test_the_later_overlay_of_a_pair_may_come_first_on_the_page(tmp_path):
+    sp = two_overlays()
+    sp["groups"][1], sp["groups"][2] = sp["groups"][2], sp["groups"][1]
+    b, svg = draw(sp, tmp_path)
+    assert gap_between(b, "up", "down", "y") >= K.MODES["document"].sibling_gap
+    assert b5(b, svg) == []
+
+
+def test_diagonal_overlays_are_parted_on_one_axis_only(tmp_path):
+    """Apart on x by the columns already (a plain node holds column b right of a): y gets
+    nothing, so the rows stay where they are without the overlays."""
+    def spec(over):
+        groups = [CLOUD] + ([{"id": "up", "type": "generic", "over": ["x"]},
+                             {"id": "down", "type": "generic", "over": ["y"]}] if over else [])
+        return doc(groups, [node("x", ["a", "r1"]), node("w", ["b", "r1"]), node("y", ["b", "r2"])],
+                   ["a", "b"], ["r1", "r2"])
+    b, svg = draw(spec(True), tmp_path)
+    plain, _ = draw(spec(False), tmp_path)
+    assert b5(b, svg) == []
+    assert gap_between(b, "up", "down", "x") >= K.MODES["document"].sibling_gap
+    assert b.geom.rows["r2"] - b.geom.rows["r1"] == plain.geom.rows["r2"] - plain.geom.rows["r1"]
+
+
+def test_diagonal_overlays_on_one_x_are_parted_on_y(tmp_path):
+    """Nothing holds column b right of a, so the two columns are drawn at one x: the pair
+    is parted on y."""
+    groups = [CLOUD, {"id": "up", "type": "generic", "over": ["x"]}, {"id": "down", "type": "generic", "over": ["y"]}]
+    b, svg = draw(doc(groups, [node("x", ["a", "r1"]), node("y", ["b", "r2"])], ["a", "b"], ["r1", "r2"]), tmp_path)
+    assert b5(b, svg) == []
+    assert b.geom.cols["a"] == b.geom.cols["b"]
+    assert gap_between(b, "up", "down", "y") >= K.MODES["document"].sibling_gap
+
+
+def test_overlays_with_interleaved_members_get_no_side(tmp_path):
+    """A cross: one overlay along a row, one along a column through it. The members
+    interleave on both axes, so there is no order to keep a gap in: no constraint is added
+    (none that could close a cycle) and the drawing solves as it did."""
+    groups = [CLOUD, {"id": "wide", "type": "generic", "over": ["x", "z"]}, {"id": "tall", "type": "generic", "over": ["p", "q"]}]
+    nodes = [node("x", ["a", "r2"]), node("z", ["c", "r2"]), node("p", ["b", "r1"]), node("q", ["b", "r3"])]
+    sp = layout_spec.load(doc(groups, nodes, ["a", "b", "c"], ["r1", "r2", "r3"]))
+    from layout_solve import _Model
+    m = _Model(sp)
+    assert m._overlay_beside_boxes(sp.groups["tall"]) == [] and m._overlay_beside_boxes(sp.groups["wide"]) == []
+    b, svg = draw(doc(groups, nodes, ["a", "b", "c"], ["r1", "r2", "r3"]), tmp_path)
+    wide, tall = b.geom.groups["wide"].rect, b.geom.groups["tall"].rect
+    assert tall.y0 < wide.y0 < wide.y1 < tall.y1 and wide.x0 <= tall.x0 < wide.x1     # they cross
+
+
+IGW = "resource/Amazon-VPC_Internet-Gateway"
+
+
+def test_overlays_of_gateways_on_one_border_get_no_gap_on_that_axis(tmp_path):
+    """Gateways `on:` one VPC border share one x whatever their columns: an overlay around
+    the ones at [a, r1] and [a, r3] and one around the one at [b, r2] are not left / right
+    of each other. A gap from the column order made a 96px cycle (no drawing)."""
+    def gw(i, col, row):
+        return {"id": i, "icon": IGW, "label": i.upper(), "on": "vpc", "at": [col, row]}
+    spec = doc([CLOUD, {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                {"id": "A", "type": "generic", "over": ["g1", "g3"]}, {"id": "B", "type": "generic", "over": ["g2"]}],
+               [gw("g1", "a", "r1"), gw("g3", "a", "r3"), gw("g2", "b", "r2"), node("e", ["c", "r2"], "vpc")],
+               ["a", "b", "c"], ["r1", "r2", "r3"])
+    b, svg = draw(spec, tmp_path)
+    A, B = b.geom.groups["A"].rect, b.geom.groups["B"].rect
+    assert A.x0 <= B.x0 and B.x1 <= A.x1 and A.y0 < B.y0 and B.y1 < A.y1      # B inside A, as before
+
+
+def test_a_diagonal_pair_apart_on_x_the_other_way_round_gets_nothing_on_y(tmp_path):
+    """`dx: 350` draws the first column's node right of the second column's: the boxes are
+    apart on x already, so the rows stay where they are without the overlays."""
+    def spec(over):
+        groups = [CLOUD] + ([{"id": "up", "type": "generic", "over": ["x"]},
+                             {"id": "down", "type": "generic", "over": ["y"]}] if over else [])
+        return doc(groups, [node("x", ["a", "r1"], dx=350), node("y", ["b", "r2"])], ["a", "b"], ["r1", "r2"])
+    b, svg = draw(spec(True), tmp_path)
+    plain, _ = draw(spec(False), tmp_path)
+    assert gap_between(b, "down", "up", "x") >= K.MODES["document"].sibling_gap
+    assert b.geom.rows["r2"] - b.geom.rows["r1"] == plain.geom.rows["r2"] - plain.geom.rows["r1"]
+    assert b5(b, svg) == []
+
+
+def pinned_columns(a_over, b_over, **second):
+    """Columns a and b share one x: a gateway of each sits on the VPC's left border (the
+    VPC's content is in c). Plain EC2s on a and b, outside the VPC, in two overlays."""
+    def gw(i, col, row):
+        return {"id": i, "icon": IGW, "label": i.upper(), "on": "vpc", "at": [col, row]}
+    ec2 = {"x": ["a", "r1"], "y": ["b", "r2"], "z": ["a", "r3"]}
+    nodes = [node(i, at, **(second if i == "y" else {})) for i, at in ec2.items() if i in a_over + b_over]
+    return doc([CLOUD, {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                {"id": "A", "type": "generic", "over": a_over}, {"id": "B", "type": "generic", "over": b_over}],
+               nodes + [gw("g1", "a", "r5"), gw("g2", "b", "r6"), node("e", ["c", "r5"], "vpc")],
+               ["a", "b", "c"], ["r1", "r2", "r3", "r4", "r5", "r6"])
+
+
+def test_a_pair_with_a_moved_member_is_left_out(tmp_path):
+    """The second review's repro: `dy: 1` on the second EC2 left x as the only axis, and x
+    is one for both columns — a 96px cycle (no drawing). A pair with a member placed by
+    `xy`, moved by `dx` / `dy` or `on:` a border gets no gap at all."""
+    spec = pinned_columns(["x"], ["y"], dy=1)
+    import layout_solve
+    assert layout_solve.overlay_pairs(layout_spec.load(spec)) == []
+    b, svg = draw(spec, tmp_path)
+    assert layout_solve.OVERLAY_PAIR_DROPPED not in b.geom.warnings
+    assert b.geom.cols["a"] == b.geom.cols["b"]
+
+
+def test_a_contradictory_pair_gap_is_dropped_and_the_spec_still_draws(tmp_path):
+    """Plain members, so the pair is a candidate: A over [a, r1] and [a, r3], B over
+    [b, r2], left of each other by their columns — which share one x. The solve fails with
+    the gap, is run again without it, and says so."""
+    import layout_solve
+    spec = pinned_columns(["x", "z"], ["y"])
+    sp = layout_spec.load(spec)
+    assert layout_solve.overlay_pairs(sp) == [("B", "A")]
+    b, svg = draw(spec, tmp_path)
+    assert b.spec.overlay_pair_gap is False
+    assert layout_solve.OVERLAY_PAIR_DROPPED in b.geom.warnings
+    A, B = b.geom.groups["A"].rect, b.geom.groups["B"].rect
+    assert A.x0 <= B.x0 and B.x1 <= A.x1 and A.y0 < B.y0 and B.y1 < A.y1      # B inside A, as on 0483bda
+
+
+def test_an_error_of_the_spec_itself_is_not_hidden():
+    """No overlay pair in the spec: a contradiction raises as it did. With a pair: the
+    error raised is the one of the solve without the pair gap."""
+    import layout_route
+    from layout_model import Requirement, SolveError
+    for groups in ([CLOUD], [CLOUD, {"id": "up", "type": "generic", "over": ["x"]},
+                             {"id": "down", "type": "generic", "over": ["y"]}]):
+        sp = layout_spec.load(doc(groups, [node("x", ["a", "r1"]), node("y", ["a", "r2"])], ["a"], ["r1", "r2"]))
+        bad = [Requirement("y", "row:r1", "row:r2", 500.0, "test far", "node:x"),
+               Requirement("y", "row:r2", "row:r1", -100.0, "test near", "node:y")]
+        with pytest.raises(SolveError) as e:
+            layout_solve_solve(sp, layout_route.plan(sp) + bad)
+        assert "test far" in str(e.value) or "test near" in str(e.value)
+        assert "overlay down" not in str(e.value)
+        assert sp.overlay_pair_gap is (len(groups) == 1)
+
+
+def layout_solve_solve(sp, reqs):
+    import layout_solve
+    return layout_solve.solve(sp, reqs)
