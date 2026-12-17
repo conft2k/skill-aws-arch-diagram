@@ -67,7 +67,11 @@ starting value: once the drawing is chosen, the engine draws it again with the s
 gap, or the smallest value a 16px bisection finds no worse, and keeps that (see `az gap:`
 under "Running it and reading the output"). A line that runs between the AZs with its label or step
 badge keeps the room they need. A node placed by `xy` in that VPC outside the AZ boxes
-keeps the full gap. A box and a node
+keeps the full gap, and so does a spec that places anything by coordinates (`raw`,
+`points`, a `step_at` / `label_at` point, `xy`). "A column the AZ boxes cover" runs from
+the leftmost to the rightmost column of the two boxes, so a node on an empty column
+between two AZ boxes that share no column also keeps the full gap (a conservative limit).
+A box and a node
 (or two boxes) of one parent on different columns *and* different rows — diagonal, like a
 route table at `[tgw, a1]` above-left of a VPC that starts on `a2` — sit beside each other
 when the solved columns already keep them apart, when below each other the node would
@@ -676,9 +680,13 @@ PyYAML is needed for `.yaml`; without it run `uv run --with pyyaml python ...`.
   worse: the canvas smaller on one side and no larger on the other, the text no smaller,
   no more check problems, rule violations or solve warnings, no line shape, label or
   badge worse off. A redraw that gains height alone (an AZ gap, or a document whose text
-  meets the target) must also bring no new warning on any line, no line newly through a
-  box, and no label or badge placed by a point (`label_at` / `step_at`) newly away from
-  its line. Two kinds of room, each with its own line:
+  meets the target) must also bring no new warning on any line and no line newly through
+  a box. It is not tried at all when the spec places something by coordinates (`raw`, an
+  edge's `points`, a `step_at` / `label_at` point, a node's `xy`): such a thing stays
+  where the spec put it while the rest moves, and no check relates the two. The drawing
+  is then the chosen one and the summary says `az gap: not tried, the spec places raw,
+  xy by coordinates` (or `feedback: room on y not taken back, …`). Two kinds of room,
+  each with its own line:
   `az gap: room between stacked AZ boxes taken back … (az.1 | az.2 126 → 119, waz.1 | waz.2
   110 → 16; 1315×1598 → 1315×1497)` — in a document, the AZ gap of a pair with no node
   standing in it, each pair with the distance drawn before and after (at most 8 redraws);

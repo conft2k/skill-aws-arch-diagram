@@ -187,6 +187,7 @@ def through():
     line leaves the box between the AZs, past a second column of theirs, with a label and
     a step badge that need room there."""
     spec = stacked(cols=("app", "db", "side"), edges=[{"e": "inb -> mid", "step": 1, "label": "DNS query"}])
+    spec["cols"][2] = {"id": "side", "min_gap_before": 200}      # the node's icon clear of the AZ boxes' x range
     spec["groups"].append({"id": "inb", "type": "generic", "label": "Inbound endpoint", "over": ["e1", "e2"]})
     spec["nodes"] += [{"id": f"d{i}", "icon": EC2, "label": "Database", "in": f"az{i}", "at": ["db", f"az{i}"]}
                       for i in (1, 2)]
@@ -217,7 +218,7 @@ def test_an_az_gap_nothing_needs_is_taken_back(tmp_path):
                     f"{int(b.geom.canvas_w)}×{int(b.geom.canvas_h)})")
 
 
-def test_an_az_gap_a_line_with_its_label_and_badge_needs_is_kept_as_far_as_they_need(tmp_path):
+def test_an_az_gap_a_line_with_its_label_and_badge_needs_is_kept_as_far_as_they_need(tmp_path, monkeypatch):
     import dataclasses
     mc = layout_spec.load(through()).const
     chosen, _, guard = layout.draw_selected(layout_spec.load(through()), "t.yaml", tmp_path / "first.svg")
@@ -231,7 +232,11 @@ def test_an_az_gap_a_line_with_its_label_and_badge_needs_is_kept_as_far_as_they_
     assert tight.geom.canvas_h < first.geom.canvas_h
     assert layout.problem_count(tight_probs) > layout.problem_count(chosen[3]) \
         or layout.shape_misses(tight) > layout.shape_misses(first)
+    assert layout.az_candidates(first) == [AZ_PAIR]             # the pair really is tried
+    build, asked = layout.build, []
+    monkeypatch.setattr(layout, "build", lambda *a, **k: asked.append(k["decisions"].az_gap) or build(*a, **k))
     (b, data, _, probs, *_), line = shrink(chosen, guard, tmp_path)
+    assert asked[0] == ((*AZ_PAIR, float(mc.sibling_gap)),)     # 16px first, and refused
     kept = dict((g[:2], g[2]) for g in b.decisions.az_gap).get(AZ_PAIR, mc.az_gap)
     assert kept > mc.sibling_gap and az_gap(b) >= kept
     assert b.geom.rows["main"] - b.geom.groups["az1"].rect.y1 >= kept / 2
@@ -330,12 +335,24 @@ def crossing():
     return spec
 
 
-def test_a_redraw_whose_line_newly_runs_through_a_box_keeps_the_az_gap(tmp_path):
-    chosen, (b, data, *_), _ = final(crossing(), tmp_path)
-    assert chosen[0].geom.az_gaps
-    assert b.geom.rows["main"] - 34 > b.geom.groups["az1"].rect.y1       # the piece is still under the AZ
-    assert (0, "az1") not in layout.boxes_crossed(chosen[1])
-    assert not layout.boxes_crossed(data) - layout.boxes_crossed(chosen[1])
+def not_tried(spec, tmp_path, monkeypatch, what):
+    """The chosen drawing of `spec` has an AZ pair to try, and shrink_feedback leaves it as
+    chosen without a redraw, saying which keys place by coordinates."""
+    chosen, _, guard = layout.draw_selected(layout_spec.load(spec), "t.yaml", tmp_path / "first.svg")
+    assert layout.az_candidates(chosen[0]) == [AZ_PAIR]
+    monkeypatch.setattr(layout, "build", lambda *a, **k: pytest.fail("no redraw"))
+    assert shrink(chosen, guard, tmp_path) == (
+        chosen, f"az gap: not tried, the spec places {what} by coordinates")
+
+
+def test_a_raw_line_that_would_newly_run_through_a_box_gets_no_height_take_back(tmp_path, monkeypatch):
+    """crossing()'s line as a `raw` polyline: at the sibling gap its piece 34px above the
+    row would run through the upper AZ, and nothing compares raw lines across redraws."""
+    spec = crossing()
+    spec["edges"] = []
+    spec["raw"] = [{"layer": "above", "svg": '<polyline points="{mid.cx},{mid.y0} {mid.cx},{row.main-34} '
+                    '{far.cx},{row.main-34} {far.cx},{far.y0}" fill="none" stroke="#545B64"/>'}]
+    not_tried(spec, tmp_path, monkeypatch, "raw")
 
 
 def placed_badge():
@@ -347,18 +364,46 @@ def placed_badge():
     return spec
 
 
-def test_a_redraw_that_moves_a_line_from_under_its_placed_badge_keeps_the_az_gap(tmp_path):
-    import rules
-    chosen, (b, data, *_), _ = final(placed_badge(), tmp_path)
-    assert chosen[0].geom.az_gaps
+def test_a_placed_badge_beside_a_raw_line_gets_no_height_take_back(tmp_path, monkeypatch):
+    """A step badge placed by a point just above its line, and a raw vertical line beside
+    it that joins the line's net: a redraw moves the line from under the badge, and the
+    raw line keeps the badge "by its net"."""
+    spec = placed_badge()
+    spec["cols"][2] = {"id": "side", "min_gap_before": 180}
+    spec["raw"] = [{"layer": "above", "svg": '<line x1="214" y1="{row.az2}" x2="214" y2="338" stroke="#545B64"/>'}]
+    not_tried(spec, tmp_path, monkeypatch, "raw, step_at")
 
-    def off(draft):
-        d = rules.Drawn.parse(draft)
-        return d.points(d.edge_paths[0][0])[0][1] - d.badges[0][0][0][3]     # line y − badge bottom
 
-    assert 0 <= off(chosen[1]) <= 8 and off(data) == pytest.approx(off(chosen[1]))
-    assert layout.placed_by_line(chosen[0], chosen[1]) == {(0, "badge", 0)}
-    assert layout.placed_by_line(b, data) == {(0, "badge", 0)}
+def test_a_line_by_points_gets_no_height_take_back(tmp_path, monkeypatch):
+    not_tried(crossing(), tmp_path, monkeypatch, "points")
+
+
+def test_coordinate_placed_names_each_key_once():
+    assert layout.coordinate_placed(layout_spec.load(beside())) == []
+    spec = beside()
+    spec["edges"][0]["label_at"] = {"x": "mid.cx", "y": "mid.y0-20"}
+    spec["nodes"].append({"id": "pin", "icon": EC2, "label": "Pinned", "in": "vpc", "xy": ["mid.cx+120", "mid.cy"]})
+    assert layout.coordinate_placed(layout_spec.load(spec)) == ["label_at", "xy"]
+    spec = beside()
+    for e in spec["edges"]:
+        e["label_at"] = "left"                          # a side word is the router's to place
+    assert layout.coordinate_placed(layout_spec.load(spec)) == []
+
+
+def test_a_document_at_its_target_that_places_by_coordinates_keeps_its_row_room(tmp_path, monkeypatch):
+    spec = two_rows()
+    spec["raw"] = [{"layer": "above", "svg": '<line x1="{n1.cx}" y1="{n1.y1}" x2="{n1.cx}" y2="{m1.y0}" stroke="#545B64"/>'}]
+    tall = Requirement("y", "row:r1", "row:r2", 400.0, "test: room a round added", "edge:0")
+    _, wide, guard = widened(spec, tmp_path, tall)
+    monkeypatch.setattr(layout, "build", lambda *a, **k: pytest.fail("no redraw"))
+    assert shrink(wide, guard, tmp_path) == (
+        wide, "feedback: room on y not taken back, the spec places raw by coordinates")
+
+
+def test_boxes_crossed_names_the_boxes_a_line_runs_through(tmp_path):
+    chosen, _, _ = layout.draw_selected(layout_spec.load(beside()), "t.yaml", tmp_path / "first.svg")
+    crossed = layout.boxes_crossed(chosen[1])
+    assert {(0, "az1"), (1, "az2")} <= crossed and not {(0, "az2"), (1, "az1")} & crossed
 
 
 def test_a_redraw_with_a_label_pushed_off_its_side_keeps_the_az_gap(tmp_path):
