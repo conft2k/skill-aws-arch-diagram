@@ -635,8 +635,17 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
   canvas instead. On the engine path the usual causes are in the spec: a column shared
   by boxes of unrelated rows (each row's widest needs widen the others; the engine splits
   such a column when that makes the drawing narrower, and says `compact: … not split,
-  <why>` when it does not: then give them their own columns), a box spanning a column of a node it does not hold, and a
-  `min_gap_before` no longer needed (layout_spec.md, "Top level" and "groups"). The diagram should fill its canvas with ≤24px outer margin. Only the
+  <why>` when it does not: then give them their own columns), a box spanning a column of a node it does not hold, a
+  `min_gap_before` no longer needed (layout_spec.md, "Top level" and "groups"), and, for
+  height, a box that starts lower than it has to. When two boxes sit side by side under a
+  box above them (Network beside Workload under Shared Services), put each one's first
+  node on the first row the other uses. A box whose first node sits a row lower starts
+  lower, so it ends lower, and the drawing gets taller by that row. Nothing gains from
+  it. On the DNS test, moving the hosted zone from the TGW's row to the TGW route table's
+  row took 93px off a 1534px drawing (6%), with the same width and text size. Width is
+  the scarcer side in a document, because it sets the text size. Don't buy height with
+  width: a box made shorter by turning its stacked AZs side by side widens the drawing
+  and lowers the text. Keep the stack, and take the height back where nothing is lost. The diagram should fill its canvas with ≤24px outer margin. Only the
   rules that need room get it: ≥8px around an IGW/VGW mask, ≥8px between labels and
   borders, and a gap between AZ rows tall enough for a load balancer and its label.
 - **Text size.** Labels must stay readable when the diagram is scaled down into a doc

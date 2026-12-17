@@ -252,7 +252,7 @@ Then confirm the details with the engine's lines:
    or an empty quadrant, is a plain defect: in a document it also costs text size,
    since the width sets it. Clear it in the spec when a change can (move the node that
    holds a track open, drop an empty row or column, put a box under the one it hangs
-   from), as one of the tuning runs. On the draft path also run
+   from, start side-by-side boxes on the same row), as one of the tuning runs. On the draft path also run
    `references/draft_path.md`, "Draft-path checks".
 
 After `Layout OK` with no `rule:` line, change the drawing only for what the cold read and
