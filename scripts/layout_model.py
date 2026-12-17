@@ -733,6 +733,10 @@ class Spec:
     # (col a, col b, px): b − a ≥ px on x. Not a spec key: layout.compact_tracks sets it on a
     # split spec (layout_split) to give a label its room back between two columns
     col_gaps: Tuple[Tuple[str, str, float], ...] = ()
+    # Edge.n of the one-sided lines the router may draw with one bend (layout_route rule 0).
+    # Not a spec key: layout.fewer_bends sets it on a copy of the spec and keeps that
+    # drawing only when the whole of it is no worse than the one drawn without
+    one_bend: frozenset = frozenset()
     # Not a spec key: False once layout_solve.solve found the gap between two overlays beside
     # each other contradictory and drew the spec without it (kept on the spec, so every
     # later solve of it and of its copies draws the same way)

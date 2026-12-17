@@ -3071,8 +3071,167 @@ def draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
     guarded repair when the check still has problems, then rule-checked selection
     (draw_selected); the same again with its columns split when that is narrower and no
     worse (compact_tracks); the AZ gaps and the room of its feedback rounds it does not need
-    taken back (shrink_feedback); then center-in-box.
+    taken back (shrink_feedback); then center-in-box. A spec with one-sided lines that could
+    bend once is drawn that way too, and that drawing kept when it is no worse (fewer_bends).
     Returns (result, selection lines, rule guard); result as render_readable's."""
+    chosen = _draw_final(spec, source, scratch, no_check)
+    return chosen if no_check else fewer_bends(spec, chosen, source, scratch)
+
+
+ONE_BEND_BUILDS = 4    # drawings fewer_bends may spend on one spec: all its sets at once, then set by set
+
+
+def bend_counts(data: bytes) -> Dict[int, int]:
+    """Corners of each edge's drawn connector(s), by Edge.n."""
+    import rules
+    d = rules.Drawn.parse(data)
+    out = {}
+    for n, pids in d.edge_paths.items():
+        k = 0
+        for pid in pids:
+            pts = d.points(pid)
+            for a, c, e in zip(pts, pts[1:], pts[2:]):
+                k += abs((c[0] - a[0]) * (e[1] - c[1]) - (c[1] - a[1]) * (e[0] - c[0])) > 1e-6
+        out[n] = k
+    return out
+
+
+def fewer_bends(spec: Spec, chosen, source: str, scratch: Path):
+    """The chosen drawing of `spec` (_draw_final's triple), or the same spec drawn with its
+    one-sided lines bent once (layout_route rule 0, Spec.one_bend) when that drawing is no
+    worse as a whole.
+
+    The router swaps such a line after its own tests, which see that line only. What the
+    swap does elsewhere — a `points` branch that ended on the old line, another line's
+    label on the new piece, a crossing that now reads as a junction, a third line across
+    the gap of two others, a header band — shows in the finished drawing, so the decision
+    is made there: the spec goes through the whole of _draw_final again with the lines
+    named, and that drawing replaces the chosen one only when it has fewer bends on the
+    named lines and no line with more, a canvas no larger on either side, text no smaller
+    (sizes above the target count as the target), no more check problems in all or of any
+    one kind, no more rule violations, no worse complete verdict, no new tier-0 violation
+    identity, no more solve warnings, refused or missed shapes or labels on their line, no
+    line end off what it was on and no badge newly unclear (placement_lost), no warning
+    of a new kind on any line and no line newly through a box (redraw_lost).
+
+    All the sets that change together (layout_route.one_bend_groups) are tried at once;
+    when that drawing is refused and there is more than one set, they are tried one after
+    the other, each on top of those kept. At most ONE_BEND_BUILDS drawings, in the order
+    of the spec's lines: deterministic. A spec with no such line costs one topology pass,
+    one whose lines the router's own tests all refuse on the chosen geometry one routing pass.
+    Returns _draw_final's triple, a `bends:` line added to the selection."""
+    groups = layout_route.one_bend_groups(spec)
+    if not groups:
+        return chosen
+    target = drawn_text(chosen[0][0].spec, chosen[0][1])[0][2]
+
+    def hard(vs):
+        return {(v.rule, v.code, frozenset(v.owners)) for v in vs if v.tier == 0}
+
+    def judge(cand, cur, named):
+        """None when `cand` may replace `cur`, else why not."""
+        (cb, cd, _, cp, *_), _, guard = cand
+        (b, data, _, probs, *_), _, rule_guard = cur
+        try:
+            new_bends, old_bends = bend_counts(cd), bend_counts(data)
+        except Exception:  # noqa: BLE001 — unreadable drafts: keep the drawing as chosen
+            return "the drafts could not be compared"
+        if any(new_bends.get(n, 0) > k for n, k in old_bends.items()):
+            return "a line bends more often"
+        if sum(new_bends.get(n, 0) for n in named) >= sum(old_bends.get(n, 0) for n in named):
+            return "no one-bend line there is clean"
+        if cb.geom.canvas_w > b.geom.canvas_w + 1e-9 or cb.geom.canvas_h > b.geom.canvas_h + 1e-9:
+            return "its canvas is larger"
+        new_size, old_size = drawn_text(cb.spec, cd)[0][0], drawn_text(b.spec, data)[0][0]
+        if min(new_size, target) < min(old_size, target) - 1e-9:
+            return "its text is smaller"
+        if problem_count(cp) > problem_count(probs) or Counter(p.iss.kind for p in cp) - Counter(
+                p.iss.kind for p in probs):
+            return "it has more check problems"
+        if bool(slide_problem(cb.spec, cd)) > bool(slide_problem(b.spec, data)):
+            return "it is too small on its slide"
+        if shape_misses(cb) > shape_misses(b) or sum(REFUSED in w for w in cb.warnings) > sum(
+                REFUSED in w for w in b.warnings):
+            return "more lines miss their shape"
+        if len(labels_on_line(cb)) > len(labels_on_line(b)):
+            return "a label lands on its line"
+        if len(cb.geom.warnings) > len(b.geom.warnings):
+            return "it has more solve warnings"
+        lost = placement_lost(b, data, cb, cd) or redraw_lost(b, data, cb, cd)
+        if lost:
+            return lost
+        before = rule_guard.verdict(b, data, probs, enabled=False)
+        after = guard.verdict(cb, cd, cp, enabled=False)
+        old, new = rule_guard.check(b.spec, b.geom, data), guard.check(cb.spec, cb.geom, cd)
+        if before is None or after is None or old is None or new is None:
+            return "the rule checker did not run"
+        if after > before:
+            return f"it scores worse ({tuple(before)} → {tuple(after)})"
+        if len(new) > len(old) or Counter(v.rule for v in new) - Counter(v.rule for v in old):
+            return "it has more rule violations"
+        if hard(new) - hard(old):
+            return "it adds a tier-0 violation"
+        return None
+
+    def draw(named):
+        try:
+            return _draw_final(dataclasses.replace(spec, one_bend=frozenset(named)), source, scratch, False)
+        except M.LayoutError:
+            return None
+
+    def attempt(named, cur):
+        cand = draw(named)
+        return cand, ("the spec does not solve that way" if cand is None else judge(cand, cur, named))
+
+    everything = [n for g in groups for n in g]
+    # the router's own tests on the chosen drawing's geometry (one routing pass): when
+    # they pass no line there, the spec is not drawn again
+    b0 = chosen[0][0]
+    kw = {k: v for k, v in (("avoid_headers", b0.avoid_headers), ("stems", b0.decisions.stems),
+                            ("steps", b0.decisions.steps)) if v}
+    with layout_text.font_context(b0.spec.font_factor, b0.spec.font_steps):
+        els, _ = layout_route.draw(dataclasses.replace(b0.spec, one_bend=frozenset(everything)), b0.geom,
+                                   dict(b0.decisions.skip), **kw)
+
+    def corners(elements):
+        return {e.owner: len(str(e.attrs.get("points", "")).split()) for e in elements
+                if e.kind in ("line", "polyline") and e.owner in {M.edge_eid(n) for n in everything}}
+    if corners(els) == corners(b0.elements):
+        result, selection, rule_guard = chosen
+        names = ", ".join(_where_edge(spec, n) for n in everything)
+        return result, selection + [f"bends: {names} not drawn with one bend, no one-bend line there is clean"], rule_guard
+    budget = ONE_BEND_BUILDS - 1
+    best, why = attempt(everything, chosen)
+    kept = everything if why is None else []
+    if why is not None and len(groups) > 1:
+        best = None
+        for g in groups:
+            if budget <= 0 or sorted(kept + g) == sorted(everything):
+                break
+            budget -= 1
+            cand, w = attempt(kept + g, best or chosen)
+            if w is None:
+                best, kept = cand, kept + g
+    if not kept:
+        result, selection, rule_guard = chosen
+        names = ", ".join(_where_edge(spec, n) for n in everything)
+        return result, selection + [f"bends: {names} not drawn with one bend, {why}"], rule_guard
+    result, selection, rule_guard = best
+    old_bends, new_bends = bend_counts(chosen[0][1]), bend_counts(result[1])
+    took = [n for n in kept if new_bends.get(n, 0) < old_bends.get(n, 0)]
+    line = (f"bends: {', '.join(_where_edge(spec, n) for n in took)} drawn with one bend, into the free end's "
+            f"facing side (the drawing is no worse than with two; give both sides, `shape` or `bend_x` / "
+            f"`bend_y` to hold the two-bend shape)")
+    return result, selection + [line], rule_guard
+
+
+def _where_edge(spec: Spec, n: int) -> str:
+    """edges[i] a OP b of Edge.n, as the router names a line."""
+    return layout_route._where(next(e for e in spec.edges if e.n == n))
+
+
+def _draw_final(spec: Spec, source: str, scratch: Path, no_check: bool = False):
+    """draw_final without fewer_bends: the spec as given (Spec.one_bend included)."""
     result, selection, rule_guard = draw_selected(spec, source, scratch, no_check)
     if not no_check:
         result, selection, rule_guard = compact_tracks(spec, (result, selection, rule_guard), source, scratch)
