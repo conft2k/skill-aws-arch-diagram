@@ -286,7 +286,8 @@ def test_diagonal_overlays_on_one_x_are_parted_on_y(tmp_path):
     groups = [CLOUD, {"id": "up", "type": "generic", "over": ["x"]}, {"id": "down", "type": "generic", "over": ["y"]}]
     b, svg = draw(doc(groups, [node("x", ["a", "r1"]), node("y", ["b", "r2"])], ["a", "b"], ["r1", "r2"]), tmp_path)
     assert b5(b, svg) == []
-    assert max(gap_between(b, "up", "down", "x"), gap_between(b, "up", "down", "y")) >= K.MODES["document"].sibling_gap
+    assert b.geom.cols["a"] == b.geom.cols["b"]
+    assert gap_between(b, "up", "down", "y") >= K.MODES["document"].sibling_gap
 
 
 def test_overlays_with_interleaved_members_get_no_side(tmp_path):
@@ -302,3 +303,35 @@ def test_overlays_with_interleaved_members_get_no_side(tmp_path):
     b, svg = draw(doc(groups, nodes, ["a", "b", "c"], ["r1", "r2", "r3"]), tmp_path)
     wide, tall = b.geom.groups["wide"].rect, b.geom.groups["tall"].rect
     assert tall.y0 < wide.y0 < wide.y1 < tall.y1 and wide.x0 <= tall.x0 < wide.x1     # they cross
+
+
+IGW = "resource/Amazon-VPC_Internet-Gateway"
+
+
+def test_overlays_of_gateways_on_one_border_get_no_gap_on_that_axis(tmp_path):
+    """Gateways `on:` one VPC border share one x whatever their columns: an overlay around
+    the ones at [a, r1] and [a, r3] and one around the one at [b, r2] are not left / right
+    of each other. A gap from the column order made a 96px cycle (no drawing)."""
+    def gw(i, col, row):
+        return {"id": i, "icon": IGW, "label": i.upper(), "on": "vpc", "at": [col, row]}
+    spec = doc([CLOUD, {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                {"id": "A", "type": "generic", "over": ["g1", "g3"]}, {"id": "B", "type": "generic", "over": ["g2"]}],
+               [gw("g1", "a", "r1"), gw("g3", "a", "r3"), gw("g2", "b", "r2"), node("e", ["c", "r2"], "vpc")],
+               ["a", "b", "c"], ["r1", "r2", "r3"])
+    b, svg = draw(spec, tmp_path)
+    A, B = b.geom.groups["A"].rect, b.geom.groups["B"].rect
+    assert A.x0 <= B.x0 and B.x1 <= A.x1 and A.y0 < B.y0 and B.y1 < A.y1      # B inside A, as before
+
+
+def test_a_diagonal_pair_apart_on_x_the_other_way_round_gets_nothing_on_y(tmp_path):
+    """`dx: 350` draws the first column's node right of the second column's: the boxes are
+    apart on x already, so the rows stay where they are without the overlays."""
+    def spec(over):
+        groups = [CLOUD] + ([{"id": "up", "type": "generic", "over": ["x"]},
+                             {"id": "down", "type": "generic", "over": ["y"]}] if over else [])
+        return doc(groups, [node("x", ["a", "r1"], dx=350), node("y", ["b", "r2"])], ["a", "b"], ["r1", "r2"])
+    b, svg = draw(spec(True), tmp_path)
+    plain, _ = draw(spec(False), tmp_path)
+    assert gap_between(b, "down", "up", "x") >= K.MODES["document"].sibling_gap
+    assert b.geom.rows["r2"] - b.geom.rows["r1"] == plain.geom.rows["r2"] - plain.geom.rows["r1"]
+    assert b5(b, svg) == []

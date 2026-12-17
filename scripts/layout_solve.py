@@ -1325,30 +1325,44 @@ class _Model:
                 side[ax] = None if r is None or m is None else lo if r[1] < m[0] else hi if r[0] > m[1] else None
             if side["x"] or side["y"]:
                 out.append((it, side["x"], side["y"]))
-        return out + self._overlay_beside_overlays(g, span)
+        return out + self._overlay_beside_overlays(g)
 
-    def _overlay_span(self, g):
+    def _overlay_span(self, g, drawn=False):
         """The tracks an overlay's members take, per axis: (first, last), None when one
-        member's track is not known on that axis (an `xy` member, a flow track)."""
-        rng = {"x": [self.node_rng(m, "x") for m in g.over], "y": [self.node_rng(m, "y") for m in g.over]}
-        return {ax: (min(r[0] for r in rs), max(r[1] for r in rs)) if rs and None not in rs else None
-                for ax, rs in rng.items()}
+        member's track is not known on that axis (an `xy` member, a flow track). drawn=True:
+        None too when a member is not drawn at its track on that axis — a gateway `on:` a
+        box border sits at that border whatever its column (two on one border share one x),
+        a `dx` / `dy` moves it off the track — so the track order says nothing of the order
+        on the page."""
+        out = {}
+        for ax in "xy":
+            rs = [self.node_rng(m, ax) for m in g.over]
+            if drawn:
+                for m in g.over:
+                    n = self.spec.nodes[m]
+                    pinned = n.on is not None and ((n.side or "left") in ("left", "right")) == (ax == "x")
+                    if pinned or (n.dx if ax == "x" else n.dy):
+                        rs.append(None)
+            out[ax] = (min(r[0] for r in rs), max(r[1] for r in rs)) if rs and None not in rs else None
+        return out
 
-    def _overlay_beside_overlays(self, g, span):
+    def _overlay_beside_overlays(self, g):
         """The overlays declared before this one that sit beside it, as _overlay_beside_boxes
-        gives boxes: [(item, x side, y side)]. A side is set only when every member of the
-        one lies on tracks before every member of the other on that axis, so the gap follows
-        the order the tracks already have and adds no cycle. Overlays whose members
-        interleave on both axes (one around the other's, or the same members) have no side
-        and are left as drawn; R-border B5 reports them. Each pair is taken once, from the
-        later overlay."""
+        gives boxes: [(item, x side, y side)]. Each axis is judged on its own: a side is set
+        only when every member of both is drawn at its track on that axis (_overlay_span,
+        drawn) and every member of the one lies on tracks before every member of the other,
+        so the gap follows the order the tracks already have and adds no cycle. An axis
+        where the members interleave, or where one is not drawn at its track, gets no side;
+        a pair with no side on either axis (one around the other's members, a cross, the
+        same members) is left as drawn. Each pair is taken once, from the later overlay."""
+        span = self._overlay_span(g, drawn=True)
         out = []
         for o in self.overlays:
             if o is g:
                 break
             if not o.over or not g.over:
                 continue
-            os_ = self._overlay_span(o)
+            os_ = self._overlay_span(o, drawn=True)
             side = {}
             for ax, (lo, hi) in (("x", "LR"), ("y", "TB")):
                 r, m = os_[ax], span[ax]
@@ -1684,11 +1698,11 @@ class _Model:
                     it = self.item_node(ids[ks[-1] + 1])
                     self.add("y", gr, self.lo(it, "y"), mc.box_node_gap, f"overlay {gid} above {it.nid}", own)
             for it, xside, side in self._overlay_beside_boxes(g):
-                if xside and side:
-                    # diagonal: apart on x already (the solved x) → nothing to add; else on y
+                if side and (xside or self.spec.groups[it.gid].overlay):
+                    # diagonal, or another overlay (its x side may be unknown: a `dx` member):
+                    # apart on x already (the solved x, either way round) → nothing to add
                     ol, orr = xv[f"group:{it.gid}.L"], xv[f"group:{it.gid}.R"]
-                    if (orr + mc.sibling_gap <= L if xside == "L"
-                            else xv[f"group:{gid}.R"] + mc.sibling_gap <= ol):
+                    if orr + mc.sibling_gap <= L or xv[f"group:{gid}.R"] + mc.sibling_gap <= ol:
                         continue
                 if side == "T":
                     self.add("y", self.hi(it, "y"), gl, mc.sibling_gap, f"overlay {gid} below {it.key}", own)
