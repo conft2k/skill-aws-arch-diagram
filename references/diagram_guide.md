@@ -622,19 +622,23 @@ a target group spanning the AZs with a zonal EC2 instance in each (it is
 - **Align icons on a grid.** Same y for a horizontal tier, same x for a vertical tier.
   Even spacing. Misaligned icons look amateurish.
 - **Fewest bends the ends allow.** A reader follows a line by its turns, and every extra
-  turn is one more place to lose it. Draw each connector with the fewest bends its ends
-  allow:
-  - straight when the icons share a row or a column;
-  - one bend (an L) when they sit diagonally and the corner is clear;
-  - two bends only when something needs them: a corner that would land on a box title
-    or an icon, or a side entry that keeps a tier reading left to right (a HVH into the
-    side of the next tier's node).
-  Story comes before the bend count: do not turn a line into a node's top or bottom only
-  to save a bend when the flow reads by side entries. On the engine path, give
-  `from_side` / `to_side` only for the end whose side matters. The other end's side is
-  the router's to choose, and it takes the one-bend shape when that is clean
-  (layout_spec.md, "edges"). A side hint on both ends fixes the shape, so give both
-  only when you mean that shape.
+  turn is one more place to lose it. Keep the nodes where they are, and among the routes
+  whose every segment stays clear draw the one with the fewest bends. A clear segment
+  crosses no icon, label or box title, and passes no node it would seem to connect to.
+  - Straight when the icons share a row or a column and the segment between them is clear.
+  - One bend (an L) when they sit diagonally and both segments are clear.
+  - Two bends only when something needs them: a segment that would cross an icon or a
+    title, or a side entry that keeps a tier reading left to right (a HVH into the side of
+    the next tier's node).
+  Story comes before the bend count. Do not turn a line into a node's top or bottom only
+  to save a bend when the flow reads by side entries. A hub's lines are judged as a set:
+  its mirrored spokes (layout_spec.md, "edges", hub symmetry and the VHV fan) keep their
+  shared shape even where one of them alone could bend once.
+  On the engine path, give `from_side` / `to_side` only for the end whose side matters.
+  The router chooses the other end's side and takes the one-bend shape when that is clean
+  (layout_spec.md, "edges"). Give both only when both ends' directions matter. Even then
+  the router may refuse the requested shape when it is blocked and say why
+  (`refusing the requested …`), so check the drawn line in the render.
 - **Label everything.** Every icon gets a product-name label. Every connector that
   isn't obvious gets a verb/protocol label ("HTTPS", "invoke", "read/write").
 - **No filler text.** Never write a caption into an empty container to make it look
