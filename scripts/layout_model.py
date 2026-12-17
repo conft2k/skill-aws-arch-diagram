@@ -733,6 +733,10 @@ class Spec:
     # (col a, col b, px): b − a ≥ px on x. Not a spec key: layout.compact_tracks sets it on a
     # split spec (layout_split) to give a label its room back between two columns
     col_gaps: Tuple[Tuple[str, str, float], ...] = ()
+    # Not a spec key: False once layout_solve.solve found the gap between two overlays beside
+    # each other contradictory and drew the spec without it (kept on the spec, so every
+    # later solve of it and of its copies draws the same way)
+    overlay_pair_gap: bool = True
 
     @property
     def const(self) -> K.Mode:

@@ -335,3 +335,65 @@ def test_a_diagonal_pair_apart_on_x_the_other_way_round_gets_nothing_on_y(tmp_pa
     assert gap_between(b, "down", "up", "x") >= K.MODES["document"].sibling_gap
     assert b.geom.rows["r2"] - b.geom.rows["r1"] == plain.geom.rows["r2"] - plain.geom.rows["r1"]
     assert b5(b, svg) == []
+
+
+def pinned_columns(a_over, b_over, **second):
+    """Columns a and b share one x: a gateway of each sits on the VPC's left border (the
+    VPC's content is in c). Plain EC2s on a and b, outside the VPC, in two overlays."""
+    def gw(i, col, row):
+        return {"id": i, "icon": IGW, "label": i.upper(), "on": "vpc", "at": [col, row]}
+    ec2 = {"x": ["a", "r1"], "y": ["b", "r2"], "z": ["a", "r3"]}
+    nodes = [node(i, at, **(second if i == "y" else {})) for i, at in ec2.items() if i in a_over + b_over]
+    return doc([CLOUD, {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                {"id": "A", "type": "generic", "over": a_over}, {"id": "B", "type": "generic", "over": b_over}],
+               nodes + [gw("g1", "a", "r5"), gw("g2", "b", "r6"), node("e", ["c", "r5"], "vpc")],
+               ["a", "b", "c"], ["r1", "r2", "r3", "r4", "r5", "r6"])
+
+
+def test_a_pair_with_a_moved_member_is_left_out(tmp_path):
+    """The second review's repro: `dy: 1` on the second EC2 left x as the only axis, and x
+    is one for both columns — a 96px cycle (no drawing). A pair with a member placed by
+    `xy`, moved by `dx` / `dy` or `on:` a border gets no gap at all."""
+    spec = pinned_columns(["x"], ["y"], dy=1)
+    import layout_solve
+    assert layout_solve.overlay_pairs(layout_spec.load(spec)) == []
+    b, svg = draw(spec, tmp_path)
+    assert layout_solve.OVERLAY_PAIR_DROPPED not in b.geom.warnings
+    assert b.geom.cols["a"] == b.geom.cols["b"]
+
+
+def test_a_contradictory_pair_gap_is_dropped_and_the_spec_still_draws(tmp_path):
+    """Plain members, so the pair is a candidate: A over [a, r1] and [a, r3], B over
+    [b, r2], left of each other by their columns — which share one x. The solve fails with
+    the gap, is run again without it, and says so."""
+    import layout_solve
+    spec = pinned_columns(["x", "z"], ["y"])
+    sp = layout_spec.load(spec)
+    assert layout_solve.overlay_pairs(sp) == [("B", "A")]
+    b, svg = draw(spec, tmp_path)
+    assert b.spec.overlay_pair_gap is False
+    assert layout_solve.OVERLAY_PAIR_DROPPED in b.geom.warnings
+    A, B = b.geom.groups["A"].rect, b.geom.groups["B"].rect
+    assert A.x0 <= B.x0 and B.x1 <= A.x1 and A.y0 < B.y0 and B.y1 < A.y1      # B inside A, as on 0483bda
+
+
+def test_an_error_of_the_spec_itself_is_not_hidden():
+    """No overlay pair in the spec: a contradiction raises as it did. With a pair: the
+    error raised is the one of the solve without the pair gap."""
+    import layout_route
+    from layout_model import Requirement, SolveError
+    for groups in ([CLOUD], [CLOUD, {"id": "up", "type": "generic", "over": ["x"]},
+                             {"id": "down", "type": "generic", "over": ["y"]}]):
+        sp = layout_spec.load(doc(groups, [node("x", ["a", "r1"]), node("y", ["a", "r2"])], ["a"], ["r1", "r2"]))
+        bad = [Requirement("y", "row:r1", "row:r2", 500.0, "test far", "node:x"),
+               Requirement("y", "row:r2", "row:r1", -100.0, "test near", "node:y")]
+        with pytest.raises(SolveError) as e:
+            layout_solve_solve(sp, layout_route.plan(sp) + bad)
+        assert "test far" in str(e.value) or "test near" in str(e.value)
+        assert "overlay down" not in str(e.value)
+        assert sp.overlay_pair_gap is (len(groups) == 1)
+
+
+def layout_solve_solve(sp, reqs):
+    import layout_solve
+    return layout_solve.solve(sp, reqs)

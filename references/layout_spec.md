@@ -223,16 +223,18 @@ two workload accounts and a Network account this way.
   inbound and an outbound endpoint box in adjacent columns of one subnet; two boxes around
   the EC2s of two consecutive rows). No `min_gap_before` is needed for either. Between two
   overlays the gap is decided per axis: on x when all members of one lie on columns left
-  of all the other's, on y when all lie on rows above. An axis is left out when the members
-  interleave on it, or when a member is not drawn at its track on it: `xy`, a flow row
-  (its column) or flow column (its row), a gateway `on:` a left / right border (x), `dx`
-  (x) / `dy` (y). So nodes on two flow rows, columns unknown, still get the gap on y. A
-  pair with a side on both axes (diagonal) is kept apart on one only, and gets nothing
-  when the drawn boxes are already apart on x. A pair with no axis left (a row overlay
-  crossed by a column overlay, the same members, one box around the other's members) gets
-  no gap. R-border B5 reports such a pair only when it meets B5's own condition: borders
-  of two boxes that are not nested, closer than 8px along a stretch. A cross whose
-  parallel borders are 8px or more apart is not reported.
+  of all the other's, on y when all lie on rows above; an axis where the members
+  interleave, or where a member is on a flow track, is left out. A pair with a side on
+  both axes (diagonal) is kept apart on one only, and gets nothing when the drawn boxes
+  are already apart on x. Two overlays get no gap from each other when a member of either
+  is placed by `xy`, moved by `dx` / `dy` or sits `on:` a border (its place on the page is
+  not its track's), or when no axis is left (a row overlay crossed by a column overlay,
+  the same members, one box around the other's members). When the gap contradicts the
+  rest of the drawing (two columns that gateways pin to one border), the engine draws the
+  spec without any overlay-pair gap and warns `overlays: the gap between overlays beside
+  each other … was dropped`. R-border B5 reports a pair without a gap only when it meets
+  B5's own condition: borders of two boxes that are not nested, closer than 8px along a
+  stretch. A cross whose parallel borders are 8px or more apart is not reported.
   Members in nested containers (one member's group holds another's: an EC2 in a subnet
   of the VPC and CloudWatch in the Region outside it) stay one box when that box can be
   drawn, stretching across the borders between (an EC2 in a subnet, one beside the subnet
