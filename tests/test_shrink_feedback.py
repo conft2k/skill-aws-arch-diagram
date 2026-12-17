@@ -156,3 +156,155 @@ def test_a_redraw_with_a_badge_newly_unclear_keeps_the_room(tmp_path, monkeypatc
 
     monkeypatch.setattr(layout, "build", unclear)
     assert shrink(wide, guard, tmp_path) == (wide, None)
+
+
+# AZ gaps and height: a document's AZ gap is a starting value, and height alone is a gain
+
+AZ_PAIR = ("az1", "az2")
+
+
+def stacked(col="side", edges=(), cols=("app", "side"), mode="document", mid="Resolver"):
+    """A VPC with two stacked AZ boxes (an EC2 each on `app`) and a node of the VPC on the
+    row between them, on `col`."""
+    return {"name": "t", "mode": mode, "cols": list(cols), "rows": ["az1", "main", "az2"],
+            "groups": [{"id": "cloud", "type": "cloud"},
+                       {"id": "vpc", "type": "vpc", "label": "VPC", "in": "cloud"},
+                       {"id": "az1", "type": "az", "label": "Availability Zone 1", "in": "vpc"},
+                       {"id": "az2", "type": "az", "label": "Availability Zone 2", "in": "vpc"}],
+            "nodes": [{"id": "e1", "icon": EC2, "label": "EC2", "in": "az1", "at": ["app", "az1"]},
+                      {"id": "e2", "icon": EC2, "label": "EC2", "in": "az2", "at": ["app", "az2"]},
+                      {"id": "mid", "icon": EC2, "label": mid, "in": "vpc", "at": [col, "main"]}],
+            "edges": list(edges)}
+
+
+def beside():
+    """The node beside the AZ boxes, a labelled line to each EC2: nothing is in the gap."""
+    return stacked(edges=[{"e": "mid -> e1", "label": "HTTPS"}, {"e": "mid -> e2", "label": "HTTPS"}])
+
+
+def through():
+    """An endpoint's box over both EC2s, and its line to the node beside the AZ boxes: the
+    line leaves the box between the AZs, past a second column of theirs, with a label and
+    a step badge that need room there."""
+    spec = stacked(cols=("app", "db", "side"), edges=[{"e": "inb -> mid", "step": 1, "label": "DNS query"}])
+    spec["groups"].append({"id": "inb", "type": "generic", "label": "Inbound endpoint", "over": ["e1", "e2"]})
+    spec["nodes"] += [{"id": f"d{i}", "icon": EC2, "label": "Database", "in": f"az{i}", "at": ["db", f"az{i}"]}
+                      for i in (1, 2)]
+    spec["note"] = {"summary": "One step.", "steps": [["endpoint → Resolver:", "an ENI per AZ"]]}
+    return spec
+
+
+def az_gap(b):
+    return b.geom.groups["az2"].rect.y0 - b.geom.groups["az1"].rect.y1
+
+
+def test_an_az_gap_nothing_needs_is_taken_back(tmp_path):
+    mc = layout_spec.load(beside()).const
+    chosen, _, guard = layout.draw_selected(layout_spec.load(beside()), "t.yaml", tmp_path / "first.svg")
+    first = chosen[0]
+    assert az_gap(first) == pytest.approx(mc.az_gap) and first.geom.az_gaps == ((AZ_PAIR, mc.az_gap),)
+    assert layout.drawn_text(first.spec, chosen[1])[0][0] >= layout.drawn_text(first.spec, chosen[1])[0][2]
+    (b, data, _, probs, *_), line = shrink(chosen, guard, tmp_path)
+    assert az_gap(b) == pytest.approx(mc.sibling_gap)
+    assert b.decisions.az_gap == ((*AZ_PAIR, float(mc.sibling_gap)),)
+    assert b.geom.canvas_h == pytest.approx(first.geom.canvas_h - (mc.az_gap - mc.sibling_gap))
+    assert b.geom.canvas_w <= first.geom.canvas_w
+    assert layout.drawn_text(b.spec, data)[0][0] >= layout.drawn_text(first.spec, chosen[1])[0][0]
+    assert layout.problem_count(probs) <= layout.problem_count(chosen[3])
+    assert len(guard.check(b.spec, b.geom, data)) <= len(guard.check(first.spec, first.geom, chosen[1]))
+    assert line == (f"az gap: room between stacked AZ boxes taken back where the drawing holds without it "
+                    f"(az1 | az2 110 → 16; {int(first.geom.canvas_w)}×{int(first.geom.canvas_h)} → "
+                    f"{int(b.geom.canvas_w)}×{int(b.geom.canvas_h)})")
+
+
+def test_an_az_gap_a_line_with_its_label_and_badge_needs_is_kept_as_far_as_they_need(tmp_path):
+    import dataclasses
+    mc = layout_spec.load(through()).const
+    chosen, _, guard = layout.draw_selected(layout_spec.load(through()), "t.yaml", tmp_path / "first.svg")
+    first, used, skipped = chosen[0], chosen[5], chosen[6]
+    assert first.geom.az_gaps == ((AZ_PAIR, mc.az_gap),)
+    # with the sibling gap the line loses its shape and the check has more to say
+    tight = layout.build(first.spec, used, dict(skipped), first.nb.place, "t.yaml", avoid_headers=first.avoid_headers,
+                         decisions=dataclasses.replace(first.decisions, az_gap=((*AZ_PAIR, float(mc.sibling_gap)),)))
+    with layout_text.font_context(first.spec.font_factor, first.spec.font_steps):
+        tight_probs = guard.problems(layout.fixed_build(tight, tmp_path / "tight.svg", guard)[0])
+    assert tight.geom.canvas_h < first.geom.canvas_h
+    assert layout.problem_count(tight_probs) > layout.problem_count(chosen[3]) \
+        or layout.shape_misses(tight) > layout.shape_misses(first)
+    (b, data, _, probs, *_), line = shrink(chosen, guard, tmp_path)
+    kept = dict((g[:2], g[2]) for g in b.decisions.az_gap).get(AZ_PAIR, mc.az_gap)
+    assert kept > mc.sibling_gap and az_gap(b) >= kept
+    assert b.geom.rows["main"] - b.geom.groups["az1"].rect.y1 >= kept / 2
+    assert layout.problem_count(probs) <= layout.problem_count(chosen[3])
+    assert layout.shape_misses(b) <= layout.shape_misses(first)
+    assert not layout.badge_warnings(b) - layout.badge_warnings(first)
+    assert not layout.labels_on_line(b)
+    assert b.geom.canvas_w <= first.geom.canvas_w and b.geom.canvas_h <= first.geom.canvas_h
+
+
+@pytest.mark.parametrize("spec", [
+    stacked(col="app", edges=[{"e": "mid -> e1"}, {"e": "mid -> e2"}], mid="Application Load Balancer"),
+    dict(stacked(col="left", cols=("left", "app")),
+         nodes=stacked(col="left")["nodes"] + [{"id": "pin", "icon": EC2, "label": "Pinned", "in": "vpc",
+                                                "xy": ["col.app", "row.main"]}]),
+], ids=["on a column the AZ boxes cover", "an xy node outside the AZ boxes"])
+def test_an_az_gap_with_a_node_standing_in_it_is_not_tried(tmp_path, monkeypatch, spec):
+    chosen, _, guard = layout.draw_selected(layout_spec.load(spec), "t.yaml", tmp_path / "first.svg")
+    assert chosen[0].geom.az_gaps == () and az_gap(chosen[0]) >= chosen[0].spec.const.az_gap
+    monkeypatch.setattr(layout, "build", lambda *a, **k: pytest.fail("no redraw"))
+    assert shrink(chosen, guard, tmp_path) == (chosen, None)
+
+
+def test_a_slide_keeps_its_az_gap(tmp_path, monkeypatch):
+    chosen, _, guard = layout.draw_selected(layout_spec.load(stacked(mode="slide")), "t.yaml", tmp_path / "first.svg")
+    assert chosen[0].geom.az_gaps
+    build, seen = layout.build, []
+    monkeypatch.setattr(layout, "build", lambda *a, **k: seen.append(k["decisions"].az_gap) or build(*a, **k))
+    (b, *_), _ = shrink(chosen, guard, tmp_path)
+    assert not any(seen) and b.decisions.az_gap == ()
+
+
+def test_the_az_redraws_are_bounded(tmp_path, monkeypatch):
+    chosen, _, guard = layout.draw_selected(layout_spec.load(beside()), "t.yaml", tmp_path / "first.svg")
+    monkeypatch.setattr(layout, "shape_misses", lambda b: 0 if b is chosen[0] else 1)     # nothing passes
+    build, n = layout.build, []
+    monkeypatch.setattr(layout, "build", lambda *a, **k: n.append(1) or build(*a, **k))
+    assert shrink(chosen, guard, tmp_path) == (chosen, None)
+    steps = -(-(chosen[0].spec.const.az_gap - chosen[0].spec.const.sibling_gap) // layout.WIDEN)
+    assert 1 < len(n) <= min(layout.AZ_BUILDS, 1 + steps.bit_length())
+
+
+def two_rows():
+    """Two rows of three nodes in a document: narrow, so its text meets the target."""
+    spec = row(3)
+    spec["rows"] = ["r1", "r2"]
+    spec["nodes"] += [{"id": f"m{i}", "icon": EC2, "label": f"Lower {i}", "in": "cloud", "at": [f"c{i}", "r2"]}
+                      for i in (1, 2, 3)]
+    return spec
+
+
+def test_a_document_with_its_text_at_the_target_gets_the_height_back(tmp_path):
+    tall = Requirement("y", "row:r1", "row:r2", 400.0, "test: room a round added", "edge:0")
+    wide_x = room("c1", "c2", 400)
+    plain, wide, guard = widened(two_rows(), tmp_path, wide_x, tall)
+    actual, _, target, _ = layout.drawn_text(wide[0].spec, wide[1])[0]
+    assert actual >= target and wide[0].geom.canvas_h > plain.geom.canvas_h + 200
+    (b, data, _, probs, _, used, _), line = shrink(wide, guard, tmp_path)
+    assert b.geom.canvas_h == pytest.approx(plain.geom.canvas_h)
+    assert used == [wide_x]                 # width is no gain here: the room on x is not tried
+    assert b.geom.canvas_w == pytest.approx(wide[0].geom.canvas_w)
+    assert layout.drawn_text(b.spec, data)[0][0] >= actual
+    assert layout.problem_count(probs) <= layout.problem_count(wide[3])
+    assert line.startswith("feedback: ") and "1 dropped" in line
+
+
+def test_a_taken_back_az_gap_keeps_its_rows_between_the_boxes():
+    import layout_solve
+    for mode in ("document", "slide"):
+        spec = layout_spec.load(stacked(mode=mode))
+        mc = spec.const
+        for asked, got in ((0.0, mc.sibling_gap), (48.0, 48.0), (500.0, mc.az_gap)):
+            g = layout_solve.solve(spec, [], decisions=layout_solve.Decisions(az_gap=((*AZ_PAIR, asked),)))
+            top, bottom = g.groups["az1"].rect.y1, g.groups["az2"].rect.y0
+            assert bottom - top >= got - 1e-6 and g.az_gaps == ((AZ_PAIR, got),)
+            assert top + got / 2 - 1e-6 <= g.rows["main"] <= bottom - got / 2 + 1e-6
