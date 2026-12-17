@@ -354,9 +354,9 @@ def test_line_over_text_value_clears_the_warning_when_applied(tmp_path, capsys, 
     assert not any(line.startswith("rule: ") for line in again.splitlines()), again
 
 
-def test_numeric_bend_value_is_drawn_again_and_clears_the_warning(tmp_path, capsys):
-    # a plain-number bend_x (no author hint): the redraw sets it as the spec's Expr("num"), so
-    # it is verified and offered, not dropped as "cannot be drawn" (eb03 review)
+def middle_spec(tmp_path):
+    """A requested HVH whose middle piece runs over a caption; a bend_x the router finds
+    clears it. Its coordinates are for the v1.1 text sizes (tests/v11_type_tests.txt)."""
     import yaml
     source = tmp_path / "middle.layout.yaml"
     source.write_text(yaml.safe_dump({
@@ -367,6 +367,13 @@ def test_numeric_bend_value_is_drawn_again_and_clears_the_warning(tmp_path, caps
                   {"id": "m3", "icon": "service/AWS-Lambda", "label": "Text text text", "xy": [340, 245]},
                   {"id": "m4", "icon": "service/AWS-Lambda", "label": "MMMMMMMM", "xy": [286, 125]}],
         "edges": [{"e": "a -> b", "shape": "HVH"}]}))
+    return source
+
+
+def test_numeric_bend_value_is_drawn_again_and_clears_the_warning(tmp_path, capsys):
+    # a plain-number bend_x (no author hint): the redraw sets it as the spec's Expr("num"), so
+    # it is verified and offered, not dropped as "cannot be drawn" (eb03 review)
+    source = middle_spec(tmp_path)
     _, _, text = draw(source, tmp_path, capsys)
     warning = next(line for line in text.splitlines()
                    if line.startswith("warning: edges[0] ") and "LINE OVER TEXT" in line)
@@ -476,3 +483,92 @@ def test_line_over_text_without_a_value_says_why(tmp_path, capsys, case, mode, e
     assert f"; no value: {why}" in warning, warning
     assert " — drawn again, " not in warning, warning
     assert warning.endswith(advice), warning
+
+
+# tip-cost: a change is drawn again in full (draw_final) only after two single builds leave
+# the line clear; the others get their reason from those builds
+
+def counted(monkeypatch, name):
+    """layout.<name> wrapped to count its calls: the list of the calls' first arguments."""
+    calls, real = [], getattr(layout, name)
+
+    def wrapped(*a, **kw):
+        calls.append(a[0])
+        return real(*a, **kw)
+    monkeypatch.setattr(layout, name, wrapped)
+    return calls
+
+
+def test_line_over_text_changes_that_do_not_clear_cost_no_whole_redraw(tmp_path, capsys, monkeypatch):
+    # three changes, none clears the trunk line: each is answered by single builds, so the
+    # run draws in full once (main's own) and no trial reaches the column split, the
+    # feedback take-back or the selection
+    source = ROOT / "tests/corpus/qa/t3-dns-trunk.layout.yaml"
+    finals = counted(monkeypatch, "draw_final")
+    real_tip = layout.line_over_text_tip
+    inside = []
+
+    def tip(*a, **kw):
+        inside.append(1)
+        try:
+            return real_tip(*a, **kw)
+        finally:
+            inside.pop()
+
+    def never(name):
+        real = getattr(layout, name)
+
+        def stage(*a, **kw):
+            assert not inside, f"{name} ran inside a hint trial"
+            return real(*a, **kw)
+        monkeypatch.setattr(layout, name, stage)
+
+    monkeypatch.setattr(layout, "line_over_text_tip", tip)
+    for name in ("compact_tracks", "shrink_feedback", "select_drawing", "draw_selected", "render_readable"):
+        never(name)
+    _, _, text = draw(source, tmp_path, capsys, "--mode", "slide")
+    warning = next(line for line in text.splitlines()
+                   if line.startswith("warning: edges[0] ") and "LINE OVER TEXT" in line)
+    assert ("none of the 3 nearest changes clears it when drawn again (nodes[1] inbound inbound.1 (Inbound ENI "
+            "(Availability Zone 1)): dx: 6: still over 'Inbound ENI'; cols: {id: inbound, min_gap_before: 372}: "
+            "still over 'Inbound ENI', …)") in warning, warning
+    assert len(finals) == 1, len(finals)
+
+
+def test_line_over_text_value_is_still_offered_after_one_whole_redraw(tmp_path, capsys, monkeypatch):
+    # the change that clears it passes the single builds and is then drawn again in full,
+    # once: the value offered is a verified one, and applying it clears the warning
+    source = middle_spec(tmp_path)
+    finals = counted(monkeypatch, "draw_final")
+    _, _, text = draw(source, tmp_path, capsys)
+    warning = next(line for line in text.splitlines()
+                   if line.startswith("warning: edges[0] ") and "LINE OVER TEXT" in line)
+    value = re.search(r"; try bend_x: (\d+) \(none; the router's \d+ now\) — drawn again, "
+                      r"the requested HVH is drawn$", warning)
+    assert value, warning
+    assert len(finals) == 2, len(finals)           # main's drawing, and the one change that passed
+    assert finals[1].edges[0].bend_x.offset == float(value.group(1))
+    _, _, again = draw(lot_applied(source, tmp_path, warning), tmp_path, capsys)
+    assert not any(line.startswith("warning: edges[0] ") for line in again.splitlines()), again
+    assert "Layout OK" in again, again
+
+
+def test_line_over_text_single_builds_never_offer_a_value_themselves(tmp_path, capsys, monkeypatch):
+    # the single builds only turn changes down: with the whole redraw of the change that
+    # passes them failing, no value is offered
+    source = middle_spec(tmp_path)
+    real = layout.draw_final
+    seen = []
+
+    def final(spec, *a, **kw):
+        seen.append(spec)
+        if len(seen) > 1:
+            raise layout.M.LayoutError(["the whole redraw fails"])
+        return real(spec, *a, **kw)
+    monkeypatch.setattr(layout, "draw_final", final)
+    _, _, text = draw(source, tmp_path, capsys)
+    warning = next(line for line in text.splitlines()
+                   if line.startswith("warning: edges[0] ") and "LINE OVER TEXT" in line)
+    assert len(seen) > 1, warning
+    assert " — drawn again, " not in warning, warning
+    assert re.search(r"bend_x: \d+: cannot be drawn", warning), warning

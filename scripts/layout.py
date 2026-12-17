@@ -1289,6 +1289,9 @@ def spec_fix(spec: Spec, geom: Geometry, p: Problem) -> str:
 # (the spec as loaded, its source path) of the run being reported: f4_tip draws a node move
 # again from it to keep only the moves that clear the F4. Set by main() around summary().
 HINT_SOURCE: Optional[Tuple[Spec, str]] = None
+# The drawing that run chose (draw_final's result), for a hint that judges a spec change on
+# it with one build before drawing the change again in full (_lot_cheap). Set with HINT_SOURCE.
+HINT_DRAWN = None
 F4_TRIES = 6           # node moves drawn again per F4 (nearest first)
 F4_KEEP = 2            # verified moves offered
 
@@ -1453,13 +1456,58 @@ def _lot_left(w, tb) -> str:
     return ""
 
 
+def _lot_cheap(spec: Spec, w, mv, held, scratch: Path) -> str:
+    """Why change mv is not worth drawing again for router warning w, from two single
+    builds (no feedback round, no selection), or "" when both leave the line clear:
+      - the loaded spec with the change, as the first build of a redraw solves it (no
+        requirement, skip or decision yet). A LayoutError here is the redraw's own;
+      - this run's chosen drawing (HINT_DRAWN) with the change: its feedback requirements,
+        skips, note place and decisions kept, then the fixed-answer repairs and the rules.
+    A redraw starts at the first and, the change being small, ends near the second: a
+    change that leaves the warning on either (or a new tier-0 identity on the second) is
+    answered here, and only one that clears both is drawn again in full."""
+    base, source = HINT_SOURCE
+    trial = copy.deepcopy(base)
+    try:
+        mv.apply(trial)
+        first = build(trial, [], {}, None, source)
+    except Exception:  # noqa: BLE001 — a change that cannot be drawn is not offered
+        return "cannot be drawn"
+    left = _lot_left(w, first)
+    if left:
+        return left
+    if HINT_DRAWN is None or HINT_DRAWN[0].spec is not spec:
+        return ""
+    b, _, _, _, _, used, skipped = HINT_DRAWN
+    try:
+        trial = copy.deepcopy(b.spec)
+        mv.apply(trial)
+        cb = build(trial, list(used), dict(skipped), b.nb.place if b.nb.place != "none" else None, source,
+                   avoid_headers=b.avoid_headers, decisions=b.decisions)
+        left = _lot_left(w, cb)
+        if left:
+            return left
+        guard = RuleGuard()
+        with layout_text.font_context(trial.font_factor, trial.font_steps):
+            after = guard.check(cb.spec, cb.geom, fixed_build(cb, scratch, guard)[0])
+    except Exception:  # noqa: BLE001 — no answer from this build: the full redraw decides
+        return ""
+    new = tier0_identities(after) - held if after is not None else ()
+    return f"adds {', '.join(sorted(f'{r} {c}' for r, c, _ in new))}" if new else ""
+
+
 def line_over_text_tip(spec: Spec, geom: Geometry, w, before) -> str:
     """For a router LINE OVER TEXT warning (layout_route.RouteWarning with hits): the first
     of its spec changes (_lot_moves) that, drawn again from the loaded spec the way main()
     draws it (feedback rounds, repairs and selection included), leaves no such warning on
     the same spec line over the same text (a refusal: no refusal) and adds no tier-0
     identity to `before` (this drawing's violations), as `try <change> (<now> now) …`;
-    `no value: <why>` when none does; "" with no loaded spec to draw from."""
+    `no value: <why>` when none does; "" with no loaded spec to draw from.
+
+    The whole redraw (draw_final) is spent only on a change two single builds leave clear
+    (_lot_cheap): the others get their reason from those builds. A value is offered only
+    after its whole redraw, as before; a change the single builds turn down is one only
+    the feedback rounds or the selection of a redraw could have cleared."""
     if HINT_SOURCE is None or not w.searchable:
         return ""
     base, source = HINT_SOURCE
@@ -1471,6 +1519,10 @@ def line_over_text_tip(spec: Spec, geom: Geometry, w, before) -> str:
     text = w.hits[0].owner.text
     with tempfile.TemporaryDirectory() as tmp:
         for mv in moves[:LOT_TRIES]:
+            why = _lot_cheap(spec, w, mv, held, Path(tmp) / "lot.svg")
+            if why:
+                whys.append(f"{mv.shown}: {why}")
+                continue
             trial = copy.deepcopy(base)
             try:
                 mv.apply(trial)
@@ -3464,12 +3516,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     probs, hints = ([], []) if a.no_check else problems_of(data, hints=True)[0::2]
     sp = slide_problem(spec, data, b.nb)
     n = len(probs) + (1 if sp else 0)
-    global HINT_SOURCE
-    HINT_SOURCE = (loaded, source)
+    global HINT_SOURCE, HINT_DRAWN
+    HINT_SOURCE, HINT_DRAWN = (loaded, source), result
     try:
         report = summary(spec, b, out, data, None if a.no_check else rule_guard)
     finally:
-        HINT_SOURCE = None
+        HINT_SOURCE = HINT_DRAWN = None
     for line in report:
         print(line)
     for line in selection:
