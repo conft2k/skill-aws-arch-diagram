@@ -3116,10 +3116,11 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
     line, no line end off what it was on and no badge newly unclear (placement_lost), no
     worse complete verdict and no new tier-0 violation identity. A redraw for height alone
     (an AZ gap, or the feedback room of a document whose text meets its target) must also
-    have no new warning of any kind on any line, no line newly through a box and no label
-    or badge placed by a point newly away from its line (redraw_lost); the feedback room
-    of a drawing with its text under the target is judged as before, where a line may
-    trade one warning for another to get larger text.
+    have no new warning of any kind on any line and no line newly through a box
+    (redraw_lost), and is not tried at all for a spec that places something by coordinates
+    (coordinate_placed: `raw`, `points`, a `step_at` / `label_at` point, `xy`), which
+    says so in a line; the feedback room of a drawing with its text under the target is
+    judged as before, where a line may trade one warning for another to get larger text.
 
     The AZ gaps are tried for every document. The feedback room is tried on both axes for
     a drawing whose text is under its target or that is too small on its slide (there a
@@ -3138,12 +3139,20 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
     short = actual < target - 1e-9 or bool(slide_problem(b.spec, data))
     if not short and not document:
         return result, None
+    placed = coordinate_placed(b.spec) if document else []
+    lines = []
+    if placed and az:
+        lines.append(f"az gap: not tried, the spec places {', '.join(placed)} by coordinates")
+    elif placed and not short and any(r.axis == "y" for r in used):
+        lines.append(f"feedback: room on y not taken back, the spec places {', '.join(placed)} by coordinates")
+    if placed:
+        az = []
 
     def tried(r):
-        return short or r.axis == "y"
+        return short or (r.axis == "y" and not placed)
 
     if not az and not any(tried(r) for r in used):
-        return result, None
+        return result, ("\n".join(lines) or None)
     place = b.nb.place if b.nb.place != "none" else None
     budget = 0
 
@@ -3194,8 +3203,6 @@ def shrink_feedback(result, source: str, scratch: Path, rule_guard: RuleGuard):
     def size():
         g = result[0].geom
         return f"{M.fmt_num(g.canvas_w)}×{M.fmt_num(g.canvas_h)}"
-
-    lines = []
 
     # ---- AZ gaps ----------------------------------------------------------------------
     budget, start, took = AZ_BUILDS, size(), []
@@ -3356,44 +3363,40 @@ def boxes_crossed(data: bytes) -> set:
     return out
 
 
-def placed_by_line(b: Build, data: bytes) -> set:
-    """(edge, "label" | "badge", k) of each label / badge the spec places by a point
-    (label_at {x, y} / step_at [x, y]) that is drawn within the check's reach of its own
-    line. The router keeps the point and the rules exempt it (F5), so a redraw that moves
-    the line from under it shows in neither."""
-    import rules
-    d = rules.Drawn.parse(data)
-    out = set()
-    for e in b.spec.edges:
-        own, _ = rules.net_and_other(d, e.n)
-        if not own:
-            continue
-        items = []
-        if isinstance(e.label_at, M.Place):
-            items += [("label", 0, rules._label_box(ts)) for ts in (d.labels.get(e.n), d.on_line.get(e.n)) if ts]
-        if isinstance(e.step_at, M.Place):
-            items += [("badge", k, box) for k, (box, _) in enumerate(d.badges.get(e.n, ()))]
-        for what, k, box in items:
-            if min(rules._box_seg(box, s) for s in own) <= CL.LABEL_REACH:
-                out.add((e.n, what, k))
-    return out
-
-
 def redraw_lost(b: Build, data: bytes, cb: Build, cd: bytes) -> Optional[str]:
     """Why a redraw `cb` of the same spec with less room may not replace `b` for what the
     check, the rules and placement_lost do not see, or None: a warning of a kind `b` does
-    not have on that line (a label pushed off the side it was asked on, …), a line through
-    a box it did not run through, or a label / badge placed by a point no longer by its line."""
+    not have on that line (a label pushed off the side it was asked on, …), or a line
+    through a box it did not run through. Both look at what the solver and the router
+    drew; a spec that places something by coordinates gets no such redraw (coordinate_placed)."""
     if warning_kinds(cb) - warning_kinds(b):
         return "a new warning"
     try:
         if boxes_crossed(cd) - boxes_crossed(data):
             return "a line runs through a box it did not"
-        if placed_by_line(b, data) - placed_by_line(cb, cd):
-            return "a label or badge placed by a point is no longer by its line"
     except Exception:  # noqa: BLE001 — unreadable drafts: keep the drawing as chosen
         return "the drafts could not be compared"
     return None
+
+
+def coordinate_placed(spec: Spec) -> List[str]:
+    """The keys by which `spec` places something by coordinates rather than leaving it to
+    the solver and the router: `raw`, an edge's `points`, a `step_at` / `label_at` point,
+    a node's `xy`. Such a thing stays where the spec put it (or follows an expression)
+    while a redraw moves what it was placed against, and neither the check nor the rules
+    relate the two. So a redraw for height alone is not tried for such a spec."""
+    out = []
+    if spec.raw:
+        out.append("raw")
+    if any(e.points for e in spec.edges):
+        out.append("points")
+    if any(isinstance(e.step_at, M.Place) for e in spec.edges):
+        out.append("step_at")
+    if any(isinstance(e.label_at, M.Place) for e in spec.edges):
+        out.append("label_at")
+    if any(n.xy is not None for n in spec.nodes.values()):
+        out.append("xy")
+    return out
 
 
 def labels_on_line(b: Build) -> List[str]:
