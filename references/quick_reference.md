@@ -60,7 +60,7 @@ green only when `0.0.0.0/0 → IGW`, otherwise teal.
 |---|---|---|
 | Padding, container border ↔ child | 16–24 (examples 16–20) | 8 (examples 8–12); down to 5 on a side that faces only child boxes, when that keeps the slide ≥ 10pt (examples 5–6; guide, "Padding between nested containers") |
 | Node centers apart | 100–120 (2–2.5 × S; engine default 100); examples 95–120 inside one container, 150–230 with a subnet border between | from 92 (engine default; examples 92–96); labels and borders between widen it as in a document |
-| Gap between AZ rows (holds the LB, IGW, Users) | ≥ 110 (examples 110–162) | 86 minimum |
+| Gap between AZ rows (holds the LB, IGW, Users) | ≥ 110 (examples 110–162) when a node stands in the gap on the AZs' columns; with only a node beside the AZ boxes the engine takes it back as far as the lines there allow (down to the sibling gap) | 86 minimum |
 | AZ row height, two-AZ slide | — | 144; 152 with an ASG header in the row; +18 when subnets show a CIDR |
 | Canvas margin around the drawing | ≤ 24 (examples 16) | hug the content (examples 2–16) |
 | Side-by-side Regions or VPC boxes | 24–40 apart | 24–40 |
