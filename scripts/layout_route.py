@@ -22,8 +22,9 @@ Shape choice (DESIGN 4.5) is a pure function of the Spec, recomputed by plan() a
      lines sharing a bend (one node side, one spec line) change together or not at all,
      and there is no "drew X instead" warning for it. Not for a line
      with shape, both sides, points, bend_*, an offset on the free end or a trunk, ends
-     sharing a row / column, a free end a `points` line ends on, or a fan of headless
-     spokes to both sides from either end (rule 5).
+     sharing a row / column, a free end that is a group, or a fan of headless spokes to
+     both sides from either end (rule 5); and for no line of a spec that places anything
+     by coordinates (layout.coordinate_placed: fewer_bends names none).
   1. row ranges overlap → H; column ranges overlap → V (a colspan node covers its whole
      span, a group its track range, a flow-row node its parent's columns; a flow-column
      node, or a box holding only such nodes, sits between rows at its stack's slot,
@@ -276,16 +277,16 @@ def _forced(e: Edge, dx, dy) -> Optional[str]:
     return HV if fh else VH
 
 
-def _one_bend(e: Edge, t: "_Topo", occ: set, fan: Dict[Tuple[str, int], set], pointed: set) -> Optional[str]:
+def _one_bend(e: Edge, t: "_Topo", occ: set, fan: Dict[Tuple[str, int], set]) -> Optional[str]:
     """Rule 0's one-bend shape for a line with one of from_side / to_side and nothing else
     that fixes its route: the given end keeps its side, facing the other end, and the free
     end takes its own facing side (VH out of a top / bottom or into a left / right side, HV
     the other way round). None when the spec says more (shape, both sides, points, bend_*,
     an offset on the free end, a trunk), the ends share a row or column (or their place is
     unknown), the given side faces away, a straight line already uses the free end's side,
-    a `points` line ends on the free end's node (`pointed`: its side there is the
-    author's, known only once drawn), or the line is one of a fan of headless spokes to
-    both sides, whichever of its ends the fan leaves from (they mirror as VHVs)."""
+    the free end is a group (a box: the lines on its sides are not counted, so no side
+    of it is known free), or the line is one of a fan of headless spokes to both sides,
+    whichever of its ends the fan leaves from (they mirror as VHVs)."""
     fs, ts = e.from_side, e.to_side
     if (e.points or e.shape or bool(fs) == bool(ts) or e.bend_x is not None or e.bend_y is not None
             or e.trunk or e.fork or t.trunk or t.note != "override" or t.shape not in (HVH, VHV)
@@ -301,7 +302,7 @@ def _one_bend(e: Edge, t: "_Topo", occ: set, fan: Dict[Tuple[str, int], set], po
             return None
         shape, free, kind = (HV, _hside(t.dx), e.a_kind) if ts in VERT else (VH, _vside(t.dy), e.a_kind)
         eid = e.a
-    if kind == "node" and ((eid, free) in occ or eid in pointed):
+    if kind != "node" or (eid, free) in occ:
         return None
     if t.shape == VHV and not (e.head_end or e.head_start) and (
             len(fan.get((e.a, t.dy), ())) == 2 or len(fan.get((e.b, -t.dy), ())) == 2):
@@ -439,10 +440,8 @@ def _topology(spec: Spec) -> Dict[int, _Topo]:
     for es in lines.values():
         if es and es[0].line in why:
             out[min(es, key=lambda e: e.k).n].trunk_why = why[es[0].line]
-    pointed = {eid for e in spec.edges if e.points
-               for eid, kind in ((e.a, e.a_kind), (e.b, e.b_kind)) if kind == "node"}
     for e in spec.edges:
-        out[e.n].one = _one_bend(e, out[e.n], occ, fan, pointed)
+        out[e.n].one = _one_bend(e, out[e.n], occ, fan)
     return out
 
 
@@ -3669,7 +3668,9 @@ def draw(spec: Spec, geom: Geometry, skip: Optional[Dict[int, int]] = None,
     # These tests see this line only: what the swap does to the rest of the drawing (a
     # `points` branch that ended on the old line, another line's label, a crossing that
     # now reads as a junction, a header band) is for layout.fewer_bends, which draws the
-    # spec with and without Spec.one_bend and keeps the one that is no worse as a whole.
+    # spec with and without Spec.one_bend and keeps the one that is no worse as a whole
+    # (and names no line when the spec places anything by coordinates: what was placed
+    # against the old line stays where it is, and no check relates the two).
     def one_bend(x: _Edge) -> bool:
         n, old = x.e.n, routes[x.e.n]
         if old.joined:
