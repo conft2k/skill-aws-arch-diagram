@@ -1505,9 +1505,11 @@ def line_over_text_tip(spec: Spec, geom: Geometry, w, before) -> str:
     `no value: <why>` when none does; "" with no loaded spec to draw from.
 
     The whole redraw (draw_final) is spent only on a change two single builds leave clear
-    (_lot_cheap): the others get their reason from those builds. A value is offered only
-    after its whole redraw, as before; a change the single builds turn down is one only
-    the feedback rounds or the selection of a redraw could have cleared."""
+    (_lot_cheap): the others get their reason from those builds, marked `in one build`,
+    and the `no value` line counts them apart from the changes drawn again — a change a
+    single build turns down is one the feedback rounds or the selection of a whole redraw
+    might still clear, so it is not reported as drawn again. A value is offered only
+    after its whole redraw."""
     if HINT_SOURCE is None or not w.searchable:
         return ""
     base, source = HINT_SOURCE
@@ -1516,12 +1518,15 @@ def line_over_text_tip(spec: Spec, geom: Geometry, w, before) -> str:
         return f"no value: {'; '.join(t for t in (w.why_none, owner_why) if t) or 'nothing to move'}"
     held = tier0_identities(before or ())
     whys = []
+    single = 0             # changes turned down by a single build, not drawn again
     text = w.hits[0].owner.text
     with tempfile.TemporaryDirectory() as tmp:
         for mv in moves[:LOT_TRIES]:
             why = _lot_cheap(spec, w, mv, held, Path(tmp) / "lot.svg")
             if why:
-                whys.append(f"{mv.shown}: {why}")
+                # not drawn again: a whole redraw's feedback rounds might still clear it
+                whys.append(f"{mv.shown}: {why} in one build")
+                single += 1
                 continue
             trial = copy.deepcopy(base)
             try:
@@ -1545,8 +1550,12 @@ def line_over_text_tip(spec: Spec, geom: Geometry, w, before) -> str:
                 got = (f"the requested {w.shape} is drawn" if w.refused else f"the line clears {text!r}")
                 return f"try {mv.shown} ({mv.now} now) — drawn again, {got}"
     first = "".join(f"{t}; " for t in (w.why_none if not w.tries else "", owner_why) if t)
-    return (f"no value: {first}none of the {min(len(moves), LOT_TRIES)} nearest changes clears it when drawn "
-            f"again ({'; '.join(whys[:2])}{', …' if len(whys) > 2 else ''})")
+    tried = min(len(moves), LOT_TRIES)
+    how = (" when drawn again (" if not single else
+           f" ({tried - single} drawn again, {single} checked in one build: " if single < tried else
+           f" ({single} checked in one build, none drawn again: ")
+    return (f"no value: {first}none of the {tried} nearest changes clears it{how}"
+            f"{'; '.join(whys[:2])}{', …' if len(whys) > 2 else ''})")
 
 
 def route_warning_text(spec: Spec, geom: Geometry, w, before) -> str:

@@ -515,11 +515,14 @@ def test_line_over_text_changes_that_do_not_clear_cost_no_whole_redraw(tmp_path,
         finally:
             inside.pop()
 
+    ran = []        # recorded, not asserted in place: the hint swallows a trial's exceptions
+
     def never(name):
         real = getattr(layout, name)
 
         def stage(*a, **kw):
-            assert not inside, f"{name} ran inside a hint trial"
+            if inside:
+                ran.append(name)
             return real(*a, **kw)
         monkeypatch.setattr(layout, name, stage)
 
@@ -529,9 +532,10 @@ def test_line_over_text_changes_that_do_not_clear_cost_no_whole_redraw(tmp_path,
     _, _, text = draw(source, tmp_path, capsys, "--mode", "slide")
     warning = next(line for line in text.splitlines()
                    if line.startswith("warning: edges[0] ") and "LINE OVER TEXT" in line)
-    assert ("none of the 3 nearest changes clears it when drawn again (nodes[1] inbound inbound.1 (Inbound ENI "
-            "(Availability Zone 1)): dx: 6: still over 'Inbound ENI'; cols: {id: inbound, min_gap_before: 372}: "
-            "still over 'Inbound ENI', …)") in warning, warning
+    assert ran == [], ran
+    assert ("none of the 3 nearest changes clears it (3 checked in one build, none drawn again: nodes[1] inbound "
+            "inbound.1 (Inbound ENI (Availability Zone 1)): dx: 6: still over 'Inbound ENI' in one build; "
+            "cols: {id: inbound, min_gap_before: 372}: still over 'Inbound ENI' in one build, …)") in warning, warning
     assert len(finals) == 1, len(finals)
 
 
@@ -572,3 +576,26 @@ def test_line_over_text_single_builds_never_offer_a_value_themselves(tmp_path, c
     assert len(seen) > 1, warning
     assert " — drawn again, " not in warning, warning
     assert re.search(r"bend_x: \d+: cannot be drawn", warning), warning
+
+
+def test_line_over_text_change_turned_down_by_one_build_is_not_reported_as_drawn_again(tmp_path, capsys):
+    # m's dx: 101 is turned down by the first build, yet a whole redraw clears it after two
+    # feedback rounds (Codex review of tip-cost): the summary says it was checked in one
+    # build, not that it fails when drawn again
+    import yaml
+    spec = yaml.safe_load((ROOT / "tests/corpus/xy/refuse.layout.yaml").read_text())
+    next(n for n in spec["nodes"] if n["id"] == "a")["dx"] = 40
+    next(n for n in spec["nodes"] if n["id"] == "m")["label"] = "A longer middle node label"
+    source = tmp_path / "refuse-long.layout.yaml"
+    source.write_text(yaml.safe_dump(spec))
+    _, _, text = draw(source, tmp_path, capsys)
+    warning = next(line for line in text.splitlines()
+                   if line.startswith("warning: edges[0] ") and "LINE OVER TEXT" in line)
+    assert "dx: 101: still refuses the requested VHV in one build" in warning, warning
+    assert "clears it when drawn again" not in warning, warning
+    assert "checked in one build" in warning, warning
+    spec["nodes"][next(i for i, n in enumerate(spec["nodes"]) if n["id"] == "m")]["dx"] = 101
+    source.write_text(yaml.safe_dump(spec))
+    _, _, again = draw(source, tmp_path, capsys)
+    assert not any(line.startswith("warning: edges[0] ") and ("LINE OVER TEXT" in line or "refusing" in line)
+                   for line in again.splitlines()), again
